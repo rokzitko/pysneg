@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Matrix representations of operators in finite bases."""
+
+from __future__ import annotations
+
+import sympy as sp
+from sympy import S
+
+from .core import as_expr
+from .fock import State, _apply_compiled, _compile
+from .vev import vev
+
+__all__ = [
+    "matrixrepresentationvc", "matrixrepresentationvcsparse",
+    "matrixrepresentationop", "makematricesbzvc", "makematricesbzop",
+]
+
+
+def _entries(op, bras, kets):
+    """Non-zero matrix elements {(i, j): <bra_i| op |ket_j>}."""
+    bras, kets = list(bras), list(kets)
+    if not bras or not kets:
+        return {}, len(bras), len(kets)
+    for v in bras + kets:
+        if not isinstance(v, State):
+            raise TypeError("the basis must consist of occupation-number vectors; "
+                            "use matrixrepresentationop for bases in operator form")
+    space = kets[0].space
+    for v in bras + kets:
+        if v.space != space:
+            raise ValueError("the basis vectors belong to different Fock spaces")
+    # For each basis vector |m> of the Fock space: the bras that contain it.
+    index = {}
+    for i, b in enumerate(bras):
+        for m, c in b.terms.items():
+            index.setdefault(m, []).append((i, sp.conjugate(c)))
+    compiled = _compile(op, space)
+    entries = {}
+    for j, k in enumerate(kets):
+        for m, x in _apply_compiled(compiled, k.terms).items():
+            for i, bc in index.get(m, ()):
+                v = entries.get((i, j), S.Zero) + bc * x
+                if v == 0:
+                    entries.pop((i, j), None)
+                else:
+                    entries[(i, j)] = v
+    return entries, len(bras), len(kets)
+
+
+def matrixrepresentationvc(op, basis, basis2=None):
+    """Matrix of an operator in a basis of occupation-number vectors.
+
+    ``matrixrepresentationvc(op, l)`` has the elements <l_i| op |l_j>;
+    ``matrixrepresentationvc(op, l1, l2)`` has <l1_i| op |l2_j>. The result
+    is a SymPy ``Matrix`` with exact (symbolic) entries.
+    """
+    entries, nr, nc_ = _entries(op, basis, basis if basis2 is None else basis2)
+    m = sp.zeros(nr, nc_)
+    for (i, j), v in entries.items():
+        m[i, j] = v
+    return m
+
+
+def matrixrepresentationvcsparse(op, basis, basis2=None, subs=None, dtype=None):
+    """Numerical sparse matrix (``scipy.sparse.csr_matrix``) of an operator.
+
+    All parameters must have numerical values; ``subs`` is an optional dict
+    of substitutions applied to the matrix elements, e.g. ``{t: 1.0, U: 4.0}``.
+    The result is real if all elements are real, otherwise complex, unless
+    ``dtype`` is given.
+    """
+    import numpy as np
+    from scipy.sparse import csr_matrix
+
+    entries, nr, nc_ = _entries(op, basis, basis if basis2 is None else basis2)
+    rows, cols, vals = [], [], []
+    for (i, j), v in entries.items():
+        if subs:
+            v = v.subs(subs)
+        try:
+            z = complex(v)
+        except TypeError:
+            raise ValueError(
+                f"matrix element ({i}, {j}) = {v} is not numerical; pass the "
+                "parameter values in subs or use matrixrepresentationvc") from None
+        rows.append(i)
+        cols.append(j)
+        vals.append(z)
+    vals = np.array(vals, dtype=complex)
+    if dtype is None:
+        dtype = float if np.all(vals.imag == 0) else complex
+    if dtype is float:
+        vals = vals.real
+    return csr_matrix((vals.astype(dtype), (rows, cols)), shape=(nr, nc_))
+
+
+def matrixrepresentationop(op, basis, basis2=None):
+    """Matrix <0| a_i^dag op b_j |0> for bases given as operators acting on
+    the reference state."""
+    basis = [as_expr(b) for b in basis]
+    basis2 = basis if basis2 is None else [as_expr(b) for b in basis2]
+    op = as_expr(op)
+    kets = [op * b for b in basis2]
+    return sp.Matrix(len(basis), len(basis2),
+                     lambda i, j: vev(basis[i].conj() * kets[j]))
+
+
+def makematricesbzvc(op, basis):
+    """Matrices of an operator within each invariant subspace of a basis:
+    a list of pairs (quantum numbers, matrix)."""
+    return [(qn, matrixrepresentationvc(op, vecs).applyfunc(sp.simplify))
+            for qn, vecs in basis]
+
+
+def makematricesbzop(op, basis):
+    """As :func:`makematricesbzvc`, for a basis in operator form."""
+    return [(qn, matrixrepresentationop(op, vecs).applyfunc(sp.simplify))
+            for qn, vecs in basis]

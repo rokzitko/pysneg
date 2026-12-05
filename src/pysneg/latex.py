@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""LaTeX output of operator expressions."""
+
+from __future__ import annotations
+
+import sympy as sp
+
+from .core import DO, UP, as_expr
+
+__all__ = ["snegtex"]
+
+_HALF = sp.Rational(1, 2)
+
+
+def _name(species):
+    n = species.name
+    return n if len(n) == 1 else "\\mathrm{" + n + "}"
+
+
+def _index(i):
+    return sp.latex(sp.sympify(i))
+
+
+def _op(o):
+    idx = list(o.idx)
+    spin = ""
+    if o.sp.is_fermion and not o.sp.spinless and idx:
+        s = idx.pop()
+        if o.sp.spin == _HALF and s == UP:
+            spin = "\\uparrow"
+        elif o.sp.spin == _HALF and s == DO:
+            spin = "\\downarrow"
+        else:
+            idx.append(s)
+    sub = ",".join(_index(i) for i in idx) + spin
+    return (_name(o.sp) + ("^\\dagger" if o.t == 0 else "")
+            + ("_{" + sub + "}" if sub else ""))
+
+
+def snegtex(x):
+    """LaTeX code for an operator expression.
+
+    Operators are typeset as :math:`c^\\dagger_{1\\uparrow}`: the spin
+    projection of spin-1/2 fermions as an arrow that follows the other
+    indices, names longer than one letter upright.
+    """
+    x = as_expr(x)
+    if not x.terms:
+        return "0"
+    out = ""
+    for s, c in x.items():
+        ops = " ".join(_op(o) for o in s)
+        negative = c.could_extract_minus_sign()
+        if negative:
+            c = -c
+        if not s:
+            term = sp.latex(c)
+        elif c == 1:
+            term = ops
+        else:
+            cs = sp.latex(c)
+            if c.is_Add:
+                cs = "\\left(" + cs + "\\right)"
+            term = cs + " " + ops
+        if not s and c.is_Add:
+            term = "\\left(" + term + "\\right)" if negative else term
+        if out:
+            out += " - " if negative else " + "
+        elif negative:
+            out += "-"
+        out += term
+    return out

@@ -1,0 +1,2241 @@
+{
+ "preamble_wl": [
+  "snegfermionoperators[c, d, {g, 3/2}]",
+  "snegspinlessfermionoperators[f]",
+  "snegbosonoperators[a, b]",
+  "snegfermionoperators[cs]",
+  "ordering[cs] = SEA",
+  "snegrealconstants[t, U, eps, x, y]",
+  "snegcomplexconstants[z, w]",
+  "snegfreeindexes[k, q, k1, k2, k3, k4]",
+  "HH = -t hop[c[1], c[2]] + U (hubbard[c[1]] + hubbard[c[2]]) + eps (number[c[1]] + number[c[2]])"
+ ],
+ "cases": [
+  {
+   "id": "alg-01",
+   "wl": "nc[c[AN, 1, UP], c[CR, 1, UP]]",
+   "py": "c(AN,1,UP)*c(CR,1,UP)"
+  },
+  {
+   "id": "alg-02",
+   "wl": "nc[c[AN, 1, UP], c[CR, 2, UP]]",
+   "py": "c(AN,1,UP)*c(CR,2,UP)"
+  },
+  {
+   "id": "alg-03",
+   "wl": "nc[c[AN, k, UP], c[CR, q, UP]]",
+   "py": "c(AN,k,UP)*c(CR,q,UP)"
+  },
+  {
+   "id": "alg-04",
+   "wl": "nc[c[AN, k, UP], c[CR, q, DO]]",
+   "py": "c(AN,k,UP)*c(CR,q,DO)"
+  },
+  {
+   "id": "alg-05",
+   "wl": "nc[c[AN, 1, UP], d[AN, 1, UP], c[CR, 1, UP], d[CR, 1, UP]]",
+   "py": "c(AN,1,UP)*d(AN,1,UP)*c(CR,1,UP)*d(CR,1,UP)"
+  },
+  {
+   "id": "alg-06",
+   "wl": "nc[a[AN], a[CR]]",
+   "py": "a(AN)*a(CR)"
+  },
+  {
+   "id": "alg-07",
+   "wl": "nc[a[AN, 1], a[CR, 2]]",
+   "py": "a(AN,1)*a(CR,2)"
+  },
+  {
+   "id": "alg-08",
+   "wl": "nc[a[AN, k], a[CR, q]]",
+   "py": "a(AN,k)*a(CR,q)"
+  },
+  {
+   "id": "alg-09",
+   "wl": "nc[a[AN], a[AN], a[CR], a[CR]]",
+   "py": "a(AN)*a(AN)*a(CR)*a(CR)"
+  },
+  {
+   "id": "alg-10",
+   "wl": "nc[b[AN], a[CR], c[CR, 1, UP], a[AN], b[CR]]",
+   "py": "b(AN)*a(CR)*c(CR,1,UP)*a(AN)*b(CR)"
+  },
+  {
+   "id": "alg-11",
+   "wl": "komutator[number[c[1]], c[CR, 1, UP]]",
+   "py": "komutator(number(c(1)), c(CR,1,UP))"
+  },
+  {
+   "id": "alg-12",
+   "wl": "komutator[hop[c[1], c[2]], number[c[1]]]",
+   "py": "komutator(hop(c(1), c(2)), number(c(1)))"
+  },
+  {
+   "id": "alg-13",
+   "wl": "antikomutator[c[AN, k, UP], c[CR, q, UP]]",
+   "py": "antikomutator(c(AN,k,UP), c(CR,q,UP))"
+  },
+  {
+   "id": "alg-14",
+   "wl": "conj[z nc[c[CR, 1, UP], c[AN, 2, DO]] + w c[CR, 1, DO]]",
+   "py": "conj(z*c(CR,1,UP)*c(AN,2,DO) + w*c(CR,1,DO))"
+  },
+  {
+   "id": "alg-15",
+   "wl": "pow[number[c[1]], 3]",
+   "py": "pow(number(c(1)), 3)"
+  },
+  {
+   "id": "alg-16",
+   "wl": "pow[hop[c[1], c[2]], 2]",
+   "py": "pow(hop(c(1), c(2)), 2)"
+  },
+  {
+   "id": "alg-17",
+   "wl": "nc[f[AN, 1], f[CR, 2], f[CR, 1]]",
+   "py": "f(AN,1)*f(CR,2)*f(CR,1)"
+  },
+  {
+   "id": "alg-18",
+   "wl": "(1 + x) nc[c[CR, 1, UP], c[AN, 1, UP]] - y nc[c[AN, 1, UP], c[CR, 1, UP]]",
+   "py": "(1+x)*c(CR,1,UP)*c(AN,1,UP) - y*c(AN,1,UP)*c(CR,1,UP)"
+  },
+  {
+   "id": "alg-19",
+   "wl": "superkomutator[hop[c[1], c[2]], number[c[1]], 2]",
+   "py": "superkomutator(hop(c(1), c(2)), number(c(1)), 2)"
+  },
+  {
+   "id": "alg-20",
+   "wl": "nc[c[CR, 1, UP], c[CR, 1, UP]]",
+   "py": "c(CR,1,UP)*c(CR,1,UP)"
+  },
+  {
+   "id": "alg-21",
+   "wl": "nc[c[AN, k, UP], c[AN, q, UP], c[CR, k, UP], c[CR, q, UP]]",
+   "py": "c(AN,k,UP)*c(AN,q,UP)*c(CR,k,UP)*c(CR,q,UP)"
+  },
+  {
+   "id": "alg-22",
+   "wl": "komutator[nc[a[CR], a[AN]], a[CR]]",
+   "py": "komutator(a(CR)*a(AN), a(CR))"
+  },
+  {
+   "id": "alg-23",
+   "wl": "komutator[nc[a[CR], c[AN, 1, UP]], nc[c[CR, 1, UP], a[AN]]]",
+   "py": "komutator(a(CR)*c(AN,1,UP), c(CR,1,UP)*a(AN))"
+  },
+  {
+   "id": "alg-24",
+   "wl": "nc[g[AN, 1, 3/2], g[CR, 1, 3/2], g[AN, 1, -1/2], g[CR, 1, 1/2]]",
+   "py": "g(AN,1,Rational(3,2))*g(CR,1,Rational(3,2))*g(AN,1,-Rational(1,2))*g(CR,1,Rational(1,2))"
+  },
+  {
+   "id": "alg-25",
+   "wl": "komutator[HH, c[CR, 1, UP]]",
+   "py": "komutator(HH, c(CR,1,UP))"
+  },
+  {
+   "id": "alg-26",
+   "wl": "komutator[HH, nc[c[CR, 1, UP], c[AN, 2, DO]]]",
+   "py": "komutator(HH, c(CR,1,UP)*c(AN,2,DO))"
+  },
+  {
+   "id": "alg-27",
+   "wl": "nc[cs[AN, -1, UP], cs[CR, -1, UP]]",
+   "py": "cs(AN,-1,UP)*cs(CR,-1,UP)"
+  },
+  {
+   "id": "alg-28",
+   "wl": "nc[cs[AN, 2, UP], cs[CR, -1, UP], cs[CR, 2, UP], cs[AN, -1, UP]]",
+   "py": "cs(AN,2,UP)*cs(CR,-1,UP)*cs(CR,2,UP)*cs(AN,-1,UP)"
+  },
+  {
+   "id": "alg-29",
+   "wl": "nc[cs[AN, k, UP], cs[CR, q, UP], cs[AN, 1, UP]]",
+   "py": "cs(AN,k,UP)*cs(CR,q,UP)*cs(AN,1,UP)"
+  },
+  {
+   "id": "alg-30",
+   "wl": "zeroonvac[nc[c[CR, 1, UP], c[AN, 2, UP]] + 3 c[CR, 1, UP] + 2]",
+   "py": "zeroonvac(c(CR,1,UP)*c(AN,2,UP) + 3*c(CR,1,UP) + 2)"
+  },
+  {
+   "id": "alg-31",
+   "wl": "normalorder[nc[c[AN, 1, UP], c[CR, 1, UP]]]",
+   "py": "normalorder(c(AN,1,UP)*c(CR,1,UP))"
+  },
+  {
+   "id": "alg-32",
+   "wl": "conj[nc[a[CR, 1], a[CR, 2], c[AN, 1, DO]]]",
+   "py": "conj(a(CR,1)*a(CR,2)*c(AN,1,DO))"
+  },
+  {
+   "id": "ops-01",
+   "wl": "number[c[1]]",
+   "py": "number(c(1))"
+  },
+  {
+   "id": "ops-02",
+   "wl": "number[c[1], UP]",
+   "py": "number(c(1), UP)"
+  },
+  {
+   "id": "ops-03",
+   "wl": "number[f[1]]",
+   "py": "number(f(1))"
+  },
+  {
+   "id": "ops-04",
+   "wl": "number[a[]]",
+   "py": "number(a())"
+  },
+  {
+   "id": "ops-05",
+   "wl": "number[c]",
+   "py": "number(c)"
+  },
+  {
+   "id": "ops-06",
+   "wl": "number[g[1]]",
+   "py": "number(g(1))"
+  },
+  {
+   "id": "ops-07",
+   "wl": "hubbard[c[1]]",
+   "py": "hubbard(c(1))"
+  },
+  {
+   "id": "ops-08",
+   "wl": "hubbard[g[1]]",
+   "py": "hubbard(g(1))"
+  },
+  {
+   "id": "ops-09",
+   "wl": "hop[c[1], c[2]]",
+   "py": "hop(c(1), c(2))"
+  },
+  {
+   "id": "ops-10",
+   "wl": "hop[c[1], d[], UP]",
+   "py": "hop(c(1), d(), UP)"
+  },
+  {
+   "id": "ops-11",
+   "wl": "hop[f[1], f[2]]",
+   "py": "hop(f(1), f(2))"
+  },
+  {
+   "id": "ops-12",
+   "wl": "hop[g[1], g[2]]",
+   "py": "hop(g(1), g(2))"
+  },
+  {
+   "id": "ops-13",
+   "wl": "genhop[z, c[1], c[2]]",
+   "py": "genhop(z, c(1), c(2))"
+  },
+  {
+   "id": "ops-14",
+   "wl": "twohop[c[1], c[2]]",
+   "py": "twohop(c(1), c(2))"
+  },
+  {
+   "id": "ops-15",
+   "wl": "spinfliphop[c[1], c[2]]",
+   "py": "spinfliphop(c(1), c(2))"
+  },
+  {
+   "id": "ops-16",
+   "wl": "holehop[c[1], d[]]",
+   "py": "holehop(c(1), d())"
+  },
+  {
+   "id": "ops-17",
+   "wl": "anomaloushop[c[1], c[2]]",
+   "py": "anomaloushop(c(1), c(2))"
+  },
+  {
+   "id": "ops-18",
+   "wl": "anhop[c[1], c[2]]",
+   "py": "anhop(c(1), c(2))"
+  },
+  {
+   "id": "ops-19",
+   "wl": "bcs[c[1], x]",
+   "py": "bcs(c(1), x)"
+  },
+  {
+   "id": "ops-20",
+   "wl": "spinxyz[c[1]]",
+   "py": "spinxyz(c(1))"
+  },
+  {
+   "id": "ops-21",
+   "wl": "spinall[c[1]]",
+   "py": "spinall(c(1))"
+  },
+  {
+   "id": "ops-22",
+   "wl": "spinss[d[]]",
+   "py": "spinss(d())"
+  },
+  {
+   "id": "ops-23",
+   "wl": "spinplus[c[1]]",
+   "py": "spinplus(c(1))"
+  },
+  {
+   "id": "ops-24",
+   "wl": "spinminus[c[1]]",
+   "py": "spinminus(c(1))"
+  },
+  {
+   "id": "ops-25",
+   "wl": "spinxyz[g[1]]",
+   "py": "spinxyz(g(1))"
+  },
+  {
+   "id": "ops-26",
+   "wl": "spinspin[c[1], c[2]]",
+   "py": "spinspin(c(1), c(2))"
+  },
+  {
+   "id": "ops-27",
+   "wl": "spinspinxy[c[1], c[2]]",
+   "py": "spinspinxy(c(1), c(2))"
+  },
+  {
+   "id": "ops-28",
+   "wl": "spinspinz[c[1], c[2]]",
+   "py": "spinspinz(c(1), c(2))"
+  },
+  {
+   "id": "ops-29",
+   "wl": "spinspinpm[c[1], c[2]]",
+   "py": "spinspinpm(c(1), c(2))"
+  },
+  {
+   "id": "ops-30",
+   "wl": "spinspinmp[c[1], c[2]]",
+   "py": "spinspinmp(c(1), c(2))"
+  },
+  {
+   "id": "ops-31",
+   "wl": "manyspin[{c[1], c[2]}]",
+   "py": "manyspin([c(1), c(2)])"
+  },
+  {
+   "id": "ops-32",
+   "wl": "nambu[c[1]]",
+   "py": "nambu(c(1))"
+  },
+  {
+   "id": "ops-33",
+   "wl": "nambu[c[1], 1]",
+   "py": "nambu(c(1), 1)"
+  },
+  {
+   "id": "ops-34",
+   "wl": "isospinxyz[c[1]]",
+   "py": "isospinxyz(c(1))"
+  },
+  {
+   "id": "ops-35",
+   "wl": "isospin[c[1], 1]",
+   "py": "isospin(c(1), 1)"
+  },
+  {
+   "id": "ops-36",
+   "wl": "isospinplus[c[1]]",
+   "py": "isospinplus(c(1))"
+  },
+  {
+   "id": "ops-37",
+   "wl": "isospinminus[c[1], 1]",
+   "py": "isospinminus(c(1), 1)"
+  },
+  {
+   "id": "ops-38",
+   "wl": "manyisospin[{c[1], c[2]}, {0, 1}]",
+   "py": "manyisospin([c(1), c(2)], [0, 1])"
+  },
+  {
+   "id": "ops-39",
+   "wl": "chargecharge[c[1], c[2]]",
+   "py": "chargecharge(c(1), c(2))"
+  },
+  {
+   "id": "ops-40",
+   "wl": "isozsq[c[1]]",
+   "py": "isozsq(c(1))"
+  },
+  {
+   "id": "ops-41",
+   "wl": "projector[c[1], PROJ0]",
+   "py": "projector(c(1), PROJ0)"
+  },
+  {
+   "id": "ops-42",
+   "wl": "projector[c[1], PROJ1]",
+   "py": "projector(c(1), PROJ1)"
+  },
+  {
+   "id": "ops-43",
+   "wl": "projector[c[1], PROJ02]",
+   "py": "projector(c(1), PROJ02)"
+  },
+  {
+   "id": "ops-44",
+   "wl": "projectorUP[c[1]]",
+   "py": "projectorUP(c(1))"
+  },
+  {
+   "id": "ops-45",
+   "wl": "projector2[c[1]]",
+   "py": "projector2(c(1))"
+  },
+  {
+   "id": "ops-46",
+   "wl": "hamiltonian[Hubbard, c[], 3, U, t, eps]",
+   "py": "hamiltonian_hubbard(c(), 3, U, t, eps)"
+  },
+  {
+   "id": "ops-47",
+   "wl": "spinmatrixX[3/2]",
+   "py": "spinmatrixX(Rational(3,2))"
+  },
+  {
+   "id": "ops-48",
+   "wl": "spinmatrixY[1]",
+   "py": "spinmatrixY(1)"
+  },
+  {
+   "id": "ops-49",
+   "wl": "spinmatrixZ[1/2]",
+   "py": "spinmatrixZ(Rational(1,2))"
+  },
+  {
+   "id": "ops-50",
+   "wl": "spinmatrixP[2]",
+   "py": "spinmatrixP(2)"
+  },
+  {
+   "id": "ops-51",
+   "wl": "inner[{c[CR, 1, UP], c[CR, 1, DO]}, {c[AN, 1, UP], c[AN, 1, DO]}]",
+   "py": "inner([c(CR,1,UP), c(CR,1,DO)], [c(AN,1,UP), c(AN,1,DO)])"
+  },
+  {
+   "id": "vev-01",
+   "wl": "vev[nc[c[AN, 1, UP], c[CR, 1, UP]]]",
+   "py": "vev(c(AN,1,UP)*c(CR,1,UP))"
+  },
+  {
+   "id": "vev-02",
+   "wl": "vev[nc[c[AN, k, UP], c[CR, q, UP]]]",
+   "py": "vev(c(AN,k,UP)*c(CR,q,UP))"
+  },
+  {
+   "id": "vev-03",
+   "wl": "vev[nc[a[AN], a[AN], a[CR], a[CR]]]",
+   "py": "vev(a(AN)*a(AN)*a(CR)*a(CR))"
+  },
+  {
+   "id": "vev-04",
+   "wl": "vev[nc[a[AN, k], a[CR, q]]]",
+   "py": "vev(a(AN,k)*a(CR,q))"
+  },
+  {
+   "id": "vev-05",
+   "wl": "vevwick[nc[c[AN, 1, UP], c[AN, 2, UP], c[CR, 2, UP], c[CR, 1, UP]]]",
+   "py": "vevwick(c(AN,1,UP)*c(AN,2,UP)*c(CR,2,UP)*c(CR,1,UP))"
+  },
+  {
+   "id": "vev-06",
+   "wl": "vevwick[nc[c[AN, k1, UP], c[AN, k2, UP], c[CR, k3, UP], c[CR, k4, UP]]]",
+   "py": "vevwick(c(AN,k1,UP)*c(AN,k2,UP)*c(CR,k3,UP)*c(CR,k4,UP))"
+  },
+  {
+   "id": "vev-07",
+   "wl": "vev[nc[cs[CR, -1, UP], cs[AN, -1, UP]]]",
+   "py": "vev(cs(CR,-1,UP)*cs(AN,-1,UP))"
+  },
+  {
+   "id": "vev-08",
+   "wl": "vev[nc[cs[CR, 1, UP], cs[AN, 1, UP]]]",
+   "py": "vev(cs(CR,1,UP)*cs(AN,1,UP))"
+  },
+  {
+   "id": "vev-09",
+   "wl": "vev[nc[cs[AN, 2, UP], cs[CR, 2, UP]]]",
+   "py": "vev(cs(AN,2,UP)*cs(CR,2,UP))"
+  },
+  {
+   "id": "vev-10",
+   "wl": "vev[nc[cs[CR, k, UP], cs[AN, q, UP]]]",
+   "py": "vev(cs(CR,k,UP)*cs(AN,q,UP))"
+  },
+  {
+   "id": "vev-11",
+   "wl": "vev[nc[cs[AN, k, UP], cs[CR, q, UP]]]",
+   "py": "vev(cs(AN,k,UP)*cs(CR,q,UP))"
+  },
+  {
+   "id": "vev-12",
+   "wl": "SimplifyKD[vevwick[nc[cs[CR, k1, UP], cs[CR, k2, UP], cs[AN, k3, UP], cs[AN, k4, UP]]]]",
+   "py": "SimplifyKD(vevwick(cs(CR,k1,UP)*cs(CR,k2,UP)*cs(AN,k3,UP)*cs(AN,k4,UP)))"
+  },
+  {
+   "id": "vev-13",
+   "wl": "vevwick[nc[cs[AN, k1, UP], cs[CR, k2, UP], cs[AN, k3, DO], cs[CR, k4, DO]]]",
+   "py": "vevwick(cs(AN,k1,UP)*cs(CR,k2,UP)*cs(AN,k3,DO)*cs(CR,k4,DO))"
+  },
+  {
+   "id": "vev-14",
+   "wl": "vevwick[nc[cs[CR, -1, UP], cs[CR, -2, UP], cs[AN, -2, UP], cs[AN, -1, UP]]]",
+   "py": "vevwick(cs(CR,-1,UP)*cs(CR,-2,UP)*cs(AN,-2,UP)*cs(AN,-1,UP))"
+  },
+  {
+   "id": "vev-15",
+   "wl": "braketop[c[CR, 1, UP], number[c[1]], c[CR, 1, UP]]",
+   "py": "braketop(c(CR,1,UP), number(c(1)), c(CR,1,UP))"
+  },
+  {
+   "id": "vev-16",
+   "wl": "scalarproductop[nc[c[CR, 1, UP], c[CR, 2, DO]], nc[c[CR, 2, DO], c[CR, 1, UP]]]",
+   "py": "scalarproductop(c(CR,1,UP)*c(CR,2,DO), c(CR,2,DO)*c(CR,1,UP))"
+  },
+  {
+   "id": "vev-17",
+   "wl": "expvop[HH, nc[c[CR, 1, UP], c[CR, 1, DO]]]",
+   "py": "expvop(HH, c(CR,1,UP)*c(CR,1,DO))"
+  },
+  {
+   "id": "vev-18",
+   "wl": "vev[nc[c[AN, 1, UP], HH, HH, c[CR, 1, UP]]]",
+   "py": "vev(c(AN,1,UP)*HH*HH*c(CR,1,UP))"
+  },
+  {
+   "id": "vev-19",
+   "wl": "vev[HH]",
+   "py": "vev(HH)"
+  },
+  {
+   "id": "fock-01",
+   "wl": "makebasis[{c[1], c[2]}]; ap[hop[c[1], c[2]], vc[1, 0, 0, 1]]",
+   "py": "ap(hop(c(1), c(2)), vc(1,0,0,1))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-02",
+   "wl": "makebasis[{c[1], c[2]}]; ap[nc[c[CR, 2, DO], c[CR, 1, UP]], vacuum[]]",
+   "py": "ap(c(CR,2,DO)*c(CR,1,UP), vacuum())",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-03",
+   "wl": "makebasis[{c[1], c[2]}]; ap[nc[c[CR, 1, UP], c[CR, 2, DO]], vacuum[]]",
+   "py": "ap(c(CR,1,UP)*c(CR,2,DO), vacuum())",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-04",
+   "wl": "makebasis[{c[1], c[2]}]; ap[HH, vc[1, 1, 0, 0] + z vc[0, 1, 1, 0]]",
+   "py": "ap(HH, vc(1,1,0,0) + z*vc(0,1,1,0))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-05",
+   "wl": "makebasis[{c[1], c[2]}]; vc2ops[vc[1, 0, 1, 1]]",
+   "py": "vc2ops(vc(1,0,1,1))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-06",
+   "wl": "makebasis[{c[1], c[2]}]; vc2ops[vc[0, 1, 1, 0] - 2 vc[1, 1, 1, 1]]",
+   "py": "vc2ops(vc(0,1,1,0) - 2*vc(1,1,1,1))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-07",
+   "wl": "makebasis[{c[1], c[2]}]; scalarproductvc[vc[1, 0, 0, 1] + z vc[0, 1, 1, 0], w vc[0, 1, 1, 0]]",
+   "py": "scalarproductvc(vc(1,0,0,1) + z*vc(0,1,1,0), w*vc(0,1,1,0))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-08",
+   "wl": "makebasis[{c[1], c[2]}]; braketvc[vc[0, 1, 1, 0], HH, vc[1, 1, 0, 0]]",
+   "py": "braketvc(vc(0,1,1,0), HH, vc(1,1,0,0))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-09",
+   "wl": "makebasis[{c[1], c[2]}]; ap[spinspin[c[1], c[2]], vc[1, 0, 0, 1]]",
+   "py": "ap(spinspin(c(1), c(2)), vc(1,0,0,1))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-10",
+   "wl": "makebasis[{c[1], f[1], d[]}]; ap[nc[d[CR, UP], f[CR, 1], c[CR, 1, DO]], vacuum[]]",
+   "py": "ap(d(CR,UP)*f(CR,1)*c(CR,1,DO), vacuum())",
+   "py_setup": "makebasis([c(1), f(1), d()])"
+  },
+  {
+   "id": "fock-11",
+   "wl": "nonebasisvc[{c[1]}]",
+   "py": "nonebasisvc([c(1)])"
+  },
+  {
+   "id": "fock-12",
+   "wl": "qbasisvc[{c[1], c[2]}]",
+   "py": "qbasisvc([c(1), c(2)])"
+  },
+  {
+   "id": "fock-13",
+   "wl": "qszbasisvc[{c[1], c[2]}]",
+   "py": "qszbasisvc([c(1), c(2)])"
+  },
+  {
+   "id": "fock-14",
+   "wl": "qszbasisvc[{c[1], c[2]}, 1/2]",
+   "py": "qszbasisvc([c(1), c(2)], Rational(1,2))"
+  },
+  {
+   "id": "fock-15",
+   "wl": "qszbasisvc[{c[1], f[1]}]",
+   "py": "qszbasisvc([c(1), f(1)])"
+  },
+  {
+   "id": "fock-16",
+   "wl": "qszbasisvc[{g[1]}]",
+   "py": "qszbasisvc([g(1)])"
+  },
+  {
+   "id": "fock-17",
+   "wl": "qsbasisvc[{c[1]}]",
+   "py": "qsbasisvc([c(1)])"
+  },
+  {
+   "id": "fock-18",
+   "wl": "qsbasisvc[{c[1], c[2]}]",
+   "py": "qsbasisvc([c(1), c(2)])"
+  },
+  {
+   "id": "fock-19",
+   "wl": "qsbasisvc[{c[1], c[2], c[3]}]",
+   "py": "qsbasisvc([c(1), c(2), c(3)])"
+  },
+  {
+   "id": "fock-20",
+   "wl": "qsbasisvc[{d[], c[1], c[2], c[3]}]",
+   "py": "qsbasisvc([d(), c(1), c(2), c(3)])"
+  },
+  {
+   "id": "fock-21",
+   "wl": "sbasisvc[{c[1], c[2]}]",
+   "py": "sbasisvc([c(1), c(2)])"
+  },
+  {
+   "id": "fock-22",
+   "wl": "szbasisvc[{c[1], c[2]}]",
+   "py": "szbasisvc([c(1), c(2)])"
+  },
+  {
+   "id": "fock-23",
+   "wl": "qsbasis[{c[1], c[2]}]",
+   "py": "qsbasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-24",
+   "wl": "qszbasis[{c[1], c[2]}]",
+   "py": "qszbasis([c(1), c(2)])"
+  },
+  {
+   "id": "fock-25",
+   "wl": "qbasis[{c[1]}]",
+   "py": "qbasis([c(1)])"
+  },
+  {
+   "id": "mat-01",
+   "wl": "Module[{bz = qszbasisvc[{c[1], c[2]}]}, matrixrepresentationvc[HH, bz[[5, 2]]]]",
+   "py": "matrixrepresentationvc(HH, qszbasisvc([c(1), c(2)])[4][1])"
+  },
+  {
+   "id": "mat-02",
+   "wl": "makematricesbzvc[HH, qsbasisvc[{c[1], c[2]}]]",
+   "py": "makematricesbzvc(HH, qsbasisvc([c(1), c(2)]))"
+  },
+  {
+   "id": "mat-03",
+   "wl": "makematricesbzvc[HH, qszbasisvc[{c[1], c[2]}]]",
+   "py": "makematricesbzvc(HH, qszbasisvc([c(1), c(2)]))"
+  },
+  {
+   "id": "mat-04",
+   "wl": "Module[{bz = qsbasisvc[{c[1], c[2]}]}, matrixrepresentationvc[c[CR, 1, UP], bz[[3, 2]], bz[[2, 2]]]]",
+   "py": "matrixrepresentationvc(c(CR,1,UP), qsbasisvc([c(1), c(2)])[2][1], qsbasisvc([c(1), c(2)])[1][1])"
+  },
+  {
+   "id": "mat-05",
+   "wl": "matrixrepresentationop[HH, {c[CR, 1, UP], c[CR, 2, UP]}]",
+   "py": "matrixrepresentationop(HH, [c(CR,1,UP), c(CR,2,UP)])"
+  },
+  {
+   "id": "mat-06",
+   "wl": "makematricesbzop[HH, qsbasis[{c[1], c[2]}]]",
+   "py": "makematricesbzop(HH, qsbasis([c(1), c(2)]))"
+  },
+  {
+   "id": "mat-07",
+   "wl": "makematricesbzvc[hamiltonian[Hubbard, c[], 3, U, t, 0], qsbasisvc[{c[1], c[2], c[3]}]]",
+   "py": "makematricesbzvc(hamiltonian_hubbard(c(), 3, U, t, 0), qsbasisvc([c(1), c(2), c(3)]))"
+  },
+  {
+   "id": "mat-08",
+   "wl": "makematricesbzvc[spinspin[c[1], c[2]], qsbasisvc[{c[1], c[2]}]]",
+   "py": "makematricesbzvc(spinspin(c(1), c(2)), qsbasisvc([c(1), c(2)]))"
+  },
+  {
+   "id": "fock-26",
+   "wl": "qszbasisvc[{c[1], c[2], c[3]}]",
+   "py": "qszbasisvc([c(1), c(2), c(3)])"
+  },
+  {
+   "id": "fock-27",
+   "wl": "qszbasisvc[{c[1], c[2], c[3]}, 1/2]",
+   "py": "qszbasisvc([c(1), c(2), c(3)], Rational(1,2))"
+  },
+  {
+   "id": "fock-28",
+   "wl": "sbasisvc[{c[1], c[2], c[3]}]",
+   "py": "sbasisvc([c(1), c(2), c(3)])"
+  },
+  {
+   "id": "fock-29",
+   "wl": "makebasis[{c[1], c[2]}]; ap[nc[c[AN, 1, UP], c[CR, 2, UP]], vc[1, 1, 0, 1] - vc[1, 0, 0, 0]]",
+   "py": "ap(c(AN,1,UP)*c(CR,2,UP), vc(1,1,0,1) - vc(1,0,0,0))",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "vev-20",
+   "wl": "vevwick[nc[a[AN, k1], c[AN, k2, UP], a[CR, k3], c[CR, k4, UP]]]",
+   "py": "vevwick(a(AN,k1)*c(AN,k2,UP)*a(CR,k3)*c(CR,k4,UP))"
+  },
+  {
+   "id": "vev-21",
+   "wl": "vev[nc[a[AN], a[AN], a[AN], a[CR], a[CR], a[CR]]]",
+   "py": "vev(a(AN)*a(AN)*a(AN)*a(CR)*a(CR)*a(CR))"
+  },
+  {
+   "id": "alg-33",
+   "wl": "komutator[nc[cs[CR, k, UP], cs[AN, k, UP]], cs[CR, q, UP]]",
+   "py": "komutator(cs(CR,k,UP)*cs(AN,k,UP), cs(CR,q,UP))"
+  },
+  {
+   "id": "alg-34",
+   "wl": "komutator[spinz[c[1]], spinplus[c[1]]] - spinplus[c[1]]",
+   "py": "komutator(spinz(c(1)), spinplus(c(1))) - spinplus(c(1))"
+  },
+  {
+   "id": "rnd-001",
+   "wl": "nc[cs[CR, -2, DO], cs[CR, k1, UP]]",
+   "py": "nc(cs(CR, -2, DO), cs(CR, k1, UP))"
+  },
+  {
+   "id": "rnd-002",
+   "wl": "nc[d[CR, DO], cs[AN, 2, DO], f[AN, 1], c[CR, k, DO]]",
+   "py": "nc(d(CR, DO), cs(AN, 2, DO), f(AN, 1), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-003",
+   "wl": "nc[cs[CR, 2, DO], c[CR, k, DO], f[CR, 1]]",
+   "py": "nc(cs(CR, 2, DO), c(CR, k, DO), f(CR, 1))"
+  },
+  {
+   "id": "rnd-004",
+   "wl": "nc[cs[AN, k1, UP], d[CR, UP], b[CR, 1], cs[AN, 2, UP]]",
+   "py": "nc(cs(AN, k1, UP), d(CR, UP), b(CR, 1), cs(AN, 2, UP))"
+  },
+  {
+   "id": "rnd-005",
+   "wl": "nc[cs[CR, k3, DO], f[CR, k], d[CR, DO]]",
+   "py": "nc(cs(CR, k3, DO), f(CR, k), d(CR, DO))"
+  },
+  {
+   "id": "rnd-006",
+   "wl": "nc[f[CR, 1], a[AN], b[AN, 1], c[CR, 2, UP], d[AN, DO]]",
+   "py": "nc(f(CR, 1), a(AN), b(AN, 1), c(CR, 2, UP), d(AN, DO))"
+  },
+  {
+   "id": "rnd-007",
+   "wl": "nc[f[CR, 2], cs[CR, k1, UP], d[CR, DO], a[CR]]",
+   "py": "nc(f(CR, 2), cs(CR, k1, UP), d(CR, DO), a(CR))"
+  },
+  {
+   "id": "rnd-008",
+   "wl": "nc[f[AN, 2], a[AN], c[AN, 2, DO], cs[CR, -2, UP]]",
+   "py": "nc(f(AN, 2), a(AN), c(AN, 2, DO), cs(CR, -2, UP))"
+  },
+  {
+   "id": "rnd-009",
+   "wl": "nc[c[CR, q, UP], cs[AN, k2, UP], f[AN, 1]]",
+   "py": "nc(c(CR, q, UP), cs(AN, k2, UP), f(AN, 1))"
+  },
+  {
+   "id": "rnd-010",
+   "wl": "nc[b[AN, 1], a[CR], b[AN, 1], c[CR, 2, UP]]",
+   "py": "nc(b(AN, 1), a(CR), b(AN, 1), c(CR, 2, UP))"
+  },
+  {
+   "id": "rnd-011",
+   "wl": "nc[cs[AN, k3, UP], cs[AN, k1, DO], c[AN, 2, DO], c[AN, q, DO], d[AN, DO]]",
+   "py": "nc(cs(AN, k3, UP), cs(AN, k1, DO), c(AN, 2, DO), c(AN, q, DO), d(AN, DO))"
+  },
+  {
+   "id": "rnd-012",
+   "wl": "nc[c[CR, 1, UP], c[AN, k, DO], f[CR, 1], cs[AN, 2, DO], cs[AN, k1, DO]]",
+   "py": "nc(c(CR, 1, UP), c(AN, k, DO), f(CR, 1), cs(AN, 2, DO), cs(AN, k1, DO))"
+  },
+  {
+   "id": "rnd-013",
+   "wl": "nc[b[CR, k], c[CR, q, DO], cs[CR, -2, UP]]",
+   "py": "nc(b(CR, k), c(CR, q, DO), cs(CR, -2, UP))"
+  },
+  {
+   "id": "rnd-014",
+   "wl": "nc[cs[AN, k3, UP], cs[CR, k2, UP], b[CR, k], cs[CR, -1, UP], c[AN, 2, UP]]",
+   "py": "nc(cs(AN, k3, UP), cs(CR, k2, UP), b(CR, k), cs(CR, -1, UP), c(AN, 2, UP))"
+  },
+  {
+   "id": "rnd-015",
+   "wl": "nc[b[CR, k], f[AN, 2], b[CR, k], d[AN, UP]]",
+   "py": "nc(b(CR, k), f(AN, 2), b(CR, k), d(AN, UP))"
+  },
+  {
+   "id": "rnd-016",
+   "wl": "nc[c[AN, k, DO], c[CR, q, UP], cs[CR, k1, DO], c[AN, 1, DO]]",
+   "py": "nc(c(AN, k, DO), c(CR, q, UP), cs(CR, k1, DO), c(AN, 1, DO))"
+  },
+  {
+   "id": "rnd-017",
+   "wl": "nc[b[CR, k], b[CR, k], b[CR, k]]",
+   "py": "nc(b(CR, k), b(CR, k), b(CR, k))"
+  },
+  {
+   "id": "rnd-018",
+   "wl": "nc[a[AN], b[AN, 1]]",
+   "py": "nc(a(AN), b(AN, 1))"
+  },
+  {
+   "id": "rnd-019",
+   "wl": "nc[f[AN, 2], a[AN], f[AN, k], c[CR, k, DO], c[CR, k, DO]]",
+   "py": "nc(f(AN, 2), a(AN), f(AN, k), c(CR, k, DO), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-020",
+   "wl": "nc[d[CR, DO], b[CR, 1], d[CR, UP]]",
+   "py": "nc(d(CR, DO), b(CR, 1), d(CR, UP))"
+  },
+  {
+   "id": "rnd-021",
+   "wl": "nc[cs[AN, -2, DO], f[AN, k], a[CR], cs[CR, k1, DO]]",
+   "py": "nc(cs(AN, -2, DO), f(AN, k), a(CR), cs(CR, k1, DO))"
+  },
+  {
+   "id": "rnd-022",
+   "wl": "nc[cs[CR, -1, DO], c[CR, k, DO], cs[CR, -1, DO]]",
+   "py": "nc(cs(CR, -1, DO), c(CR, k, DO), cs(CR, -1, DO))"
+  },
+  {
+   "id": "rnd-023",
+   "wl": "nc[a[AN], cs[CR, k3, DO], cs[AN, k3, DO], c[AN, k, DO]]",
+   "py": "nc(a(AN), cs(CR, k3, DO), cs(AN, k3, DO), c(AN, k, DO))"
+  },
+  {
+   "id": "rnd-024",
+   "wl": "nc[d[CR, DO], d[AN, UP]]",
+   "py": "nc(d(CR, DO), d(AN, UP))"
+  },
+  {
+   "id": "rnd-025",
+   "wl": "nc[cs[CR, -2, DO], cs[CR, k2, UP], c[CR, k, UP], cs[AN, k1, UP], c[AN, q, DO]]",
+   "py": "nc(cs(CR, -2, DO), cs(CR, k2, UP), c(CR, k, UP), cs(AN, k1, UP), c(AN, q, DO))"
+  },
+  {
+   "id": "rnd-026",
+   "wl": "nc[cs[CR, k1, DO], cs[AN, k3, DO], c[CR, k, DO]]",
+   "py": "nc(cs(CR, k1, DO), cs(AN, k3, DO), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-027",
+   "wl": "nc[cs[CR, 1, UP], f[CR, 2]]",
+   "py": "nc(cs(CR, 1, UP), f(CR, 2))"
+  },
+  {
+   "id": "rnd-028",
+   "wl": "nc[c[CR, 2, DO], cs[CR, k1, UP], c[AN, 1, DO]]",
+   "py": "nc(c(CR, 2, DO), cs(CR, k1, UP), c(AN, 1, DO))"
+  },
+  {
+   "id": "rnd-029",
+   "wl": "nc[c[CR, k, UP], d[CR, DO], cs[CR, k3, DO], b[AN, 1]]",
+   "py": "nc(c(CR, k, UP), d(CR, DO), cs(CR, k3, DO), b(AN, 1))"
+  },
+  {
+   "id": "rnd-030",
+   "wl": "nc[cs[AN, k3, UP], b[CR, k], c[CR, k, UP], d[CR, DO]]",
+   "py": "nc(cs(AN, k3, UP), b(CR, k), c(CR, k, UP), d(CR, DO))"
+  },
+  {
+   "id": "rnd-031",
+   "wl": "nc[a[AN], c[AN, k, UP], f[AN, k], c[CR, 1, UP]]",
+   "py": "nc(a(AN), c(AN, k, UP), f(AN, k), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-032",
+   "wl": "nc[cs[AN, -1, DO], c[AN, k, DO]]",
+   "py": "nc(cs(AN, -1, DO), c(AN, k, DO))"
+  },
+  {
+   "id": "rnd-033",
+   "wl": "nc[cs[AN, -2, DO], cs[CR, 1, DO], b[AN, 1]]",
+   "py": "nc(cs(AN, -2, DO), cs(CR, 1, DO), b(AN, 1))"
+  },
+  {
+   "id": "rnd-034",
+   "wl": "nc[c[AN, k, DO], f[CR, k]]",
+   "py": "nc(c(AN, k, DO), f(CR, k))"
+  },
+  {
+   "id": "rnd-035",
+   "wl": "nc[a[CR], cs[CR, -1, UP], b[AN, 1], cs[CR, 1, DO], c[CR, q, UP]]",
+   "py": "nc(a(CR), cs(CR, -1, UP), b(AN, 1), cs(CR, 1, DO), c(CR, q, UP))"
+  },
+  {
+   "id": "rnd-036",
+   "wl": "nc[c[AN, q, UP], c[AN, q, UP], c[AN, k, UP], d[AN, DO], cs[CR, k3, DO]]",
+   "py": "nc(c(AN, q, UP), c(AN, q, UP), c(AN, k, UP), d(AN, DO), cs(CR, k3, DO))"
+  },
+  {
+   "id": "rnd-037",
+   "wl": "nc[b[CR, 1], a[AN], d[CR, UP], cs[CR, -2, DO]]",
+   "py": "nc(b(CR, 1), a(AN), d(CR, UP), cs(CR, -2, DO))"
+  },
+  {
+   "id": "rnd-038",
+   "wl": "nc[cs[CR, 2, UP], cs[CR, k2, DO], c[CR, 2, UP]]",
+   "py": "nc(cs(CR, 2, UP), cs(CR, k2, DO), c(CR, 2, UP))"
+  },
+  {
+   "id": "rnd-039",
+   "wl": "nc[b[AN, 1], cs[CR, k1, UP], c[CR, k, DO], c[AN, 2, DO], cs[CR, -1, DO]]",
+   "py": "nc(b(AN, 1), cs(CR, k1, UP), c(CR, k, DO), c(AN, 2, DO), cs(CR, -1, DO))"
+  },
+  {
+   "id": "rnd-040",
+   "wl": "nc[a[AN], b[AN, 1]]",
+   "py": "nc(a(AN), b(AN, 1))"
+  },
+  {
+   "id": "rnd-041",
+   "wl": "nc[c[CR, 1, UP], c[CR, 1, UP], b[CR, k]]",
+   "py": "nc(c(CR, 1, UP), c(CR, 1, UP), b(CR, k))"
+  },
+  {
+   "id": "rnd-042",
+   "wl": "nc[c[CR, k, UP], c[AN, q, DO], d[CR, UP], b[CR, k], cs[CR, k3, UP]]",
+   "py": "nc(c(CR, k, UP), c(AN, q, DO), d(CR, UP), b(CR, k), cs(CR, k3, UP))"
+  },
+  {
+   "id": "rnd-043",
+   "wl": "nc[cs[CR, k2, UP], c[AN, k, UP], d[CR, UP], c[CR, 1, UP]]",
+   "py": "nc(cs(CR, k2, UP), c(AN, k, UP), d(CR, UP), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-044",
+   "wl": "nc[c[CR, 1, UP], cs[AN, 1, UP], cs[CR, k1, UP], c[AN, 2, DO], c[AN, k, UP]]",
+   "py": "nc(c(CR, 1, UP), cs(AN, 1, UP), cs(CR, k1, UP), c(AN, 2, DO), c(AN, k, UP))"
+  },
+  {
+   "id": "rnd-045",
+   "wl": "nc[f[CR, k], c[AN, q, DO], a[CR], b[AN, k]]",
+   "py": "nc(f(CR, k), c(AN, q, DO), a(CR), b(AN, k))"
+  },
+  {
+   "id": "rnd-046",
+   "wl": "nc[c[AN, q, DO], b[CR, 1], cs[CR, -1, DO], cs[CR, -2, DO], c[CR, q, UP]]",
+   "py": "nc(c(AN, q, DO), b(CR, 1), cs(CR, -1, DO), cs(CR, -2, DO), c(CR, q, UP))"
+  },
+  {
+   "id": "rnd-047",
+   "wl": "nc[f[CR, k], cs[CR, k2, DO], c[CR, k, UP], cs[AN, k2, DO], c[AN, 1, DO]]",
+   "py": "nc(f(CR, k), cs(CR, k2, DO), c(CR, k, UP), cs(AN, k2, DO), c(AN, 1, DO))"
+  },
+  {
+   "id": "rnd-048",
+   "wl": "nc[d[CR, UP], cs[AN, k2, DO], f[AN, k]]",
+   "py": "nc(d(CR, UP), cs(AN, k2, DO), f(AN, k))"
+  },
+  {
+   "id": "rnd-049",
+   "wl": "nc[c[AN, 2, DO], d[AN, UP], f[CR, 2], c[CR, q, UP], cs[CR, k1, UP]]",
+   "py": "nc(c(AN, 2, DO), d(AN, UP), f(CR, 2), c(CR, q, UP), cs(CR, k1, UP))"
+  },
+  {
+   "id": "rnd-050",
+   "wl": "nc[b[CR, 1], c[AN, k, DO], cs[AN, k1, UP], f[CR, 2], cs[AN, k2, UP]]",
+   "py": "nc(b(CR, 1), c(AN, k, DO), cs(AN, k1, UP), f(CR, 2), cs(AN, k2, UP))"
+  },
+  {
+   "id": "rnd-051",
+   "wl": "nc[cs[AN, k3, UP], cs[AN, -1, UP], d[AN, UP], d[CR, UP]]",
+   "py": "nc(cs(AN, k3, UP), cs(AN, -1, UP), d(AN, UP), d(CR, UP))"
+  },
+  {
+   "id": "rnd-052",
+   "wl": "nc[c[AN, 1, DO], a[CR], f[CR, 2], cs[AN, 2, DO], c[CR, q, UP]]",
+   "py": "nc(c(AN, 1, DO), a(CR), f(CR, 2), cs(AN, 2, DO), c(CR, q, UP))"
+  },
+  {
+   "id": "rnd-053",
+   "wl": "nc[a[CR], c[CR, 1, UP], a[CR]]",
+   "py": "nc(a(CR), c(CR, 1, UP), a(CR))"
+  },
+  {
+   "id": "rnd-054",
+   "wl": "nc[f[CR, k], f[AN, 2]]",
+   "py": "nc(f(CR, k), f(AN, 2))"
+  },
+  {
+   "id": "rnd-055",
+   "wl": "nc[f[AN, 2], f[CR, 2]]",
+   "py": "nc(f(AN, 2), f(CR, 2))"
+  },
+  {
+   "id": "rnd-056",
+   "wl": "nc[a[CR], d[AN, UP]]",
+   "py": "nc(a(CR), d(AN, UP))"
+  },
+  {
+   "id": "rnd-057",
+   "wl": "nc[cs[AN, -1, UP], a[AN], cs[AN, -1, DO], cs[AN, k1, UP]]",
+   "py": "nc(cs(AN, -1, UP), a(AN), cs(AN, -1, DO), cs(AN, k1, UP))"
+  },
+  {
+   "id": "rnd-058",
+   "wl": "nc[d[AN, DO], b[CR, k], d[AN, UP], cs[AN, k2, DO]]",
+   "py": "nc(d(AN, DO), b(CR, k), d(AN, UP), cs(AN, k2, DO))"
+  },
+  {
+   "id": "rnd-059",
+   "wl": "nc[c[AN, 2, DO], c[AN, k, DO], cs[CR, k2, UP], cs[CR, -2, DO], a[AN]]",
+   "py": "nc(c(AN, 2, DO), c(AN, k, DO), cs(CR, k2, UP), cs(CR, -2, DO), a(AN))"
+  },
+  {
+   "id": "rnd-060",
+   "wl": "nc[a[CR], c[CR, q, DO], c[AN, q, DO], cs[AN, -1, DO]]",
+   "py": "nc(a(CR), c(CR, q, DO), c(AN, q, DO), cs(AN, -1, DO))"
+  },
+  {
+   "id": "rnd-061",
+   "wl": "nc[a[AN], d[AN, UP], cs[AN, k1, UP], d[CR, UP]]",
+   "py": "nc(a(AN), d(AN, UP), cs(AN, k1, UP), d(CR, UP))"
+  },
+  {
+   "id": "rnd-062",
+   "wl": "nc[cs[CR, -1, UP], f[CR, 2], cs[CR, k3, DO], d[CR, DO], d[AN, DO]]",
+   "py": "nc(cs(CR, -1, UP), f(CR, 2), cs(CR, k3, DO), d(CR, DO), d(AN, DO))"
+  },
+  {
+   "id": "rnd-063",
+   "wl": "nc[a[CR], a[AN], a[AN], c[AN, 2, UP], b[AN, 1]]",
+   "py": "nc(a(CR), a(AN), a(AN), c(AN, 2, UP), b(AN, 1))"
+  },
+  {
+   "id": "rnd-064",
+   "wl": "nc[c[CR, q, UP], a[AN], cs[CR, -1, DO]]",
+   "py": "nc(c(CR, q, UP), a(AN), cs(CR, -1, DO))"
+  },
+  {
+   "id": "rnd-065",
+   "wl": "nc[c[AN, 1, UP], c[CR, 1, UP]]",
+   "py": "nc(c(AN, 1, UP), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-066",
+   "wl": "nc[cs[CR, 2, UP], a[CR]]",
+   "py": "nc(cs(CR, 2, UP), a(CR))"
+  },
+  {
+   "id": "rnd-067",
+   "wl": "nc[c[CR, q, DO], b[AN, 1], c[AN, q, UP]]",
+   "py": "nc(c(CR, q, DO), b(AN, 1), c(AN, q, UP))"
+  },
+  {
+   "id": "rnd-068",
+   "wl": "nc[f[CR, k], c[AN, 1, UP], cs[AN, k3, UP], c[CR, 1, DO]]",
+   "py": "nc(f(CR, k), c(AN, 1, UP), cs(AN, k3, UP), c(CR, 1, DO))"
+  },
+  {
+   "id": "rnd-069",
+   "wl": "nc[c[AN, 1, UP], cs[CR, k2, DO], a[AN], c[CR, 2, DO]]",
+   "py": "nc(c(AN, 1, UP), cs(CR, k2, DO), a(AN), c(CR, 2, DO))"
+  },
+  {
+   "id": "rnd-070",
+   "wl": "nc[cs[AN, k3, UP], d[AN, UP], cs[AN, k3, UP], c[CR, q, UP], f[CR, 1]]",
+   "py": "nc(cs(AN, k3, UP), d(AN, UP), cs(AN, k3, UP), c(CR, q, UP), f(CR, 1))"
+  },
+  {
+   "id": "rnd-071",
+   "wl": "nc[a[CR], cs[AN, k3, UP]]",
+   "py": "nc(a(CR), cs(AN, k3, UP))"
+  },
+  {
+   "id": "rnd-072",
+   "wl": "nc[cs[CR, k1, UP], c[CR, 1, DO], b[CR, 1], c[CR, 1, DO]]",
+   "py": "nc(cs(CR, k1, UP), c(CR, 1, DO), b(CR, 1), c(CR, 1, DO))"
+  },
+  {
+   "id": "rnd-073",
+   "wl": "nc[c[AN, k, DO], f[CR, 2], d[AN, UP], cs[CR, k2, DO], f[CR, k]]",
+   "py": "nc(c(AN, k, DO), f(CR, 2), d(AN, UP), cs(CR, k2, DO), f(CR, k))"
+  },
+  {
+   "id": "rnd-074",
+   "wl": "nc[a[AN], b[CR, 1], c[CR, k, UP], c[AN, k, DO]]",
+   "py": "nc(a(AN), b(CR, 1), c(CR, k, UP), c(AN, k, DO))"
+  },
+  {
+   "id": "rnd-075",
+   "wl": "nc[f[CR, 1], c[AN, k, DO]]",
+   "py": "nc(f(CR, 1), c(AN, k, DO))"
+  },
+  {
+   "id": "rnd-076",
+   "wl": "nc[f[CR, k], c[AN, 1, UP]]",
+   "py": "nc(f(CR, k), c(AN, 1, UP))"
+  },
+  {
+   "id": "rnd-077",
+   "wl": "nc[b[AN, k], cs[AN, 1, UP], cs[CR, -2, DO]]",
+   "py": "nc(b(AN, k), cs(AN, 1, UP), cs(CR, -2, DO))"
+  },
+  {
+   "id": "rnd-078",
+   "wl": "nc[d[AN, DO], d[CR, UP], c[CR, 1, DO]]",
+   "py": "nc(d(AN, DO), d(CR, UP), c(CR, 1, DO))"
+  },
+  {
+   "id": "rnd-079",
+   "wl": "nc[b[CR, k], a[CR], f[CR, 2], c[CR, 2, DO], c[CR, 2, UP]]",
+   "py": "nc(b(CR, k), a(CR), f(CR, 2), c(CR, 2, DO), c(CR, 2, UP))"
+  },
+  {
+   "id": "rnd-080",
+   "wl": "nc[b[CR, 1], cs[AN, k2, DO], d[CR, DO], b[CR, 1], c[CR, q, DO]]",
+   "py": "nc(b(CR, 1), cs(AN, k2, DO), d(CR, DO), b(CR, 1), c(CR, q, DO))"
+  },
+  {
+   "id": "rnd-081",
+   "wl": "nc[a[CR], c[CR, q, UP], c[AN, q, UP], d[AN, DO]]",
+   "py": "nc(a(CR), c(CR, q, UP), c(AN, q, UP), d(AN, DO))"
+  },
+  {
+   "id": "rnd-082",
+   "wl": "nc[b[CR, 1], d[CR, DO], f[CR, 1], d[AN, UP], b[CR, 1]]",
+   "py": "nc(b(CR, 1), d(CR, DO), f(CR, 1), d(AN, UP), b(CR, 1))"
+  },
+  {
+   "id": "rnd-083",
+   "wl": "nc[c[AN, 1, UP], c[CR, k, DO], f[CR, 2]]",
+   "py": "nc(c(AN, 1, UP), c(CR, k, DO), f(CR, 2))"
+  },
+  {
+   "id": "rnd-084",
+   "wl": "nc[c[AN, q, DO], d[CR, DO], b[CR, 1], cs[AN, -1, DO], c[CR, 2, UP]]",
+   "py": "nc(c(AN, q, DO), d(CR, DO), b(CR, 1), cs(AN, -1, DO), c(CR, 2, UP))"
+  },
+  {
+   "id": "rnd-085",
+   "wl": "nc[c[CR, q, DO], c[CR, 1, DO], d[AN, UP], c[AN, k, UP]]",
+   "py": "nc(c(CR, q, DO), c(CR, 1, DO), d(AN, UP), c(AN, k, UP))"
+  },
+  {
+   "id": "rnd-086",
+   "wl": "nc[b[AN, 1], c[CR, k, DO], c[CR, 1, DO], c[CR, 1, DO], f[CR, k]]",
+   "py": "nc(b(AN, 1), c(CR, k, DO), c(CR, 1, DO), c(CR, 1, DO), f(CR, k))"
+  },
+  {
+   "id": "rnd-087",
+   "wl": "nc[c[AN, 2, UP], c[AN, q, DO], f[AN, 2], a[CR]]",
+   "py": "nc(c(AN, 2, UP), c(AN, q, DO), f(AN, 2), a(CR))"
+  },
+  {
+   "id": "rnd-088",
+   "wl": "nc[cs[AN, k2, UP], cs[CR, k2, DO], d[CR, DO], b[CR, k]]",
+   "py": "nc(cs(AN, k2, UP), cs(CR, k2, DO), d(CR, DO), b(CR, k))"
+  },
+  {
+   "id": "rnd-089",
+   "wl": "nc[cs[AN, 1, DO], f[AN, 2], d[AN, UP]]",
+   "py": "nc(cs(AN, 1, DO), f(AN, 2), d(AN, UP))"
+  },
+  {
+   "id": "rnd-090",
+   "wl": "nc[f[CR, k], a[CR], a[AN]]",
+   "py": "nc(f(CR, k), a(CR), a(AN))"
+  },
+  {
+   "id": "rnd-091",
+   "wl": "nc[c[CR, 1, UP], a[AN], f[CR, k], d[AN, DO]]",
+   "py": "nc(c(CR, 1, UP), a(AN), f(CR, k), d(AN, DO))"
+  },
+  {
+   "id": "rnd-092",
+   "wl": "nc[d[AN, UP], f[AN, 2]]",
+   "py": "nc(d(AN, UP), f(AN, 2))"
+  },
+  {
+   "id": "rnd-093",
+   "wl": "nc[c[CR, k, UP], b[CR, 1], a[AN], f[CR, 2], cs[CR, -1, UP]]",
+   "py": "nc(c(CR, k, UP), b(CR, 1), a(AN), f(CR, 2), cs(CR, -1, UP))"
+  },
+  {
+   "id": "rnd-094",
+   "wl": "nc[d[CR, UP], b[CR, k]]",
+   "py": "nc(d(CR, UP), b(CR, k))"
+  },
+  {
+   "id": "rnd-095",
+   "wl": "nc[cs[AN, k2, UP], d[AN, DO], d[CR, DO], b[AN, k], c[CR, 2, UP]]",
+   "py": "nc(cs(AN, k2, UP), d(AN, DO), d(CR, DO), b(AN, k), c(CR, 2, UP))"
+  },
+  {
+   "id": "rnd-096",
+   "wl": "nc[cs[AN, 2, UP], c[CR, 2, DO], c[CR, k, DO], b[AN, k], a[AN]]",
+   "py": "nc(cs(AN, 2, UP), c(CR, 2, DO), c(CR, k, DO), b(AN, k), a(AN))"
+  },
+  {
+   "id": "rnd-097",
+   "wl": "nc[cs[CR, -1, DO], b[AN, 1]]",
+   "py": "nc(cs(CR, -1, DO), b(AN, 1))"
+  },
+  {
+   "id": "rnd-098",
+   "wl": "nc[b[CR, 1], cs[CR, -2, DO]]",
+   "py": "nc(b(CR, 1), cs(CR, -2, DO))"
+  },
+  {
+   "id": "rnd-099",
+   "wl": "nc[a[CR], a[CR], a[AN], c[CR, k, DO]]",
+   "py": "nc(a(CR), a(CR), a(AN), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-100",
+   "wl": "nc[cs[AN, k1, UP], b[CR, k], c[AN, k, DO], d[AN, DO], b[AN, k]]",
+   "py": "nc(cs(AN, k1, UP), b(CR, k), c(AN, k, DO), d(AN, DO), b(AN, k))"
+  },
+  {
+   "id": "rnd-101",
+   "wl": "nc[b[CR, k], c[CR, 1, UP], d[AN, DO], c[AN, k, UP], c[CR, 1, UP]]",
+   "py": "nc(b(CR, k), c(CR, 1, UP), d(AN, DO), c(AN, k, UP), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-102",
+   "wl": "nc[cs[CR, k2, DO], f[CR, 1], d[AN, DO], a[AN], c[AN, 1, DO]]",
+   "py": "nc(cs(CR, k2, DO), f(CR, 1), d(AN, DO), a(AN), c(AN, 1, DO))"
+  },
+  {
+   "id": "rnd-103",
+   "wl": "nc[c[AN, k, UP], f[AN, 1], b[AN, 1], c[AN, 2, DO]]",
+   "py": "nc(c(AN, k, UP), f(AN, 1), b(AN, 1), c(AN, 2, DO))"
+  },
+  {
+   "id": "rnd-104",
+   "wl": "nc[d[AN, DO], a[CR], a[AN], a[AN]]",
+   "py": "nc(d(AN, DO), a(CR), a(AN), a(AN))"
+  },
+  {
+   "id": "rnd-105",
+   "wl": "nc[c[AN, 2, UP], c[AN, 2, DO], d[CR, DO], b[AN, k]]",
+   "py": "nc(c(AN, 2, UP), c(AN, 2, DO), d(CR, DO), b(AN, k))"
+  },
+  {
+   "id": "rnd-106",
+   "wl": "nc[cs[CR, k1, UP], cs[CR, k1, UP], cs[CR, 2, UP], cs[CR, 2, DO], b[CR, 1]]",
+   "py": "nc(cs(CR, k1, UP), cs(CR, k1, UP), cs(CR, 2, UP), cs(CR, 2, DO), b(CR, 1))"
+  },
+  {
+   "id": "rnd-107",
+   "wl": "nc[f[CR, 1], c[AN, 1, UP], cs[AN, k2, DO], f[AN, 1]]",
+   "py": "nc(f(CR, 1), c(AN, 1, UP), cs(AN, k2, DO), f(AN, 1))"
+  },
+  {
+   "id": "rnd-108",
+   "wl": "nc[d[AN, UP], cs[CR, k1, UP], cs[CR, -1, DO], c[CR, k, DO]]",
+   "py": "nc(d(AN, UP), cs(CR, k1, UP), cs(CR, -1, DO), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-109",
+   "wl": "nc[f[AN, 2], b[AN, 1], f[CR, 1], d[CR, DO]]",
+   "py": "nc(f(AN, 2), b(AN, 1), f(CR, 1), d(CR, DO))"
+  },
+  {
+   "id": "rnd-110",
+   "wl": "nc[b[CR, k], cs[CR, k3, UP], c[CR, 1, UP]]",
+   "py": "nc(b(CR, k), cs(CR, k3, UP), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-111",
+   "wl": "nc[cs[AN, 1, UP], d[CR, UP], cs[CR, k2, DO]]",
+   "py": "nc(cs(AN, 1, UP), d(CR, UP), cs(CR, k2, DO))"
+  },
+  {
+   "id": "rnd-112",
+   "wl": "nc[c[CR, q, DO], b[CR, k], cs[AN, k3, DO]]",
+   "py": "nc(c(CR, q, DO), b(CR, k), cs(AN, k3, DO))"
+  },
+  {
+   "id": "rnd-113",
+   "wl": "nc[b[CR, k], d[CR, UP], cs[AN, 2, DO]]",
+   "py": "nc(b(CR, k), d(CR, UP), cs(AN, 2, DO))"
+  },
+  {
+   "id": "rnd-114",
+   "wl": "nc[cs[AN, k3, DO], b[CR, 1], c[AN, 2, UP], c[CR, 2, DO]]",
+   "py": "nc(cs(AN, k3, DO), b(CR, 1), c(AN, 2, UP), c(CR, 2, DO))"
+  },
+  {
+   "id": "rnd-115",
+   "wl": "nc[a[AN], c[AN, 2, UP], c[CR, 1, UP]]",
+   "py": "nc(a(AN), c(AN, 2, UP), c(CR, 1, UP))"
+  },
+  {
+   "id": "rnd-116",
+   "wl": "nc[cs[CR, -2, DO], c[AN, 2, DO], f[CR, 1], d[AN, DO]]",
+   "py": "nc(cs(CR, -2, DO), c(AN, 2, DO), f(CR, 1), d(AN, DO))"
+  },
+  {
+   "id": "rnd-117",
+   "wl": "nc[a[AN], b[CR, 1], cs[AN, k1, UP], c[CR, k, DO]]",
+   "py": "nc(a(AN), b(CR, 1), cs(AN, k1, UP), c(CR, k, DO))"
+  },
+  {
+   "id": "rnd-118",
+   "wl": "nc[c[CR, q, UP], c[AN, 2, UP], cs[CR, 2, DO], b[AN, 1], cs[AN, k3, UP]]",
+   "py": "nc(c(CR, q, UP), c(AN, 2, UP), cs(CR, 2, DO), b(AN, 1), cs(AN, k3, UP))"
+  },
+  {
+   "id": "rnd-119",
+   "wl": "nc[cs[AN, -2, UP], cs[CR, k2, DO], a[AN], d[AN, DO], d[CR, DO]]",
+   "py": "nc(cs(AN, -2, UP), cs(CR, k2, DO), a(AN), d(AN, DO), d(CR, DO))"
+  },
+  {
+   "id": "rnd-120",
+   "wl": "nc[c[CR, q, UP], f[AN, 1], f[CR, 2], c[CR, q, DO]]",
+   "py": "nc(c(CR, q, UP), f(AN, 1), f(CR, 2), c(CR, q, DO))"
+  },
+  {
+   "id": "rnd-121",
+   "wl": "vevwick[nc[b[CR, 1], a[AN], a[CR], b[CR, k], a[CR], b[AN, k]]]",
+   "py": "vev(nc(b(CR, 1), a(AN), a(CR), b(CR, k), a(CR), b(AN, k)))"
+  },
+  {
+   "id": "rnd-122",
+   "wl": "vev[nc[d[CR, UP], d[AN, UP], c[AN, 1, DO], d[CR, UP], f[AN, 2], c[AN, 1, UP]]]",
+   "py": "vev(nc(d(CR, UP), d(AN, UP), c(AN, 1, DO), d(CR, UP), f(AN, 2), c(AN, 1, UP)))"
+  },
+  {
+   "id": "rnd-123",
+   "wl": "vevwick[nc[f[AN, 1], f[AN, k], c[CR, q, UP], d[CR, UP]]]",
+   "py": "vev(nc(f(AN, 1), f(AN, k), c(CR, q, UP), d(CR, UP)))"
+  },
+  {
+   "id": "rnd-124",
+   "wl": "vev[nc[c[AN, 2, DO], c[AN, q, DO]]]",
+   "py": "vev(nc(c(AN, 2, DO), c(AN, q, DO)))"
+  },
+  {
+   "id": "rnd-125",
+   "wl": "vevwick[nc[b[CR, 1], a[AN], b[CR, 1], b[CR, k]]]",
+   "py": "vev(nc(b(CR, 1), a(AN), b(CR, 1), b(CR, k)))"
+  },
+  {
+   "id": "rnd-126",
+   "wl": "vev[nc[f[CR, 1], c[CR, q, DO], c[AN, q, DO], f[CR, 1]]]",
+   "py": "vev(nc(f(CR, 1), c(CR, q, DO), c(AN, q, DO), f(CR, 1)))"
+  },
+  {
+   "id": "rnd-127",
+   "wl": "vevwick[nc[a[AN], b[AN, 1], d[AN, DO], d[CR, DO], b[AN, 1], a[CR]]]",
+   "py": "vev(nc(a(AN), b(AN, 1), d(AN, DO), d(CR, DO), b(AN, 1), a(CR)))"
+  },
+  {
+   "id": "rnd-128",
+   "wl": "vev[nc[f[AN, 2], d[AN, DO], c[CR, q, UP], f[AN, 1]]]",
+   "py": "vev(nc(f(AN, 2), d(AN, DO), c(CR, q, UP), f(AN, 1)))"
+  },
+  {
+   "id": "rnd-129",
+   "wl": "vevwick[nc[b[CR, 1], b[AN, k], b[AN, k], a[CR], a[AN], b[AN, 1]]]",
+   "py": "vev(nc(b(CR, 1), b(AN, k), b(AN, k), a(CR), a(AN), b(AN, 1)))"
+  },
+  {
+   "id": "rnd-130",
+   "wl": "vev[nc[c[CR, 2, UP], d[CR, UP], f[CR, 2], d[AN, UP]]]",
+   "py": "vev(nc(c(CR, 2, UP), d(CR, UP), f(CR, 2), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-131",
+   "wl": "vevwick[nc[f[AN, 2], f[AN, 2]]]",
+   "py": "vev(nc(f(AN, 2), f(AN, 2)))"
+  },
+  {
+   "id": "rnd-132",
+   "wl": "vev[nc[f[AN, 2], c[CR, q, UP]]]",
+   "py": "vev(nc(f(AN, 2), c(CR, q, UP)))"
+  },
+  {
+   "id": "rnd-133",
+   "wl": "vevwick[nc[a[CR], a[AN], a[CR], a[CR]]]",
+   "py": "vev(nc(a(CR), a(AN), a(CR), a(CR)))"
+  },
+  {
+   "id": "rnd-134",
+   "wl": "vev[nc[d[AN, DO], d[AN, DO], d[CR, UP], d[CR, UP], f[AN, 2], c[AN, k, UP]]]",
+   "py": "vev(nc(d(AN, DO), d(AN, DO), d(CR, UP), d(CR, UP), f(AN, 2), c(AN, k, UP)))"
+  },
+  {
+   "id": "rnd-135",
+   "wl": "vevwick[nc[a[AN], c[CR, q, UP], c[CR, q, DO], d[CR, DO]]]",
+   "py": "vev(nc(a(AN), c(CR, q, UP), c(CR, q, DO), d(CR, DO)))"
+  },
+  {
+   "id": "rnd-136",
+   "wl": "vev[nc[c[CR, k, UP], c[CR, 2, UP], f[CR, 1], c[CR, 1, DO]]]",
+   "py": "vev(nc(c(CR, k, UP), c(CR, 2, UP), f(CR, 1), c(CR, 1, DO)))"
+  },
+  {
+   "id": "rnd-137",
+   "wl": "vevwick[nc[a[AN], b[CR, 1]]]",
+   "py": "vev(nc(a(AN), b(CR, 1)))"
+  },
+  {
+   "id": "rnd-138",
+   "wl": "vev[nc[c[CR, k, DO], c[AN, q, UP]]]",
+   "py": "vev(nc(c(CR, k, DO), c(AN, q, UP)))"
+  },
+  {
+   "id": "rnd-139",
+   "wl": "vevwick[nc[b[CR, k], c[AN, 1, UP], c[AN, 2, UP], c[AN, 1, UP]]]",
+   "py": "vev(nc(b(CR, k), c(AN, 1, UP), c(AN, 2, UP), c(AN, 1, UP)))"
+  },
+  {
+   "id": "rnd-140",
+   "wl": "vev[nc[f[CR, k], f[CR, 1]]]",
+   "py": "vev(nc(f(CR, k), f(CR, 1)))"
+  },
+  {
+   "id": "rnd-141",
+   "wl": "vevwick[nc[b[CR, 1], b[AN, k]]]",
+   "py": "vev(nc(b(CR, 1), b(AN, k)))"
+  },
+  {
+   "id": "rnd-142",
+   "wl": "vev[nc[f[CR, k], f[CR, 1]]]",
+   "py": "vev(nc(f(CR, k), f(CR, 1)))"
+  },
+  {
+   "id": "rnd-143",
+   "wl": "vevwick[nc[b[AN, 1], c[AN, q, UP], d[AN, DO], a[AN], f[AN, k], a[CR]]]",
+   "py": "vev(nc(b(AN, 1), c(AN, q, UP), d(AN, DO), a(AN), f(AN, k), a(CR)))"
+  },
+  {
+   "id": "rnd-144",
+   "wl": "vev[nc[f[AN, k], d[CR, UP], d[CR, UP], c[CR, q, UP]]]",
+   "py": "vev(nc(f(AN, k), d(CR, UP), d(CR, UP), c(CR, q, UP)))"
+  },
+  {
+   "id": "rnd-145",
+   "wl": "vevwick[nc[a[CR], b[AN, 1], b[AN, k], b[CR, k], a[AN], b[AN, k]]]",
+   "py": "vev(nc(a(CR), b(AN, 1), b(AN, k), b(CR, k), a(AN), b(AN, k)))"
+  },
+  {
+   "id": "rnd-146",
+   "wl": "vev[nc[c[CR, 1, UP], d[AN, UP]]]",
+   "py": "vev(nc(c(CR, 1, UP), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-147",
+   "wl": "vevwick[nc[c[CR, 1, UP], d[CR, UP], b[CR, k], c[CR, 2, DO]]]",
+   "py": "vev(nc(c(CR, 1, UP), d(CR, UP), b(CR, k), c(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-148",
+   "wl": "vev[nc[c[AN, 1, UP], c[CR, q, DO], f[AN, 1], f[CR, 2]]]",
+   "py": "vev(nc(c(AN, 1, UP), c(CR, q, DO), f(AN, 1), f(CR, 2)))"
+  },
+  {
+   "id": "rnd-149",
+   "wl": "vevwick[nc[b[CR, k], b[AN, k]]]",
+   "py": "vev(nc(b(CR, k), b(AN, k)))"
+  },
+  {
+   "id": "rnd-150",
+   "wl": "vev[nc[c[AN, 1, DO], d[AN, UP], d[AN, UP], c[AN, k, UP]]]",
+   "py": "vev(nc(c(AN, 1, DO), d(AN, UP), d(AN, UP), c(AN, k, UP)))"
+  },
+  {
+   "id": "rnd-151",
+   "wl": "vevwick[nc[c[AN, k, DO], a[AN], f[CR, 1], d[CR, UP]]]",
+   "py": "vev(nc(c(AN, k, DO), a(AN), f(CR, 1), d(CR, UP)))"
+  },
+  {
+   "id": "rnd-152",
+   "wl": "vev[nc[c[CR, k, DO], c[AN, q, DO], c[AN, 2, UP], c[CR, 1, UP]]]",
+   "py": "vev(nc(c(CR, k, DO), c(AN, q, DO), c(AN, 2, UP), c(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-153",
+   "wl": "vevwick[nc[a[AN], a[AN]]]",
+   "py": "vev(nc(a(AN), a(AN)))"
+  },
+  {
+   "id": "rnd-154",
+   "wl": "vev[nc[f[AN, 2], f[AN, 2]]]",
+   "py": "vev(nc(f(AN, 2), f(AN, 2)))"
+  },
+  {
+   "id": "rnd-155",
+   "wl": "vevwick[nc[b[AN, 1], a[AN], a[AN], c[CR, q, DO], a[AN], d[AN, DO]]]",
+   "py": "vev(nc(b(AN, 1), a(AN), a(AN), c(CR, q, DO), a(AN), d(AN, DO)))"
+  },
+  {
+   "id": "rnd-156",
+   "wl": "vev[nc[c[CR, q, DO], c[CR, 1, UP]]]",
+   "py": "vev(nc(c(CR, q, DO), c(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-157",
+   "wl": "vevwick[nc[b[AN, 1], b[AN, k]]]",
+   "py": "vev(nc(b(AN, 1), b(AN, k)))"
+  },
+  {
+   "id": "rnd-158",
+   "wl": "vev[nc[d[CR, UP], f[CR, k], c[CR, 1, DO], f[CR, 1]]]",
+   "py": "vev(nc(d(CR, UP), f(CR, k), c(CR, 1, DO), f(CR, 1)))"
+  },
+  {
+   "id": "rnd-159",
+   "wl": "vevwick[nc[f[AN, k], c[CR, 1, DO], a[CR], f[AN, 2], f[CR, 2], d[AN, DO]]]",
+   "py": "vev(nc(f(AN, k), c(CR, 1, DO), a(CR), f(AN, 2), f(CR, 2), d(AN, DO)))"
+  },
+  {
+   "id": "rnd-160",
+   "wl": "vev[nc[f[AN, 1], d[AN, DO], c[CR, k, UP], c[AN, 1, DO], d[AN, UP], f[CR, 2]]]",
+   "py": "vev(nc(f(AN, 1), d(AN, DO), c(CR, k, UP), c(AN, 1, DO), d(AN, UP), f(CR, 2)))"
+  },
+  {
+   "id": "rnd-161",
+   "wl": "vevwick[nc[b[CR, k], b[AN, 1], b[AN, 1], b[CR, 1]]]",
+   "py": "vev(nc(b(CR, k), b(AN, 1), b(AN, 1), b(CR, 1)))"
+  },
+  {
+   "id": "rnd-162",
+   "wl": "vev[nc[d[CR, DO], c[CR, k, UP], c[CR, q, UP], d[AN, UP], f[CR, 1], c[AN, 1, DO]]]",
+   "py": "vev(nc(d(CR, DO), c(CR, k, UP), c(CR, q, UP), d(AN, UP), f(CR, 1), c(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-163",
+   "wl": "vevwick[nc[c[AN, q, UP], f[AN, 2], f[AN, 1], c[CR, 2, DO]]]",
+   "py": "vev(nc(c(AN, q, UP), f(AN, 2), f(AN, 1), c(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-164",
+   "wl": "vev[nc[d[CR, DO], c[CR, q, UP], d[AN, DO], c[CR, 1, UP]]]",
+   "py": "vev(nc(d(CR, DO), c(CR, q, UP), d(AN, DO), c(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-165",
+   "wl": "vevwick[nc[a[CR], a[AN]]]",
+   "py": "vev(nc(a(CR), a(AN)))"
+  },
+  {
+   "id": "rnd-166",
+   "wl": "vev[nc[f[AN, 1], c[CR, q, UP], d[CR, UP], c[AN, q, UP], c[AN, q, DO], d[AN, DO]]]",
+   "py": "vev(nc(f(AN, 1), c(CR, q, UP), d(CR, UP), c(AN, q, UP), c(AN, q, DO), d(AN, DO)))"
+  },
+  {
+   "id": "rnd-167",
+   "wl": "vevwick[nc[d[CR, UP], c[CR, k, UP]]]",
+   "py": "vev(nc(d(CR, UP), c(CR, k, UP)))"
+  },
+  {
+   "id": "rnd-168",
+   "wl": "vev[nc[f[AN, k], f[CR, 2], d[CR, UP], c[AN, 1, UP], f[CR, 2], c[AN, k, DO]]]",
+   "py": "vev(nc(f(AN, k), f(CR, 2), d(CR, UP), c(AN, 1, UP), f(CR, 2), c(AN, k, DO)))"
+  },
+  {
+   "id": "rnd-169",
+   "wl": "vevwick[nc[a[AN], a[CR], b[AN, 1], a[AN]]]",
+   "py": "vev(nc(a(AN), a(CR), b(AN, 1), a(AN)))"
+  },
+  {
+   "id": "rnd-170",
+   "wl": "vev[nc[f[AN, 2], c[AN, q, DO], c[AN, k, DO], c[AN, q, DO]]]",
+   "py": "vev(nc(f(AN, 2), c(AN, q, DO), c(AN, k, DO), c(AN, q, DO)))"
+  },
+  {
+   "id": "rnd-171",
+   "wl": "vevwick[nc[b[AN, k], a[CR], d[AN, DO], c[CR, 1, UP], c[AN, 2, UP], c[AN, 2, DO]]]",
+   "py": "vev(nc(b(AN, k), a(CR), d(AN, DO), c(CR, 1, UP), c(AN, 2, UP), c(AN, 2, DO)))"
+  },
+  {
+   "id": "rnd-172",
+   "wl": "vev[nc[c[CR, k, DO], f[AN, 1], c[AN, q, UP], f[CR, 2], c[CR, k, UP], c[AN, 2, UP]]]",
+   "py": "vev(nc(c(CR, k, DO), f(AN, 1), c(AN, q, UP), f(CR, 2), c(CR, k, UP), c(AN, 2, UP)))"
+  },
+  {
+   "id": "rnd-173",
+   "wl": "vevwick[nc[a[CR], b[AN, 1], b[AN, 1], b[CR, k]]]",
+   "py": "vev(nc(a(CR), b(AN, 1), b(AN, 1), b(CR, k)))"
+  },
+  {
+   "id": "rnd-174",
+   "wl": "vev[nc[f[AN, 2], c[AN, k, DO], f[CR, 2], d[AN, DO], d[CR, DO], c[AN, k, UP]]]",
+   "py": "vev(nc(f(AN, 2), c(AN, k, DO), f(CR, 2), d(AN, DO), d(CR, DO), c(AN, k, UP)))"
+  },
+  {
+   "id": "rnd-175",
+   "wl": "vevwick[nc[c[AN, 2, DO], b[CR, 1], d[CR, DO], f[AN, 1], c[CR, 2, DO], b[CR, 1]]]",
+   "py": "vev(nc(c(AN, 2, DO), b(CR, 1), d(CR, DO), f(AN, 1), c(CR, 2, DO), b(CR, 1)))"
+  },
+  {
+   "id": "rnd-176",
+   "wl": "vev[nc[c[CR, 1, UP], c[CR, 2, UP], f[CR, 1], f[CR, k]]]",
+   "py": "vev(nc(c(CR, 1, UP), c(CR, 2, UP), f(CR, 1), f(CR, k)))"
+  },
+  {
+   "id": "rnd-177",
+   "wl": "vevwick[nc[a[CR], a[AN], b[AN, 1], a[CR]]]",
+   "py": "vev(nc(a(CR), a(AN), b(AN, 1), a(CR)))"
+  },
+  {
+   "id": "rnd-178",
+   "wl": "vev[nc[c[AN, 2, DO], c[AN, 1, DO], c[CR, 1, DO], c[CR, q, UP]]]",
+   "py": "vev(nc(c(AN, 2, DO), c(AN, 1, DO), c(CR, 1, DO), c(CR, q, UP)))"
+  },
+  {
+   "id": "rnd-179",
+   "wl": "vevwick[nc[f[CR, k], c[CR, 1, UP], c[AN, 1, DO], a[CR]]]",
+   "py": "vev(nc(f(CR, k), c(CR, 1, UP), c(AN, 1, DO), a(CR)))"
+  },
+  {
+   "id": "rnd-180",
+   "wl": "vev[nc[c[CR, k, UP], c[CR, k, UP]]]",
+   "py": "vev(nc(c(CR, k, UP), c(CR, k, UP)))"
+  },
+  {
+   "id": "rnd-181",
+   "wl": "vevwick[nc[cs[CR, k1, DO], cs[AN, k3, DO]]]",
+   "py": "vevwick(nc(cs(CR, k1, DO), cs(AN, k3, DO)))"
+  },
+  {
+   "id": "rnd-182",
+   "wl": "vev[nc[cs[CR, -2, UP], cs[CR, -1, DO]]]",
+   "py": "vev(nc(cs(CR, -2, UP), cs(CR, -1, DO)))"
+  },
+  {
+   "id": "rnd-183",
+   "wl": "vevwick[nc[cs[CR, k2, UP], cs[CR, k3, DO]]]",
+   "py": "vevwick(nc(cs(CR, k2, UP), cs(CR, k3, DO)))"
+  },
+  {
+   "id": "rnd-184",
+   "wl": "vev[nc[cs[AN, -1, UP], cs[AN, 1, DO], cs[CR, -1, DO], cs[AN, 1, UP], cs[CR, 2, UP], cs[CR, -1, DO]]]",
+   "py": "vev(nc(cs(AN, -1, UP), cs(AN, 1, DO), cs(CR, -1, DO), cs(AN, 1, UP), cs(CR, 2, UP), cs(CR, -1, DO)))"
+  },
+  {
+   "id": "rnd-185",
+   "wl": "vevwick[nc[cs[AN, k3, UP], cs[CR, -1, DO], cs[CR, k3, UP], cs[AN, k1, DO]]]",
+   "py": "vevwick(nc(cs(AN, k3, UP), cs(CR, -1, DO), cs(CR, k3, UP), cs(AN, k1, DO)))"
+  },
+  {
+   "id": "rnd-186",
+   "wl": "vev[nc[cs[AN, 2, DO], cs[CR, -2, DO]]]",
+   "py": "vev(nc(cs(AN, 2, DO), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-187",
+   "wl": "vevwick[nc[cs[CR, k3, UP], cs[AN, -2, UP], cs[CR, k3, UP], cs[CR, k1, DO]]]",
+   "py": "vevwick(nc(cs(CR, k3, UP), cs(AN, -2, UP), cs(CR, k3, UP), cs(CR, k1, DO)))"
+  },
+  {
+   "id": "rnd-188",
+   "wl": "vev[nc[cs[CR, -1, UP], cs[AN, -1, UP], cs[AN, -2, UP], cs[CR, -2, DO]]]",
+   "py": "vev(nc(cs(CR, -1, UP), cs(AN, -1, UP), cs(AN, -2, UP), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-189",
+   "wl": "vevwick[nc[cs[CR, k1, DO], cs[CR, k3, UP], cs[AN, k3, UP], cs[CR, k1, DO]]]",
+   "py": "vevwick(nc(cs(CR, k1, DO), cs(CR, k3, UP), cs(AN, k3, UP), cs(CR, k1, DO)))"
+  },
+  {
+   "id": "rnd-190",
+   "wl": "vev[nc[cs[CR, 2, UP], cs[AN, -2, DO], cs[AN, 1, DO], cs[CR, 2, UP]]]",
+   "py": "vev(nc(cs(CR, 2, UP), cs(AN, -2, DO), cs(AN, 1, DO), cs(CR, 2, UP)))"
+  },
+  {
+   "id": "rnd-191",
+   "wl": "vevwick[nc[cs[CR, k2, DO], cs[AN, k2, DO], cs[AN, k1, DO], cs[AN, -2, DO]]]",
+   "py": "vevwick(nc(cs(CR, k2, DO), cs(AN, k2, DO), cs(AN, k1, DO), cs(AN, -2, DO)))"
+  },
+  {
+   "id": "rnd-192",
+   "wl": "vev[nc[cs[AN, 1, UP], cs[CR, -2, UP], cs[CR, 2, DO], cs[CR, 1, UP]]]",
+   "py": "vev(nc(cs(AN, 1, UP), cs(CR, -2, UP), cs(CR, 2, DO), cs(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-193",
+   "wl": "vevwick[nc[cs[CR, 1, DO], cs[AN, -2, DO], cs[CR, k3, UP], cs[CR, k2, UP]]]",
+   "py": "vevwick(nc(cs(CR, 1, DO), cs(AN, -2, DO), cs(CR, k3, UP), cs(CR, k2, UP)))"
+  },
+  {
+   "id": "rnd-194",
+   "wl": "vev[nc[cs[CR, 1, UP], cs[CR, -1, DO]]]",
+   "py": "vev(nc(cs(CR, 1, UP), cs(CR, -1, DO)))"
+  },
+  {
+   "id": "rnd-195",
+   "wl": "vevwick[nc[cs[CR, 1, DO], cs[CR, k2, DO], cs[AN, k1, DO], cs[CR, k1, DO]]]",
+   "py": "vevwick(nc(cs(CR, 1, DO), cs(CR, k2, DO), cs(AN, k1, DO), cs(CR, k1, DO)))"
+  },
+  {
+   "id": "rnd-196",
+   "wl": "vev[nc[cs[AN, -1, UP], cs[AN, -1, DO], cs[AN, 2, UP], cs[AN, 2, UP]]]",
+   "py": "vev(nc(cs(AN, -1, UP), cs(AN, -1, DO), cs(AN, 2, UP), cs(AN, 2, UP)))"
+  },
+  {
+   "id": "rnd-197",
+   "wl": "vevwick[nc[cs[AN, k3, UP], cs[AN, -2, DO], cs[AN, -2, UP], cs[CR, 2, DO]]]",
+   "py": "vevwick(nc(cs(AN, k3, UP), cs(AN, -2, DO), cs(AN, -2, UP), cs(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-198",
+   "wl": "vev[nc[cs[CR, -1, DO], cs[AN, -2, UP], cs[AN, -1, DO], cs[AN, 1, DO]]]",
+   "py": "vev(nc(cs(CR, -1, DO), cs(AN, -2, UP), cs(AN, -1, DO), cs(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-199",
+   "wl": "vevwick[nc[cs[AN, -1, DO], cs[AN, -1, DO]]]",
+   "py": "vevwick(nc(cs(AN, -1, DO), cs(AN, -1, DO)))"
+  },
+  {
+   "id": "rnd-200",
+   "wl": "vev[nc[cs[CR, 1, UP], cs[AN, 1, UP], cs[CR, 1, DO], cs[CR, -1, UP], cs[AN, 2, UP], cs[AN, -1, UP]]]",
+   "py": "vev(nc(cs(CR, 1, UP), cs(AN, 1, UP), cs(CR, 1, DO), cs(CR, -1, UP), cs(AN, 2, UP), cs(AN, -1, UP)))"
+  },
+  {
+   "id": "rnd-201",
+   "wl": "vevwick[nc[cs[AN, -2, UP], cs[CR, k1, UP]]]",
+   "py": "vevwick(nc(cs(AN, -2, UP), cs(CR, k1, UP)))"
+  },
+  {
+   "id": "rnd-202",
+   "wl": "vev[nc[cs[AN, -1, DO], cs[AN, 2, UP], cs[AN, 1, UP], cs[CR, -2, UP]]]",
+   "py": "vev(nc(cs(AN, -1, DO), cs(AN, 2, UP), cs(AN, 1, UP), cs(CR, -2, UP)))"
+  },
+  {
+   "id": "rnd-203",
+   "wl": "vevwick[nc[cs[CR, k3, DO], cs[CR, k3, DO], cs[CR, k2, UP], cs[AN, -1, UP]]]",
+   "py": "vevwick(nc(cs(CR, k3, DO), cs(CR, k3, DO), cs(CR, k2, UP), cs(AN, -1, UP)))"
+  },
+  {
+   "id": "rnd-204",
+   "wl": "vev[nc[cs[CR, -2, DO], cs[AN, 2, DO]]]",
+   "py": "vev(nc(cs(CR, -2, DO), cs(AN, 2, DO)))"
+  },
+  {
+   "id": "rnd-205",
+   "wl": "vevwick[nc[cs[AN, k1, DO], cs[CR, -2, DO], cs[CR, k1, DO], cs[CR, k3, UP]]]",
+   "py": "vevwick(nc(cs(AN, k1, DO), cs(CR, -2, DO), cs(CR, k1, DO), cs(CR, k3, UP)))"
+  },
+  {
+   "id": "rnd-206",
+   "wl": "vev[nc[cs[AN, 1, UP], cs[CR, 2, UP], cs[AN, -2, UP], cs[AN, -1, UP], cs[AN, -1, DO], cs[AN, 2, UP]]]",
+   "py": "vev(nc(cs(AN, 1, UP), cs(CR, 2, UP), cs(AN, -2, UP), cs(AN, -1, UP), cs(AN, -1, DO), cs(AN, 2, UP)))"
+  },
+  {
+   "id": "rnd-207",
+   "wl": "vevwick[nc[cs[CR, 2, DO], cs[CR, -2, DO]]]",
+   "py": "vevwick(nc(cs(CR, 2, DO), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-208",
+   "wl": "vev[nc[cs[CR, -1, DO], cs[CR, 2, DO]]]",
+   "py": "vev(nc(cs(CR, -1, DO), cs(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-209",
+   "wl": "vevwick[nc[cs[CR, k3, UP], cs[CR, k2, DO], cs[AN, k2, UP], cs[AN, k3, DO]]]",
+   "py": "vevwick(nc(cs(CR, k3, UP), cs(CR, k2, DO), cs(AN, k2, UP), cs(AN, k3, DO)))"
+  },
+  {
+   "id": "rnd-210",
+   "wl": "vev[nc[cs[AN, 1, UP], cs[AN, -1, DO], cs[CR, 2, DO], cs[CR, 2, UP]]]",
+   "py": "vev(nc(cs(AN, 1, UP), cs(AN, -1, DO), cs(CR, 2, DO), cs(CR, 2, UP)))"
+  },
+  {
+   "id": "rnd-211",
+   "wl": "vevwick[nc[cs[AN, 1, DO], cs[AN, k2, UP]]]",
+   "py": "vevwick(nc(cs(AN, 1, DO), cs(AN, k2, UP)))"
+  },
+  {
+   "id": "rnd-212",
+   "wl": "vev[nc[cs[AN, -2, DO], cs[CR, -2, DO], cs[CR, -1, UP], cs[CR, -1, UP], cs[CR, -1, UP], cs[CR, 1, UP]]]",
+   "py": "vev(nc(cs(AN, -2, DO), cs(CR, -2, DO), cs(CR, -1, UP), cs(CR, -1, UP), cs(CR, -1, UP), cs(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-213",
+   "wl": "vevwick[nc[cs[CR, k1, DO], cs[AN, k1, DO]]]",
+   "py": "vevwick(nc(cs(CR, k1, DO), cs(AN, k1, DO)))"
+  },
+  {
+   "id": "rnd-214",
+   "wl": "vev[nc[cs[CR, -2, DO], cs[CR, 2, DO], cs[AN, 2, DO], cs[CR, 2, UP]]]",
+   "py": "vev(nc(cs(CR, -2, DO), cs(CR, 2, DO), cs(AN, 2, DO), cs(CR, 2, UP)))"
+  },
+  {
+   "id": "rnd-215",
+   "wl": "vevwick[nc[cs[CR, k3, UP], cs[AN, -2, DO], cs[CR, k1, UP], cs[AN, k1, UP]]]",
+   "py": "vevwick(nc(cs(CR, k3, UP), cs(AN, -2, DO), cs(CR, k1, UP), cs(AN, k1, UP)))"
+  },
+  {
+   "id": "rnd-216",
+   "wl": "vev[nc[cs[CR, -1, UP], cs[AN, -2, UP]]]",
+   "py": "vev(nc(cs(CR, -1, UP), cs(AN, -2, UP)))"
+  },
+  {
+   "id": "rnd-217",
+   "wl": "vevwick[nc[cs[AN, k1, DO], cs[AN, k3, UP], cs[AN, -2, DO], cs[CR, -1, UP]]]",
+   "py": "vevwick(nc(cs(AN, k1, DO), cs(AN, k3, UP), cs(AN, -2, DO), cs(CR, -1, UP)))"
+  },
+  {
+   "id": "rnd-218",
+   "wl": "vev[nc[cs[AN, 1, DO], cs[CR, 1, UP], cs[AN, 1, UP], cs[CR, 2, DO]]]",
+   "py": "vev(nc(cs(AN, 1, DO), cs(CR, 1, UP), cs(AN, 1, UP), cs(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-219",
+   "wl": "vevwick[nc[cs[AN, k2, UP], cs[AN, 1, UP], cs[AN, k3, UP], cs[CR, k3, UP]]]",
+   "py": "vevwick(nc(cs(AN, k2, UP), cs(AN, 1, UP), cs(AN, k3, UP), cs(CR, k3, UP)))"
+  },
+  {
+   "id": "rnd-220",
+   "wl": "vev[nc[cs[AN, -1, DO], cs[AN, -2, UP], cs[AN, 1, UP], cs[CR, 1, UP]]]",
+   "py": "vev(nc(cs(AN, -1, DO), cs(AN, -2, UP), cs(AN, 1, UP), cs(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-221",
+   "wl": "vevwick[nc[cs[CR, k2, UP], cs[AN, k3, UP], cs[AN, k2, DO], cs[CR, 2, DO]]]",
+   "py": "vevwick(nc(cs(CR, k2, UP), cs(AN, k3, UP), cs(AN, k2, DO), cs(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-222",
+   "wl": "vev[nc[cs[CR, 2, DO], cs[AN, -1, DO], cs[CR, -1, UP], cs[AN, 1, DO], cs[CR, -2, DO], cs[AN, 2, DO]]]",
+   "py": "vev(nc(cs(CR, 2, DO), cs(AN, -1, DO), cs(CR, -1, UP), cs(AN, 1, DO), cs(CR, -2, DO), cs(AN, 2, DO)))"
+  },
+  {
+   "id": "rnd-223",
+   "wl": "vevwick[nc[cs[CR, k2, UP], cs[CR, k3, DO], cs[CR, k3, DO], cs[AN, k3, UP]]]",
+   "py": "vevwick(nc(cs(CR, k2, UP), cs(CR, k3, DO), cs(CR, k3, DO), cs(AN, k3, UP)))"
+  },
+  {
+   "id": "rnd-224",
+   "wl": "vev[nc[cs[CR, 1, DO], cs[CR, 1, DO], cs[AN, 2, UP], cs[CR, 1, UP]]]",
+   "py": "vev(nc(cs(CR, 1, DO), cs(CR, 1, DO), cs(AN, 2, UP), cs(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-225",
+   "wl": "vevwick[nc[cs[AN, k3, UP], cs[AN, -2, UP]]]",
+   "py": "vevwick(nc(cs(AN, k3, UP), cs(AN, -2, UP)))"
+  },
+  {
+   "id": "rnd-226",
+   "wl": "vev[nc[cs[CR, 2, DO], cs[CR, 2, DO]]]",
+   "py": "vev(nc(cs(CR, 2, DO), cs(CR, 2, DO)))"
+  },
+  {
+   "id": "rnd-227",
+   "wl": "vevwick[nc[cs[CR, -2, DO], cs[CR, k1, UP]]]",
+   "py": "vevwick(nc(cs(CR, -2, DO), cs(CR, k1, UP)))"
+  },
+  {
+   "id": "rnd-228",
+   "wl": "vev[nc[cs[AN, -2, DO], cs[CR, -2, UP], cs[AN, -2, UP], cs[CR, 1, DO], cs[AN, -1, UP], cs[CR, 1, DO]]]",
+   "py": "vev(nc(cs(AN, -2, DO), cs(CR, -2, UP), cs(AN, -2, UP), cs(CR, 1, DO), cs(AN, -1, UP), cs(CR, 1, DO)))"
+  },
+  {
+   "id": "rnd-229",
+   "wl": "vevwick[nc[cs[AN, 1, UP], cs[CR, k3, UP]]]",
+   "py": "vevwick(nc(cs(AN, 1, UP), cs(CR, k3, UP)))"
+  },
+  {
+   "id": "rnd-230",
+   "wl": "vev[nc[cs[CR, 1, UP], cs[AN, 1, UP], cs[CR, -2, DO], cs[CR, 1, DO]]]",
+   "py": "vev(nc(cs(CR, 1, UP), cs(AN, 1, UP), cs(CR, -2, DO), cs(CR, 1, DO)))"
+  },
+  {
+   "id": "rnd-231",
+   "wl": "vevwick[nc[cs[CR, 2, UP], cs[CR, 1, UP]]]",
+   "py": "vevwick(nc(cs(CR, 2, UP), cs(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-232",
+   "wl": "vev[nc[cs[CR, -1, UP], cs[CR, -1, UP], cs[AN, -1, DO], cs[AN, -1, UP], cs[AN, -1, UP], cs[CR, -2, DO]]]",
+   "py": "vev(nc(cs(CR, -1, UP), cs(CR, -1, UP), cs(AN, -1, DO), cs(AN, -1, UP), cs(AN, -1, UP), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-233",
+   "wl": "vevwick[nc[cs[CR, -1, UP], cs[CR, k1, UP]]]",
+   "py": "vevwick(nc(cs(CR, -1, UP), cs(CR, k1, UP)))"
+  },
+  {
+   "id": "rnd-234",
+   "wl": "vev[nc[cs[CR, 1, UP], cs[AN, 2, UP]]]",
+   "py": "vev(nc(cs(CR, 1, UP), cs(AN, 2, UP)))"
+  },
+  {
+   "id": "rnd-235",
+   "wl": "vevwick[nc[cs[AN, k3, DO], cs[CR, k2, DO], cs[CR, k3, UP], cs[AN, k2, UP]]]",
+   "py": "vevwick(nc(cs(AN, k3, DO), cs(CR, k2, DO), cs(CR, k3, UP), cs(AN, k2, UP)))"
+  },
+  {
+   "id": "rnd-236",
+   "wl": "vev[nc[cs[CR, -1, UP], cs[AN, 2, UP]]]",
+   "py": "vev(nc(cs(CR, -1, UP), cs(AN, 2, UP)))"
+  },
+  {
+   "id": "rnd-237",
+   "wl": "vevwick[nc[cs[CR, k3, UP], cs[AN, k2, UP]]]",
+   "py": "vevwick(nc(cs(CR, k3, UP), cs(AN, k2, UP)))"
+  },
+  {
+   "id": "rnd-238",
+   "wl": "vev[nc[cs[CR, 1, DO], cs[AN, 1, UP], cs[CR, 1, UP], cs[CR, 2, UP], cs[CR, 1, UP], cs[AN, 2, DO]]]",
+   "py": "vev(nc(cs(CR, 1, DO), cs(AN, 1, UP), cs(CR, 1, UP), cs(CR, 2, UP), cs(CR, 1, UP), cs(AN, 2, DO)))"
+  },
+  {
+   "id": "rnd-239",
+   "wl": "vevwick[nc[cs[AN, -1, DO], cs[CR, -1, DO], cs[AN, k1, UP], cs[AN, k1, UP]]]",
+   "py": "vevwick(nc(cs(AN, -1, DO), cs(CR, -1, DO), cs(AN, k1, UP), cs(AN, k1, UP)))"
+  },
+  {
+   "id": "rnd-240",
+   "wl": "vev[nc[cs[AN, 2, DO], cs[AN, 1, DO]]]",
+   "py": "vev(nc(cs(AN, 2, DO), cs(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-241",
+   "wl": "conj[z nc[c[AN, k, UP], d[CR, DO], b[AN, 1]]]",
+   "py": "conj(z*nc(c(AN, k, UP), d(CR, DO), b(AN, 1)))"
+  },
+  {
+   "id": "rnd-242",
+   "wl": "conj[z nc[c[AN, q, UP], f[AN, 2], d[AN, UP]]]",
+   "py": "conj(z*nc(c(AN, q, UP), f(AN, 2), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-243",
+   "wl": "conj[z nc[b[CR, k], cs[AN, -2, DO]]]",
+   "py": "conj(z*nc(b(CR, k), cs(AN, -2, DO)))"
+  },
+  {
+   "id": "rnd-244",
+   "wl": "conj[z nc[c[AN, 2, DO], d[AN, UP], a[AN], cs[AN, 2, DO]]]",
+   "py": "conj(z*nc(c(AN, 2, DO), d(AN, UP), a(AN), cs(AN, 2, DO)))"
+  },
+  {
+   "id": "rnd-245",
+   "wl": "conj[z nc[b[AN, k], cs[CR, 2, UP]]]",
+   "py": "conj(z*nc(b(AN, k), cs(CR, 2, UP)))"
+  },
+  {
+   "id": "rnd-246",
+   "wl": "conj[z nc[cs[AN, 1, UP], cs[CR, 1, DO], cs[CR, -1, DO], cs[AN, 1, UP]]]",
+   "py": "conj(z*nc(cs(AN, 1, UP), cs(CR, 1, DO), cs(CR, -1, DO), cs(AN, 1, UP)))"
+  },
+  {
+   "id": "rnd-247",
+   "wl": "conj[z nc[f[CR, 1], c[AN, 2, UP], cs[AN, -1, DO], c[CR, q, DO]]]",
+   "py": "conj(z*nc(f(CR, 1), c(AN, 2, UP), cs(AN, -1, DO), c(CR, q, DO)))"
+  },
+  {
+   "id": "rnd-248",
+   "wl": "conj[z nc[f[AN, 1], a[CR], f[CR, k]]]",
+   "py": "conj(z*nc(f(AN, 1), a(CR), f(CR, k)))"
+  },
+  {
+   "id": "rnd-249",
+   "wl": "conj[z nc[b[AN, 1], f[AN, 1]]]",
+   "py": "conj(z*nc(b(AN, 1), f(AN, 1)))"
+  },
+  {
+   "id": "rnd-250",
+   "wl": "conj[z nc[c[AN, 1, DO], c[CR, 1, UP]]]",
+   "py": "conj(z*nc(c(AN, 1, DO), c(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-251",
+   "wl": "conj[z nc[c[AN, 2, UP], c[CR, k, DO]]]",
+   "py": "conj(z*nc(c(AN, 2, UP), c(CR, k, DO)))"
+  },
+  {
+   "id": "rnd-252",
+   "wl": "conj[z nc[b[CR, k], f[CR, 1], a[AN]]]",
+   "py": "conj(z*nc(b(CR, k), f(CR, 1), a(AN)))"
+  },
+  {
+   "id": "rnd-253",
+   "wl": "conj[z nc[c[CR, 2, DO], d[AN, UP], a[AN], c[AN, 1, DO]]]",
+   "py": "conj(z*nc(c(CR, 2, DO), d(AN, UP), a(AN), c(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-254",
+   "wl": "conj[z nc[f[AN, 2], f[AN, 2], c[CR, 1, UP]]]",
+   "py": "conj(z*nc(f(AN, 2), f(AN, 2), c(CR, 1, UP)))"
+  },
+  {
+   "id": "rnd-255",
+   "wl": "conj[z nc[b[AN, 1], b[CR, k]]]",
+   "py": "conj(z*nc(b(AN, 1), b(CR, k)))"
+  },
+  {
+   "id": "rnd-256",
+   "wl": "conj[z nc[c[CR, 2, DO], f[AN, 1], cs[CR, 2, UP]]]",
+   "py": "conj(z*nc(c(CR, 2, DO), f(AN, 1), cs(CR, 2, UP)))"
+  },
+  {
+   "id": "rnd-257",
+   "wl": "conj[z nc[d[CR, UP], a[AN], c[AN, k, DO], a[AN]]]",
+   "py": "conj(z*nc(d(CR, UP), a(AN), c(AN, k, DO), a(AN)))"
+  },
+  {
+   "id": "rnd-258",
+   "wl": "conj[z nc[a[CR], c[CR, 1, DO], f[AN, 2], c[CR, q, DO]]]",
+   "py": "conj(z*nc(a(CR), c(CR, 1, DO), f(AN, 2), c(CR, q, DO)))"
+  },
+  {
+   "id": "rnd-259",
+   "wl": "conj[z nc[a[CR], c[AN, 1, DO]]]",
+   "py": "conj(z*nc(a(CR), c(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-260",
+   "wl": "conj[z nc[a[AN], b[AN, k], b[CR, 1], cs[CR, -2, UP]]]",
+   "py": "conj(z*nc(a(AN), b(AN, k), b(CR, 1), cs(CR, -2, UP)))"
+  },
+  {
+   "id": "rnd-261",
+   "wl": "conj[z nc[b[CR, k], c[CR, k, UP], c[CR, 2, UP], c[AN, k, DO]]]",
+   "py": "conj(z*nc(b(CR, k), c(CR, k, UP), c(CR, 2, UP), c(AN, k, DO)))"
+  },
+  {
+   "id": "rnd-262",
+   "wl": "conj[z nc[f[CR, 1], f[AN, k], c[CR, q, UP], f[AN, 1]]]",
+   "py": "conj(z*nc(f(CR, 1), f(AN, k), c(CR, q, UP), f(AN, 1)))"
+  },
+  {
+   "id": "rnd-263",
+   "wl": "conj[z nc[cs[CR, 1, DO], b[AN, k]]]",
+   "py": "conj(z*nc(cs(CR, 1, DO), b(AN, k)))"
+  },
+  {
+   "id": "rnd-264",
+   "wl": "conj[z nc[c[AN, k, DO], cs[CR, -2, DO]]]",
+   "py": "conj(z*nc(c(AN, k, DO), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-265",
+   "wl": "conj[z nc[d[CR, UP], cs[AN, -1, UP]]]",
+   "py": "conj(z*nc(d(CR, UP), cs(AN, -1, UP)))"
+  },
+  {
+   "id": "rnd-266",
+   "wl": "conj[z nc[c[CR, 1, DO], c[AN, 2, UP], a[AN]]]",
+   "py": "conj(z*nc(c(CR, 1, DO), c(AN, 2, UP), a(AN)))"
+  },
+  {
+   "id": "rnd-267",
+   "wl": "conj[z nc[c[AN, 2, UP], f[AN, 2], b[CR, 1], f[AN, 2]]]",
+   "py": "conj(z*nc(c(AN, 2, UP), f(AN, 2), b(CR, 1), f(AN, 2)))"
+  },
+  {
+   "id": "rnd-268",
+   "wl": "conj[z nc[cs[CR, -2, UP], c[CR, 2, DO], c[CR, 1, UP], c[CR, 1, DO]]]",
+   "py": "conj(z*nc(cs(CR, -2, UP), c(CR, 2, DO), c(CR, 1, UP), c(CR, 1, DO)))"
+  },
+  {
+   "id": "rnd-269",
+   "wl": "conj[z nc[d[AN, DO], d[AN, DO], cs[AN, 1, UP], a[CR]]]",
+   "py": "conj(z*nc(d(AN, DO), d(AN, DO), cs(AN, 1, UP), a(CR)))"
+  },
+  {
+   "id": "rnd-270",
+   "wl": "conj[z nc[d[CR, UP], d[CR, DO], cs[CR, -2, DO]]]",
+   "py": "conj(z*nc(d(CR, UP), d(CR, DO), cs(CR, -2, DO)))"
+  },
+  {
+   "id": "rnd-271",
+   "wl": "komutator[nc[d[CR, UP]], nc[d[CR, DO], b[AN, k]]]",
+   "py": "komutator(nc(d(CR, UP)), nc(d(CR, DO), b(AN, k)))"
+  },
+  {
+   "id": "rnd-272",
+   "wl": "komutator[nc[d[CR, UP]], nc[c[CR, 1, DO], f[AN, 2], c[CR, q, DO]]]",
+   "py": "komutator(nc(d(CR, UP)), nc(c(CR, 1, DO), f(AN, 2), c(CR, q, DO)))"
+  },
+  {
+   "id": "rnd-273",
+   "wl": "komutator[nc[c[CR, 2, UP]], nc[c[AN, k, UP]]]",
+   "py": "komutator(nc(c(CR, 2, UP)), nc(c(AN, k, UP)))"
+  },
+  {
+   "id": "rnd-274",
+   "wl": "komutator[nc[f[AN, 1]], nc[d[CR, UP]]]",
+   "py": "komutator(nc(f(AN, 1)), nc(d(CR, UP)))"
+  },
+  {
+   "id": "rnd-275",
+   "wl": "komutator[nc[f[CR, k]], nc[a[CR]]]",
+   "py": "komutator(nc(f(CR, k)), nc(a(CR)))"
+  },
+  {
+   "id": "rnd-276",
+   "wl": "komutator[nc[f[CR, k]], nc[f[AN, 2]]]",
+   "py": "komutator(nc(f(CR, k)), nc(f(AN, 2)))"
+  },
+  {
+   "id": "rnd-277",
+   "wl": "komutator[nc[c[CR, q, UP], c[AN, q, UP]], nc[f[AN, 1], a[AN]]]",
+   "py": "komutator(nc(c(CR, q, UP), c(AN, q, UP)), nc(f(AN, 1), a(AN)))"
+  },
+  {
+   "id": "rnd-278",
+   "wl": "komutator[nc[c[AN, q, UP]], nc[c[AN, 1, DO], b[AN, 1]]]",
+   "py": "komutator(nc(c(AN, q, UP)), nc(c(AN, 1, DO), b(AN, 1)))"
+  },
+  {
+   "id": "rnd-279",
+   "wl": "komutator[nc[d[AN, DO], c[AN, 2, UP], c[AN, k, DO]], nc[c[CR, q, UP], a[AN], d[AN, UP]]]",
+   "py": "komutator(nc(d(AN, DO), c(AN, 2, UP), c(AN, k, DO)), nc(c(CR, q, UP), a(AN), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-280",
+   "wl": "komutator[nc[c[AN, q, DO], d[AN, UP]], nc[c[CR, k, UP]]]",
+   "py": "komutator(nc(c(AN, q, DO), d(AN, UP)), nc(c(CR, k, UP)))"
+  },
+  {
+   "id": "rnd-281",
+   "wl": "komutator[nc[f[AN, 1], c[CR, k, DO], b[AN, 1]], nc[d[AN, UP]]]",
+   "py": "komutator(nc(f(AN, 1), c(CR, k, DO), b(AN, 1)), nc(d(AN, UP)))"
+  },
+  {
+   "id": "rnd-282",
+   "wl": "komutator[nc[b[CR, 1], b[AN, 1], f[AN, k]], nc[c[AN, q, DO], a[AN], b[AN, k]]]",
+   "py": "komutator(nc(b(CR, 1), b(AN, 1), f(AN, k)), nc(c(AN, q, DO), a(AN), b(AN, k)))"
+  },
+  {
+   "id": "rnd-283",
+   "wl": "komutator[nc[c[CR, 2, DO]], nc[d[AN, UP]]]",
+   "py": "komutator(nc(c(CR, 2, DO)), nc(d(AN, UP)))"
+  },
+  {
+   "id": "rnd-284",
+   "wl": "komutator[nc[c[AN, q, DO]], nc[a[CR], d[CR, UP]]]",
+   "py": "komutator(nc(c(AN, q, DO)), nc(a(CR), d(CR, UP)))"
+  },
+  {
+   "id": "rnd-285",
+   "wl": "komutator[nc[b[AN, 1], b[AN, 1], f[AN, 2]], nc[c[AN, k, DO]]]",
+   "py": "komutator(nc(b(AN, 1), b(AN, 1), f(AN, 2)), nc(c(AN, k, DO)))"
+  },
+  {
+   "id": "rnd-286",
+   "wl": "komutator[nc[c[CR, q, UP], b[CR, k]], nc[d[CR, DO], d[CR, UP]]]",
+   "py": "komutator(nc(c(CR, q, UP), b(CR, k)), nc(d(CR, DO), d(CR, UP)))"
+  },
+  {
+   "id": "rnd-287",
+   "wl": "komutator[nc[a[CR]], nc[c[CR, 1, DO]]]",
+   "py": "komutator(nc(a(CR)), nc(c(CR, 1, DO)))"
+  },
+  {
+   "id": "rnd-288",
+   "wl": "komutator[nc[b[AN, k], c[AN, k, UP], b[CR, 1]], nc[b[AN, 1], f[AN, 2], f[AN, 1]]]",
+   "py": "komutator(nc(b(AN, k), c(AN, k, UP), b(CR, 1)), nc(b(AN, 1), f(AN, 2), f(AN, 1)))"
+  },
+  {
+   "id": "rnd-289",
+   "wl": "komutator[nc[d[CR, DO]], nc[c[CR, k, DO]]]",
+   "py": "komutator(nc(d(CR, DO)), nc(c(CR, k, DO)))"
+  },
+  {
+   "id": "rnd-290",
+   "wl": "komutator[nc[d[AN, DO], b[AN, 1]], nc[c[AN, 1, DO]]]",
+   "py": "komutator(nc(d(AN, DO), b(AN, 1)), nc(c(AN, 1, DO)))"
+  },
+  {
+   "id": "rnd-291",
+   "wl": "komutator[nc[c[CR, q, DO]], nc[b[AN, k]]]",
+   "py": "komutator(nc(c(CR, q, DO)), nc(b(AN, k)))"
+  },
+  {
+   "id": "rnd-292",
+   "wl": "komutator[nc[b[CR, k], a[CR], c[AN, 2, UP]], nc[d[CR, DO]]]",
+   "py": "komutator(nc(b(CR, k), a(CR), c(AN, 2, UP)), nc(d(CR, DO)))"
+  },
+  {
+   "id": "rnd-293",
+   "wl": "komutator[nc[b[AN, k], f[CR, k], c[AN, k, UP]], nc[a[AN], d[CR, DO]]]",
+   "py": "komutator(nc(b(AN, k), f(CR, k), c(AN, k, UP)), nc(a(AN), d(CR, DO)))"
+  },
+  {
+   "id": "rnd-294",
+   "wl": "komutator[nc[a[CR], b[AN, 1], b[CR, k]], nc[d[AN, DO], d[AN, UP]]]",
+   "py": "komutator(nc(a(CR), b(AN, 1), b(CR, k)), nc(d(AN, DO), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-295",
+   "wl": "komutator[nc[f[CR, k], c[CR, k, UP]], nc[c[CR, q, UP], a[CR]]]",
+   "py": "komutator(nc(f(CR, k), c(CR, k, UP)), nc(c(CR, q, UP), a(CR)))"
+  },
+  {
+   "id": "rnd-296",
+   "wl": "komutator[nc[b[CR, 1], f[CR, k]], nc[f[CR, 2], b[CR, k], d[AN, UP]]]",
+   "py": "komutator(nc(b(CR, 1), f(CR, k)), nc(f(CR, 2), b(CR, k), d(AN, UP)))"
+  },
+  {
+   "id": "rnd-297",
+   "wl": "komutator[nc[f[AN, 2], b[CR, k], c[CR, 1, UP]], nc[f[AN, 2]]]",
+   "py": "komutator(nc(f(AN, 2), b(CR, k), c(CR, 1, UP)), nc(f(AN, 2)))"
+  },
+  {
+   "id": "rnd-298",
+   "wl": "komutator[nc[c[AN, q, DO]], nc[f[AN, 1]]]",
+   "py": "komutator(nc(c(AN, q, DO)), nc(f(AN, 1)))"
+  },
+  {
+   "id": "rnd-299",
+   "wl": "komutator[nc[a[CR]], nc[b[CR, k], b[AN, k], a[CR]]]",
+   "py": "komutator(nc(a(CR)), nc(b(CR, k), b(AN, k), a(CR)))"
+  },
+  {
+   "id": "rnd-300",
+   "wl": "komutator[nc[c[AN, 2, DO]], nc[c[CR, k, DO], f[AN, 1]]]",
+   "py": "komutator(nc(c(AN, 2, DO)), nc(c(CR, k, DO), f(AN, 1)))"
+  }
+ ]
+}

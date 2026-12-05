@@ -1,0 +1,475 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Constructors of common second-quantized operators.
+
+The orbital arguments are orbital labels such as ``c(1)`` or ``d()``; a bare
+family ``d`` stands for ``d()``. For spin-1/2 fermions the spin index is the
+last index of the operators, ``c(CR, 1, UP)``.
+"""
+
+from __future__ import annotations
+
+import sympy as sp
+from sympy import I, Rational
+
+from .core import AN, CR, DO, UP, Expr, Orbital, Species, _orbital, as_expr
+
+__all__ = [
+    "number", "hubbard", "chargecharge", "isozsq",
+    "hop", "genhop", "twohop", "spinfliphop", "holehop", "anomaloushop", "anhop", "bcs",
+    "PauliX", "PauliY", "PauliZ", "PauliPlus", "PauliMinus",
+    "spinmatrixX", "spinmatrixY", "spinmatrixZ", "spinmatrixP", "spinmatrixM",
+    "spinxyzgen", "spinxyz", "spinall", "spinss", "spinx", "spiny", "spinz",
+    "spinplus", "spinminus", "spinspin", "spinspinpm", "spinspinmp",
+    "spinspinxy", "spinspinz", "manyspin",
+    "nambu", "isospinxyz", "isospin", "isospinx", "isospiny", "isospinz",
+    "isospinplus", "isospinminus", "manyisospin",
+    "projector", "projector0", "projectorUP", "projectorDO", "projector1",
+    "projector2", "projector02",
+    "PROJ0", "PROJUP", "PROJDO", "PROJ2", "PROJ1", "PROJ02",
+    "inner", "outer", "VMV", "hamiltonian_hubbard",
+]
+
+_HALF = Rational(1, 2)
+
+PauliX = sp.Matrix([[0, 1], [1, 0]])
+PauliY = sp.Matrix([[0, -I], [I, 0]])
+PauliZ = sp.Matrix([[1, 0], [0, -1]])
+PauliPlus = PauliX + I * PauliY
+PauliMinus = PauliX - I * PauliY
+
+
+def _fermion_orbital(x, what):
+    orb = _orbital(x)
+    if not orb.species.is_fermion:
+        raise TypeError(f"{what} requires fermionic operators, got {orb!r}")
+    return orb
+
+
+def _spins(species):
+    """Spin projections of a family, from +S down to -S (UP, DO for S = 1/2)."""
+    if species.spinless:
+        return [None]
+    if species.spin == _HALF:
+        return [UP, DO]
+    n = int(2 * species.spin)
+    return [species.spin - k for k in range(n + 1)]
+
+
+def _op(orb, t, sigma=None):
+    return orb(t) if sigma is None else orb(t, sigma)
+
+
+# --- inner products of lists of operators ---------------------------------
+
+def inner(a, b):
+    """sum_i a_i b_i with the non-commutative product."""
+    a, b = list(a), list(b)
+    if len(a) != len(b):
+        raise ValueError("inner: lists of unequal length")
+    return sum((as_expr(x) * as_expr(y) for x, y in zip(a, b)), Expr(0))
+
+
+def outer(a, b):
+    """Matrix (list of lists) of the products a_i b_j."""
+    return [[as_expr(x) * as_expr(y) for y in b] for x in a]
+
+
+def VMV(v1, m, v2):
+    """sum_ij v1_i m_ij v2_j for lists of operators v1, v2 and a matrix m."""
+    v1, v2 = list(v1), list(v2)
+    m = sp.Matrix(m)
+    res = Expr(0)
+    for i, x in enumerate(v1):
+        for j, y in enumerate(v2):
+            if m[i, j] != 0:
+                res = res + m[i, j] * (as_expr(x) * as_expr(y))
+    return res
+
+
+# --- density-like operators -------------------------------------------------
+
+def number(x, sigma=None):
+    """Occupation number operator.
+
+    ``number(c(j), sigma)`` is :math:`c^\\dagger_{j\\sigma} c_{j\\sigma}`;
+    without ``sigma`` the sum over the spin projections is returned. For
+    bosons and spinless fermions ``number(a(j))`` is :math:`a^\\dagger_j a_j`.
+    """
+    orb = _orbital(x)
+    sp_ = orb.species
+    if sigma is not None:
+        if sp_.is_boson or sp_.spinless:
+            raise TypeError(f"{sp_.name} has no spin index")
+        return orb(CR, sigma) * orb(AN, sigma)
+    if sp_.is_boson:
+        return orb(CR) * orb(AN)
+    return sum((_op(orb, CR, s) * _op(orb, AN, s) for s in _spins(sp_)), Expr(0))
+
+
+def hubbard(x):
+    """Local repulsion :math:`n_\\uparrow n_\\downarrow` (sum over pairs of
+    spin projections for S > 1/2)."""
+    orb = _fermion_orbital(x, "hubbard")
+    if orb.species.spinless:
+        raise TypeError("hubbard requires fermions with spin")
+    spins = _spins(orb.species)
+    res = Expr(0)
+    for i, s1 in enumerate(spins):
+        for s2 in spins[i + 1:]:
+            res = res + number(orb, s1) * number(orb, s2)
+    return res
+
+
+def chargecharge(x1, x2):
+    """Inter-orbital density-density product n_1 n_2."""
+    return number(x1) * number(x2)
+
+
+def isozsq(x):
+    """(n - 1)^2, four times the square of the z component of the isospin."""
+    return (number(_fermion_orbital(x, "isozsq")) - 1) ** 2
+
+
+# --- hopping -----------------------------------------------------------------
+
+def _pair(x1, x2, what):
+    o1, o2 = _fermion_orbital(x1, what), _fermion_orbital(x2, what)
+    if (o1.species.spinless != o2.species.spinless
+            or o1.species.spin != o2.species.spin):
+        raise TypeError(f"{what}: the two orbitals must have the same spin")
+    return o1, o2
+
+
+def hop(x1, x2, sigma=None):
+    """Hopping :math:`\\sum_\\sigma (c^\\dagger_{1\\sigma} c_{2\\sigma} + \\mathrm{h.c.})`;
+    with ``sigma`` only that spin projection."""
+    o1, o2 = _pair(x1, x2, "hop")
+    spins = _spins(o1.species) if sigma is None else [sigma]
+    return sum((_op(o1, CR, s) * _op(o2, AN, s) + _op(o2, CR, s) * _op(o1, AN, s)
+                for s in spins), Expr(0))
+
+
+def genhop(t, x1, x2, sigma=None):
+    """Hopping with a complex amplitude,
+    :math:`t\\, c^\\dagger_1 c_2 + t^* c^\\dagger_2 c_1` (summed over spin)."""
+    o1, o2 = _pair(x1, x2, "genhop")
+    t = sp.sympify(t)
+    spins = _spins(o1.species) if sigma is None else [sigma]
+    return sum((t * (_op(o1, CR, s) * _op(o2, AN, s))
+                + sp.conjugate(t) * (_op(o2, CR, s) * _op(o1, AN, s))
+                for s in spins), Expr(0))
+
+
+def _require_half(o, what):
+    if o.species.spinless or o.species.spin != _HALF:
+        raise TypeError(f"{what} requires spin-1/2 fermions")
+
+
+def twohop(x1, x2):
+    """Pair hopping :math:`c^\\dagger_{1\\downarrow} c^\\dagger_{1\\uparrow}
+    c_{2\\downarrow} c_{2\\uparrow} + (1 \\leftrightarrow 2)`."""
+    o1, o2 = _pair(x1, x2, "twohop")
+    _require_half(o1, "twohop")
+    return (o1(CR, DO) * o1(CR, UP) * o2(AN, DO) * o2(AN, UP)
+            + o2(CR, DO) * o2(CR, UP) * o1(AN, DO) * o1(AN, UP))
+
+
+def spinfliphop(x1, x2):
+    """Hopping with a spin flip,
+    :math:`\\sum_\\sigma (c^\\dagger_{1\\sigma} c_{2\\bar\\sigma} + c^\\dagger_{2\\sigma} c_{1\\bar\\sigma})`."""
+    o1, o2 = _pair(x1, x2, "spinfliphop")
+    _require_half(o1, "spinfliphop")
+    return sum((o1(CR, s) * o2(AN, 1 - s) + o2(CR, s) * o1(AN, 1 - s)
+                for s in (DO, UP)), Expr(0))
+
+
+def holehop(xh, xf, sigma=None):
+    """Hopping written with hole operators,
+    :math:`h_{\\bar\\sigma} f_\\sigma + f^\\dagger_\\sigma h^\\dagger_{\\bar\\sigma}`."""
+    oh, of = _pair(xh, xf, "holehop")
+    _require_half(oh, "holehop")
+    spins = (DO, UP) if sigma is None else [sigma]
+    return sum((oh(AN, 1 - s) * of(AN, s) + of(CR, s) * oh(CR, 1 - s)
+                for s in spins), Expr(0))
+
+
+def _anomalous(o1, o2, s):
+    return o1(CR, s) * o2(CR, 1 - s) + o2(AN, 1 - s) * o1(AN, s)
+
+
+def anomaloushop(x1, x2, sigma=None):
+    """Anomalous hopping :math:`c^\\dagger_{1\\sigma} c^\\dagger_{2\\bar\\sigma} +
+    \\mathrm{h.c.}`, summed over sigma with equal signs (not SU(2) invariant)."""
+    o1, o2 = _pair(x1, x2, "anomaloushop")
+    _require_half(o1, "anomaloushop")
+    if sigma is not None:
+        return _anomalous(o1, o2, sigma)
+    return _anomalous(o1, o2, UP) + _anomalous(o1, o2, DO)
+
+
+def anhop(x1, x2, sigma=None):
+    """Anomalous hopping with the relative sign that makes it a spin singlet,
+    ``anhop(.., UP) - anhop(.., DO)``."""
+    o1, o2 = _pair(x1, x2, "anhop")
+    _require_half(o1, "anhop")
+    if sigma is not None:
+        return _anomalous(o1, o2, sigma)
+    return _anomalous(o1, o2, UP) - _anomalous(o1, o2, DO)
+
+
+def bcs(x, phi=0):
+    """Pairing operator :math:`e^{i\\phi} c^\\dagger_\\uparrow c^\\dagger_\\downarrow
+    + e^{-i\\phi} c_\\downarrow c_\\uparrow`."""
+    o = _fermion_orbital(x, "bcs")
+    _require_half(o, "bcs")
+    phi = sp.sympify(phi)
+    return (sp.exp(I * phi) * (o(CR, UP) * o(CR, DO))
+            + sp.exp(-I * phi) * (o(AN, DO) * o(AN, UP)))
+
+
+def hamiltonian_hubbard(x, nn, U, t, eps):
+    """Hubbard chain of nn sites on the orbitals ``c(i, j...)``, i = 1..nn:
+    :math:`\\sum_i (\\epsilon n_i + U n_{i\\uparrow} n_{i\\downarrow}) +
+    t \\sum_i (c^\\dagger_i c_{i+1} + \\mathrm{h.c.})`."""
+    orb = _fermion_orbital(x, "hamiltonian_hubbard")
+    site = lambda i: orb.species(i, *orb.idx)
+    h = sum((eps * number(site(i)) + U * hubbard(site(i)) for i in range(1, nn + 1)), Expr(0))
+    return h + sum((t * hop(site(i), site(i + 1)) for i in range(1, nn)), Expr(0))
+
+
+# --- spin ------------------------------------------------------------------------
+
+def _halfinteger(S_):
+    S_ = sp.nsimplify(sp.sympify(S_))
+    if not (2 * S_).is_Integer or S_ < 0:
+        raise ValueError("the spin must be a non-negative integer or half-integer")
+    return S_
+
+
+def _szvalues(S_):
+    return [S_ - k for k in range(int(2 * S_) + 1)]
+
+
+def spinmatrixZ(S_):
+    """Matrix of S^z for spin S in the basis S_z = S, S-1, ..., -S."""
+    return sp.diag(*_szvalues(_halfinteger(S_)))
+
+
+def spinmatrixP(S_):
+    """Matrix of S^+ for spin S."""
+    S_ = _halfinteger(S_)
+    sz = _szvalues(S_)
+    return sp.Matrix(len(sz), len(sz), lambda i, j: (
+        sp.sqrt(S_ * (S_ + 1) - sz[j] * (sz[j] + 1)) if sz[i] == sz[j] + 1 else 0))
+
+
+def spinmatrixM(S_):
+    """Matrix of S^- for spin S."""
+    S_ = _halfinteger(S_)
+    sz = _szvalues(S_)
+    return sp.Matrix(len(sz), len(sz), lambda i, j: (
+        sp.sqrt(S_ * (S_ + 1) - sz[j] * (sz[j] - 1)) if sz[i] == sz[j] - 1 else 0))
+
+
+def spinmatrixX(S_):
+    return (spinmatrixP(S_) + spinmatrixM(S_)) / 2
+
+
+def spinmatrixY(S_):
+    return (spinmatrixP(S_) - spinmatrixM(S_)) / (2 * I)
+
+
+def spinxyzgen(g, spin=_HALF):
+    """Spin operators (S^x, S^y, S^z) built from creation operators g(sigma).
+
+    ``g`` maps a spin projection to a creation-type operator expression; the
+    result is :math:`S^a = \\sum_{\\sigma\\sigma'} g(\\sigma)\\, S^a_{\\sigma\\sigma'}\\,
+    g(\\sigma')^\\dagger`.
+    """
+    spin = _halfinteger(spin)
+    if spin == _HALF:
+        cr = [as_expr(g(UP)), as_expr(g(DO))]
+        mats = [PauliX / 2, PauliY / 2, PauliZ / 2]
+    else:
+        cr = [as_expr(g(s)) for s in _szvalues(spin)]
+        mats = [spinmatrixX(spin), spinmatrixY(spin), spinmatrixZ(spin)]
+    an = [c.conj() for c in cr]
+    return tuple(VMV(cr, m, an) for m in mats)
+
+
+def spinxyz(x):
+    """Spin operators (S^x, S^y, S^z) of a fermionic orbital."""
+    if callable(x) and not isinstance(x, (Species, Orbital)):
+        # Abstract orbital: a function (type, sigma) -> operator expression.
+        return spinxyzgen(lambda s: x(CR, s))
+    orb = _fermion_orbital(x, "spinxyz")
+    if orb.species.spinless:
+        raise TypeError("spinxyz requires fermions with spin")
+    return spinxyzgen(lambda s: orb(CR, s), orb.species.spin)
+
+
+def spinall(x):
+    """(S^x, S^y, S^z, S^2) of a fermionic orbital."""
+    sxyz = spinxyz(x)
+    return sxyz + (inner(sxyz, sxyz),)
+
+
+def spinss(x):
+    return spinall(x)[3]
+
+
+def spinx(x):
+    return spinxyz(x)[0]
+
+
+def spiny(x):
+    return spinxyz(x)[1]
+
+
+def spinz(x):
+    return spinxyz(x)[2]
+
+
+def spinplus(x):
+    s = spinxyz(x)
+    return (s[0] + I * s[1]).expand()
+
+
+def spinminus(x):
+    s = spinxyz(x)
+    return (s[0] - I * s[1]).expand()
+
+
+def spinspin(x1, x2):
+    """Scalar product S_1 . S_2 of the spin operators of two orbitals."""
+    return inner(spinxyz(x1), spinxyz(x2)).expand()
+
+
+def spinspinpm(x1, x2):
+    return spinplus(x1) * spinminus(x2)
+
+
+def spinspinmp(x1, x2):
+    return spinminus(x1) * spinplus(x2)
+
+
+def spinspinxy(x1, x2):
+    """Transverse part (S^+_1 S^-_2 + S^-_1 S^+_2)/2, so that
+    spinspin = spinspinz + spinspinxy."""
+    return (spinspinpm(x1, x2) + spinspinmp(x1, x2)) / 2
+
+
+def spinspinz(x1, x2):
+    return spinz(x1) * spinz(x2)
+
+
+def manyspin(orbitals):
+    """Total spin (S^x, S^y, S^z, S^2) of a list of orbitals."""
+    comps = [spinxyz(o) for o in orbitals]
+    sxyz = tuple(sum((c[a] for c in comps), Expr(0)) for a in range(3))
+    return sxyz + (inner(sxyz, sxyz),)
+
+
+# --- isospin (charge SU(2)) ----------------------------------------------------------
+
+def nambu(x, n=0):
+    """Nambu spinor :math:`(c^\\dagger_\\uparrow, (-1)^n c_\\downarrow)`."""
+    orb = _fermion_orbital(x, "nambu")
+    _require_half(orb, "nambu")
+    return [orb(CR, UP), (-1) ** n * orb(AN, DO)]
+
+
+def isospinxyz(x, n=0):
+    """Isospin operators (I^x, I^y, I^z) of an orbital; n selects the sign
+    (-1)^n of the pairing terms (sublattice parity)."""
+    nam = nambu(x, n)
+    nbar = [a.conj() for a in nam]
+    return tuple(VMV(nam, m / 2, nbar) for m in (PauliX, PauliY, PauliZ))
+
+
+isospin = isospinxyz
+
+
+def isospinx(x, n=0):
+    return isospinxyz(x, n)[0]
+
+
+def isospiny(x, n=0):
+    return isospinxyz(x, n)[1]
+
+
+def isospinz(x, n=0):
+    return isospinxyz(x, n)[2]
+
+
+def isospinplus(x, n=0):
+    i = isospinxyz(x, n)
+    return (i[0] + I * i[1]).expand()
+
+
+def isospinminus(x, n=0):
+    i = isospinxyz(x, n)
+    return (i[0] - I * i[1]).expand()
+
+
+def manyisospin(orbitals, ns=None):
+    """Total isospin (I^x, I^y, I^z, I^2) of a list of orbitals with signs ns."""
+    orbitals = list(orbitals)
+    if ns is None:
+        ns = [0] * len(orbitals)
+    if len(ns) != len(orbitals):
+        raise ValueError("manyisospin: orbitals and ns have different lengths")
+    comps = [isospinxyz(o, n) for o, n in zip(orbitals, ns)]
+    ixyz = tuple(sum((c[a] for c in comps), Expr(0)).expand() for a in range(3))
+    return ixyz + (inner(ixyz, ixyz).expand(),)
+
+
+# --- projectors on the states of a spin-1/2 orbital ---------------------------------------
+
+PROJ0, PROJUP, PROJDO, PROJ2, PROJ1, PROJ02 = 1, 2, 3, 4, 5, 6
+
+
+def projector(x, which):
+    """Projector on a subspace of a spin-1/2 orbital: empty (PROJ0), spin up
+    (PROJUP), spin down (PROJDO), doubly occupied (PROJ2), singly occupied
+    (PROJ1), empty or doubly occupied (PROJ02)."""
+    orb = _fermion_orbital(x, "projector")
+    _require_half(orb, "projector")
+    nu, nd = number(orb, UP), number(orb, DO)
+    if which == PROJ0:
+        return (1 - nu) * (1 - nd)
+    if which == PROJUP:
+        return nu * (1 - nd)
+    if which == PROJDO:
+        return nd * (1 - nu)
+    if which == PROJ2:
+        return nu * nd
+    if which == PROJ1:
+        return projector(orb, PROJUP) + projector(orb, PROJDO)
+    if which == PROJ02:
+        return projector(orb, PROJ0) + projector(orb, PROJ2)
+    raise ValueError(f"unknown projector {which!r}")
+
+
+def projector0(x):
+    return projector(x, PROJ0)
+
+
+def projectorUP(x):
+    return projector(x, PROJUP)
+
+
+def projectorDO(x):
+    return projector(x, PROJDO)
+
+
+def projector1(x):
+    return projector(x, PROJ1)
+
+
+def projector2(x):
+    return projector(x, PROJ2)
+
+
+def projector02(x):
+    return projector(x, PROJ02)
