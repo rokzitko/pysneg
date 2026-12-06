@@ -26,11 +26,15 @@ This version covers
 - equations of motion, Green's functions and spectral moments, and the
   Lindblad master equation;
 - quadratic forms, Bogoliubov transformations, averages in Gaussian states,
-  and mean-field decoupling with a self-consistent solver.
+  and mean-field decoupling with a self-consistent solver;
+- spin operators of any size, Majorana fermions, Hubbard X-operators, and
+  Dirac bras and kets with spin and phonon bases;
+- symbolic sums over indices, Fourier transformation to momentum space,
+  Bloch and BdG Hamiltonians, and finite periodic clusters.
 
-Not included (see [Scope](#scope)): symbolic sums over indices, Majorana,
-spin and Hubbard X operators, Dirac bra-kets, the operator form of the
-Schrieffer-Wolff transformation, and momentum-space tools.
+Not included (see [Scope](#scope)): the operator form of the
+Schrieffer-Wolff transformation, Grassmann numbers, and normal-ordered
+products as objects.
 
 ## Installation
 
@@ -406,6 +410,250 @@ Initial values of the averages (needed for symmetry-broken solutions), the
 temperature, the mixing parameter and a fixed particle number are optional
 arguments.
 
+## Spin operators
+
+`S = snegspinoperators("S", size=Rational(1, 2))` declares spin operators
+`S(j..., SPININDEXz)` with the component (`SPININDEXx`, `y`, `z`, `p`, `m`
+for $S^x, S^y, S^z, S^+, S^-$) as the last argument; `S(j...)` without a
+component labels the site. Spins on different sites commute, and spin
+operators commute with fermions and bosons. Products on one site are
+reduced with the declared size, which can also be a symbol; without a size
+only the su(2) commutation relations are used.
+
+```python
+>>> S = snegspinoperators("S", size=Rational(1, 2))
+>>> T = snegspinoperators("T", size=1)
+>>> G = snegspinoperators("G")
+>>> S(1, SPININDEXx) * S(1, SPININDEXy)
+I/2*S(1, SPININDEXz)
+>>> T(1, SPININDEXz)**3, spinspin(T(1), T(1))
+(T(1, SPININDEXz), 2)
+>>> komutator(G(1, SPININDEXx), G(1, SPININDEXy))
+I*G(1, SPININDEXz)
+```
+
+For a declared size the result is unique: same-site products are written as
+$\sum p(S^z) (S^\pm)^a$ (for spin 1/2 as a single Pauli matrix), so equal
+operators have equal expressions. `spincomponents(expr, "ZPM" | "XYZ")`
+converts between the component sets. `spinx`, `spiny`, `spinz`, `spinplus`,
+`spinminus` and `spinspin` accept spin sites as well as fermionic orbitals,
+so that `spinspin(S(), c())` is a Kondo exchange term.
+
+Matrices of a spin Hamiltonian on a cluster, here the four-site
+antiferromagnetic Heisenberg ring with its lowest energy in each sector of
+total $S^z$:
+
+```python
+>>> H = spinspin(S(1), S(2)) + spinspin(S(2), S(3)) + spinspin(S(3), S(4)) + spinspin(S(4), S(1))
+>>> [(qn, min(m.eigenvals())) for qn, m in spinclustermatrices(H, [S(1), S(2), S(3), S(4)])]
+[((-2,), 1), ((-1,), -1), ((0,), -2), ((1,), -1), ((2,), 1)]
+```
+
+Representations by other particles are `jordanwigner`, `holsteinprimakoff`
+(expansion to a given number of boson operators, exact in $s$),
+`schwingerbosons` and `abrikosov`:
+
+```python
+>>> f = snegspinlessfermionoperators("f")
+>>> jordanwigner(S(1, SPININDEXp) * S(2, SPININDEXm) + S(2, SPININDEXp) * S(1, SPININDEXm),
+...              S, f, [(1,), (2,)])
+f(CR, 1)*f(AN, 2) + f(CR, 2)*f(AN, 1)
+```
+
+`spintensor(k, q, site)` gives the spherical tensors $T_k^q$,
+`stevens(k, q, site)` the Stevens operators $O_k^q$ (`stevens(2, 0, T(1))`
+is $3 (S^z)^2 - 2$), and `rotatespin(expr, S, R)` rotates the spin vectors
+by a 3×3 matrix.
+
+## Majorana fermions and X-operators
+
+Majorana operators `g = snegmajoranaoperators("g")` are Hermitian, with
+$\{\gamma_i, \gamma_j\} = \delta_{ij}$, i.e. $\gamma^2 = 1/2$; they
+anticommute with other fermions.
+
+The Hubbard operators $X^{ab}_j = |a\rangle\langle b|_j$ of a site with the
+states `"0"`, `"UP"`, `"DO"`, `"2"` are declared with
+`X = snegxoperators("X")` and written `X(j, a, b)`. Operators that change
+the fermion parity anticommute on different sites.
+`snegxoperators("Y", states, parities)` declares another set of states.
+
+```python
+>>> X = snegxoperators("X")
+>>> X(1, "0", "UP") * X(1, "UP", "2"), X(1, "0", "UP") * X(1, "DO", "2")
+(X(1, '0', '2'), 0)
+```
+
+`fermionstox(expr, c, X)` and `xtofermions(expr, X, c)` convert between
+fermion operators and X-operators ($c^\dagger_\uparrow = X^{\uparrow 0} +
+X^{2\downarrow}$, $c^\dagger_\downarrow = X^{\downarrow 0} -
+X^{2\uparrow}$), `xoperator(c(j), a, b)` is a single X-operator in terms of
+fermions, and `xtospin` maps the singly occupied sector to spin-1/2
+operators.
+
+## Bras, kets and phonons
+
+`ket(i, j, ...)` and `bra(i, j, ...)` are Dirac kets and bras with one slot
+per degree of freedom; `None` marks a slot that a factor does not act on.
+Bras and kets are contracted, and kets of different slots are combined:
+
+```python
+>>> bra(1) * ket(1), ket(1, None) * ket(None, 2)
+(1, ket(1, 2))
+```
+
+They serve to add spins and oscillators to fermionic bases in operator form
+(`qszbasis`, with matrices by `makematricesbzop`). `spinketbraX(s)`, ...,
+`spinketbraOPS(s)` are the spin operators of a spin $s$ in terms of
+$|m\rangle\langle m'|$, `spinbasis` and `QSZaddspinket` build the bases, and
+`spinketbrarules(sites)` replaces declared spin operators by their bra-ket
+form. The Kondo model with one conduction orbital, $H = J\,\mathbf{S}\cdot
+\mathbf{s}$, has the singlet at $-3J/4$ and the triplet at $J/4$:
+
+```python
+>>> J = snegrealconstants("J")
+>>> HK = J * (S(SPININDEXz) * spinz(c())
+...           + (S(SPININDEXp) * spinminus(c()) + S(SPININDEXm) * spinplus(c())) / 2)
+>>> bz = QSZaddspinket(qszbasis([c()]), [Rational(1, 2)])
+>>> bz[3]
+((0, 0), [c(CR, DO)*ket(1/2), c(CR, UP)*ket(-1/2)])
+>>> makematricesbzop(replaceops(HK, spinketbrarules([S()])), bz)[3]
+((0, 0), Matrix([
+[-J/4,  J/2],
+[ J/2, -J/4]]))
+```
+
+Oscillators with at most `nph` quanta are described by `phononbasis`,
+`phononnumber`, `phononplus`, `phononminus` and `phononx`
+($a^\dagger + a$); `transformtoPH(bz, [nph])` forms the product basis, e.g.
+for the Holstein model. The cutoff appears in the commutator:
+`komutator(phononminus(2), phononplus(2))` is
+`ket(0)*bra(0) + ket(1)*bra(1) - 2*ket(2)*bra(2)`.
+
+## Symbolic sums
+
+`sum(expr, k, sigma)` is a sum over symbolic indices. Sums are part of
+operator expressions: products rename clashing summation indices, Kronecker
+deltas of summation indices are summed, and factors that do not depend on
+the indices are taken out.
+
+```python
+>>> import sympy as sp
+>>> k, q, sigma = snegfreeindexes("k q sigma")
+>>> eps = sp.Function("epsilon")
+>>> H = sum(eps(k) * c(CR, k, sigma) * c(AN, k, sigma), k, sigma)
+>>> komutator(H, c(CR, q, UP))
+epsilon(q)*c(CR, q, UP)
+>>> N = sum(c(CR, k, sigma) * c(AN, k, sigma), k, sigma)
+>>> N * N
+sum(c(CR, k, sigma)*c(AN, k, sigma), [k, sigma]) + sum(-c(CR, k, sigma)*c(CR, k1, sigma1)*c(AN, k, sigma)*c(AN, k1, sigma1), [k, k1, sigma, sigma1])
+>>> komutator(H, N)
+0
+```
+
+Sums over the same indices are collected automatically, and the names
+`k, k1, ...` of the indices are brought to a standard order. Sums that
+differ in the names of their indices ($\sum_k n_k$ and $\sum_q n_q$) are
+combined by `sumCollect` and by `sumSimplify`. Sums of scalars are SymPy
+objects (`ScalarSum`), returned for example by
+`vev(sum(eps(k) * c(CR, k, UP) * c(AN, k, UP), k))` for operators referred
+to the Fermi sea. For a list or a generator, `sum` is the built-in function
+of Python.
+
+## Momentum space and lattices
+
+Unit cells and crystal momenta of a periodic lattice with $N_s$ cells are
+labelled by indices declared with `sneglatticeindexes` and
+`snegmomentumindexes`; displacements are integers (in one dimension) or
+lattice vectors declared with `sneglatticevectors`. The convention is
+
+$$c_{R\alpha\sigma} = N_s^{-1/2} \sum_k e^{i k\cdot R}\, c_{k\alpha\sigma},$$
+
+with the site or momentum label as the first index after `CR`/`AN`. The
+Bloch phase $e^{i k\cdot R}$ is the SymPy expression `exp(I*k*R)`, in which
+the product of a momentum and a lattice label stands for the scalar product;
+`blochphaseexp` substitutes components. On these index sets, sums of phases
+give $N_s\,\delta$, Kronecker deltas of linear combinations are solved
+($\sum_k \delta_{p,k+q} f(k) = f(p - q)$), and summation variables can be
+shifted (`sumShift`; `sumSimplify` brings shifts to a standard form). Sums
+with operators referred to the Fermi sea are not shifted.
+
+```python
+>>> c, ck = snegfermionoperators("c ck")
+>>> f, fk = snegspinlessfermionoperators("f fk")
+>>> t, U, mu, Delta = snegrealconstants("t U mu Delta")
+>>> Ns = snegpositiveconstants("N_s")
+>>> R = sneglatticeindexes("R", Ns)
+>>> k, p, q = snegmomentumindexes("k p q", Ns)
+>>> a1, a2 = sneglatticevectors("a1", "a2")
+>>> H = -t * sum(hop(c(R), c(R + 1)), R) + U * sum(hubbard(c(R)), R)
+>>> Hk = fourier(H, c, ck, R, k)
+>>> Hk
+sum((-t*exp(I*k) - t*exp(-I*k))*ck(CR, k, DO)*ck(AN, k, DO), [k]) + sum((-t*exp(I*k) - t*exp(-I*k))*ck(CR, k, UP)*ck(AN, k, UP), [k]) + sum(-U/N_s*ck(CR, k, DO)*ck(CR, k1, UP)*ck(AN, k2, DO)*ck(AN, k + k1 - k2, UP), [k, k1, k2])
+>>> sumSimplifyKD(komutator(ck(AN, p, UP), sum(ck(CR, k + q, UP) * ck(AN, k, UP), k)))
+ck(AN, p - q, UP)
+```
+
+`blochhamiltonian(H, orbitals, k)` returns the matrix $h(k)$ of a
+translation-invariant bilinear Hamiltonian, $h_{\alpha\beta}(k) =
+\{c_{k\alpha}, [H, c^\dagger_{k\beta}]\}$ (commutators for bosons); the
+orbitals are templates such as `ck` or `fk("A")`, with the spin index
+varying fastest. Graphene with the sublattices `"A"` and `"B"` (string
+indices are constant labels):
+
+```python
+>>> Hg = -t * sum(hop(f(R, "A"), f(R, "B")) + hop(f(R, "A"), f(R - a1, "B"))
+...               + hop(f(R, "A"), f(R - a2, "B")), R)
+>>> h = blochhamiltonian(fourier(Hg, f, fk, R, k), [fk("A"), fk("B")], k)
+>>> h[0, 1]
+-t - t*exp(-I*k*a2) - t*exp(-I*k*a1)
+>>> blochphaseexp(h, {k: [4 * sp.pi / 3, 0], a1: [1, 0],
+...                   a2: [Rational(1, 2), sp.sqrt(3) / 2]}).applyfunc(sp.expand_complex)
+Matrix([[0, 0], [0, 0]])
+```
+
+The last result is the Dirac point. Hamiltonians that are not translation
+invariant for the chosen cell raise an error; `orbitalpositions=[tau_A,
+tau_B]` gives $h$ in the convention with the phases $e^{ik\cdot(R +
+\tau_\alpha)}$. `bdghamiltonian(H, orbitals, k)` treats anomalous terms and
+returns $(H(k), E_0)$ with $H = \tfrac12 \sum_k \Psi_k^\dagger H(k) \Psi_k
++ E_0$, $\Psi_k = (c_k, c^\dagger_{-k})$; for the Kitaev chain
+
+```python
+>>> HKit = sum(-t * hop(f(R), f(R + 1)) - mu * number(f(R))
+...            + Delta * (f(CR, R) * f(CR, R + 1) + f(AN, R + 1) * f(AN, R)), R)
+>>> hb, E0 = bdghamiltonian(fourier(HKit, f, fk, R, k), [fk], k)
+>>> hb.applyfunc(lambda e: sp.simplify(e.rewrite(sp.cos))), E0
+(Matrix([
+[ -mu - 2*t*cos(k), 2*I*Delta*sin(k)],
+[-2*I*Delta*sin(k),  mu + 2*t*cos(k)]]), -N_s*mu/2)
+```
+
+Finite periodic clusters with $L_1 \times L_2 \times \cdots$ sites have
+integer site labels $n = 0, \ldots, L - 1$ (tuples in more than one
+dimension) and momentum labels $m$ with $k = (2\pi m + \theta)/L$.
+`sumCluster(expr, [L1, ...], {a1: [1, 0], ...})` writes a symbolic
+expression explicitly on the cluster, `clusterhop` builds hopping terms
+(optionally with a twist $\theta$ of the boundary conditions),
+`fourierrules(c, ck, [L1, ...])` is the explicit unitary transformation for
+`replaceops`, and `momentumbasis` splits a basis by the total crystal
+momentum. The half-filled four-site Hubbard ring at $t = 1$, $U = 4$, with
+the lowest energy for each total momentum $K$ in the sector $Q = S_z = 0$:
+
+```python
+>>> import numpy as np
+>>> HK = sumCluster(Hk, [4])
+>>> bz = [b for b in momentumbasis(qszbasis([ck(m) for m in range(4)]), [4])
+...       if b[0][:2] == (0, 0)]
+>>> [(qn, round(float(np.linalg.eigvalsh(np.array(m.tolist(), dtype=complex))[0]), 5))
+...  for qn, m in makematricesbzop(HK.subs({t: 1, U: 4}), bz)]
+[((0, 0, 0), -1.80642), ((0, 0, 1), -0.82843), ((0, 0, 2), -2.10275), ((0, 0, 3), -0.82843)]
+>>> HR = clusterhop(-t, c, c, 1, [4]) + U * sum(hubbard(c(n)) for n in range(4))
+>>> (replaceops(HR, fourierrules(c, ck, [4])) - HK).simplify()
+0
+```
+
+The ground state has $K = 2$, i.e. $k = \pi$.
+
 ## Conventions
 
 - **Order of operator strings.** Bosons precede fermions; operators that
@@ -452,6 +700,17 @@ arguments.
 | `expr /. bogoliubovrules[T, modes, g]` | `replaceops(expr, bogoliubovrules(T, modes, g))` |
 | `meanfieldsolve[H, modes, {avg[x] -> v}, "Temperature" -> T]` | `meanfieldsolve(H, modes, {avg(x): v}, temperature=T)` |
 | `Function[t, (c[t, 1] + c[t, 2])/Sqrt[2]]` as a mode | `lambda t: (c(t, 1) + c(t, 2))/sqrt(2)` |
+| `snegspinoperators[{S, 1/2}]`, `S[1, 3]` | `S = snegspinoperators("S", size=Rational(1, 2))`, `S(1, SPININDEXz)` |
+| `expr /. spinketbrarules[{S[]}]` | `replaceops(expr, spinketbrarules([S()]))` |
+| `jordanwigner[expr, S -> f, sites]` | `jordanwigner(expr, S, f, sites)` |
+| `ket[1, Null]` | `ket(1, None)` |
+| `sum[expr, {k, sigma}]` | `sum(expr, k, sigma)` |
+| `sneglatticeindexes[{R}, Ns]` | `R = sneglatticeindexes("R", Ns)` |
+| `fourier[H, c -> ck, R -> k, "Inverse" -> True]` | `fourier(H, c, ck, R, k, inverse=True)` |
+| `blochphase[k, R]` | `exp(I*k*R)`, also written `blochphase(k, R)` |
+| `expr /. fourierrules[c -> ck, {L}, "Twist" -> th]` | `replaceops(expr, fourierrules(c, ck, [L], twist=th))` |
+| `sumShift[expr, k -> k + q]` | `sumShift(expr, k, k + q)` |
+| `c[CR, R, "A"]` (string index) | `c(CR, R, "A")`; the label is `Label("A")` |
 
 Differences in behaviour:
 
@@ -467,18 +726,29 @@ Differences in behaviour:
 - `UnitStep` corresponds to SymPy's `Heaviside`.
 - The current Fock space is set by `makebasis` and by the basis generators,
   as in SNEG; vectors keep a reference to the space they were created in.
+- Sums are always distributed over the terms of the summand and collected,
+  and Kronecker deltas of summation indices are summed at once, so
+  `sumExpand` and `sumSimplifyKD` are needed less often; `sumSimplifyKD`
+  applies the lattice sums $\sum_R e^{iK\cdot R} = N_s \delta_{K,0}$.
+- `from pysneg import *` replaces the built-in `sum` by a function that
+  forms a symbolic sum when it is given summation indices and otherwise
+  calls the built-in `sum`.
+- Kets are available in bases in operator form (`qszbasis`,
+  `makematricesbzop`), not with occupation-number vectors.
+- `basistensorproduct` concatenates the quantum numbers of the two factors
+  by default; SNEG nests them.
 
 ## Scope
 
-The following parts of SNEG are not implemented: `sum` (symbolic sums over
-indices), Majorana, spin and X operators, Grassmann numbers, Dirac kets and
-phonon bases, the `NONE` ordering, `wick` and `dd` (normal-ordered
-products as objects), the operator form of the Schrieffer-Wolff
-transformation (`schriefferwolff`), and the lattice and momentum-space
-tools, including `bdghamiltonian` and the `"Momentum"` options of
-`bogoliubov` and `gaussianaverage`. The functions for equations of motion,
-quadratic forms and mean-field theory therefore work with explicit, finite
-sets of modes.
+The following parts of SNEG are not implemented: Grassmann numbers, the
+`NONE` ordering, `wick` and `dd` (normal-ordered products as objects), the
+operator form of the Schrieffer-Wolff transformation (`schriefferwolff`),
+symbolic spin-component indices (`snegspincomponentindexes`, `levicivita`),
+kets combined with occupation-number vectors, user-defined contraction
+rules for kets, and the `"Momentum"` options of `bogoliubov` and
+`gaussianaverage`. The functions for equations of motion, quadratic forms
+and mean-field theory work with explicit, finite sets of modes; symbolic
+sums are not accepted there (use `bdghamiltonian` or `sumCluster`).
 
 ## Tests
 
@@ -490,7 +760,7 @@ The tests in `tests/test_analytic.py` check exact identities and known
 results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/cases.json` lists equivalent inputs for both systems and
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2. Of
-the 551 cases, 300 are products, conjugates, commutators and expectation
+the 683 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

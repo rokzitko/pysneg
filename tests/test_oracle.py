@@ -16,8 +16,10 @@ import sympy as sp
 from sympy.parsing.mathematica import parse_mathematica
 
 from conftest import make_namespace
-from pysneg import Expr, OpType, SimplifyKD
+from pysneg import Expr, OpType, ScalarSum, SimplifyKD, SpinIndex, bra, ket, sumSimplify
+from pysneg import sum as symsum
 from pysneg.core import Species
+from pysneg.sums import LatticeIndex, _like, _root
 from pysneg.fock import State, current_space
 
 HERE = pathlib.Path(__file__).parent / "oracle"
@@ -30,7 +32,19 @@ MATHEMATICA_FUNCTIONS = {
     "KroneckerDelta": sp.KroneckerDelta,
     "UnitStep": sp.Heaviside,
     "Conjugate": sp.conjugate,
+    "blochphase": lambda k, x: sp.exp(sp.I * sp.expand(k * x)),
+    "sum": lambda a, it: ScalarSum(a, *it),
 }
+
+
+def symbol(s, ns):
+    """The test symbol with the name of s. Summation indices renamed by SNEG
+    (k1, k2, ... from k) are lattice or momentum indices like their root."""
+    known = ns.get(s.name)
+    if isinstance(known, sp.Symbol):
+        return known
+    root = ns.get(_root(s.name))
+    return _like(root, s.name) if isinstance(root, LatticeIndex) else s
 
 
 def scalar(text, ns):
@@ -38,11 +52,11 @@ def scalar(text, ns):
     # InputForm writes 1.5*10^-7 as 1.5*^-7.
     text = re.sub(r"\*\^(-?\d+)", r"*10^(\1)", text)
     e = parse_mathematica(text)
+    e = e.xreplace({s: symbol(s, ns) for s in e.free_symbols})
     for name, fn in MATHEMATICA_FUNCTIONS.items():
         e = e.replace(lambda u, name=name: isinstance(u, sp.Function) and u.func.__name__ == name,
                       lambda u, fn=fn: fn(*u.args))
-    return e.subs({s: ns[s.name] for s in e.free_symbols
-                   if isinstance(ns.get(s.name), sp.Symbol)})
+    return e
 
 
 def zero(e):
@@ -61,20 +75,44 @@ def zero(e):
         return True
     if e == 0 or sp.simplify(e) == 0:
         return True
+    if e.has(ScalarSum):
+        return sumSimplify(e) == 0
     return SimplifyKD(e) == 0
 
 
-def build_expr(fx, ns):
+def build_op(o, ns):
+    """Operator from its serialised form: a name and InputForm arguments."""
+    name = o["name"]
+    if name in ("ket", "bra"):
+        slots = [None if a == "Null" else scalar(a, ns) for a in o["args"]]
+        return (ket if name == "ket" else bra)(*slots)
+    species = ns[name]
+    assert isinstance(species, Species)
+    # State labels of X-operators can be strings.
+    args = [a[1:-1] if a.startswith('"') else scalar(a, ns) for a in o["args"]]
+    if species.is_spin:
+        return species(*args[:-1], SpinIndex(int(args[-1])))
+    if species.is_majorana or species.is_xoperator:
+        return species(*args)
+    return species(OpType(int(args[0])), *args[1:])
+
+
+def build_terms(terms, ns):
     res = Expr(0)
-    for term in fx["terms"]:
-        prod = Expr(scalar(term["coeff"], ns))
+    for term in terms:
+        if "sum" in term:
+            indices = [symbol(sp.Symbol(name), ns) for name in term["sum"]]
+            res = res + symsum(build_terms(term["body"], ns), *indices) * scalar(term["coeff"], ns)
+            continue
+        prod = Expr(1)
         for o in term["ops"]:
-            species = ns[o["name"]]
-            assert isinstance(species, Species)
-            args = [scalar(a, ns) for a in o["args"]]
-            prod = prod * species(OpType(int(args[0])), *args[1:])
-        res = res + prod
+            prod = prod * build_op(o, ns)
+        res = res + prod * scalar(term["coeff"], ns)
     return res
+
+
+def build_expr(fx, ns):
+    return build_terms(fx["terms"], ns)
 
 
 def build_state(fx, ns):
@@ -109,6 +147,9 @@ def compare(py, fx, ns, where="result"):
     elif kind == "expr":
         ref = build_expr(fx, ns)
         diff = (Expr(py) - ref).map_coeffs(lambda c: 0 if zero(c) else c)
+        if not diff.is_zero and diff._summed():
+            # equivalent sums can differ by shifts of the summation indices
+            diff = sumSimplify(diff).map_coeffs(lambda c: 0 if zero(c) else c)
         assert diff.is_zero, f"{where}: {py!r} != {ref!r}"
     elif kind == "state":
         assert isinstance(py, State), f"{where}: expected a vector, got {py!r}"

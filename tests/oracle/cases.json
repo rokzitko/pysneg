@@ -8,7 +8,18 @@
   "snegrealconstants[t, U, eps, x, y]",
   "snegcomplexconstants[z, w]",
   "snegfreeindexes[k, q, k1, k2, k3, k4]",
-  "HH = -t hop[c[1], c[2]] + U (hubbard[c[1]] + hubbard[c[2]]) + eps (number[c[1]] + number[c[2]])"
+  "HH = -t hop[c[1], c[2]] + U (hubbard[c[1]] + hubbard[c[2]]) + eps (number[c[1]] + number[c[2]])",
+  "snegrealconstants[J]",
+  "snegspinoperators[G, {S, 1/2}, {T, 1}, {F, 3/2}, {M, ss}]",
+  "snegmajoranaoperators[mj]",
+  "snegxoperators[X, \"HubbardAtom\"]",
+  "snegxoperators[Y, {1, 2, 3}, {0, 0, 0}]",
+  "snegfermionoperators[ck]",
+  "snegspinlessfermionoperators[fk]",
+  "snegbosonoperators[bk]",
+  "sneglatticeindexes[{R, R2}, Ns]",
+  "snegmomentumindexes[{kk, pp, qq}, Ns]",
+  "sneglatticevectors[a1, a2]"
  ],
  "cases": [
   {
@@ -2779,6 +2790,666 @@
    "id": "mfs-05",
    "wl": "With[{r = meanfieldsolve[meanfield[nc[a[CR], a[AN]] + 1/5 nc[a[CR], a[CR], a[AN], a[AN]] + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])], {a}, \"Temperature\" -> 1/2]}, {r[\"Energy\"], avg[nc[a[CR], a[AN]]] /. r[\"Averages\"], avg[nc[a[AN], a[AN]]] /. r[\"Averages\"], r[\"QuasiparticleEnergies\"]}]",
    "py": "(lambda r: [r[\"Energy\"], r[\"Averages\"][avg(a(CR)*a(AN))], r[\"Averages\"][avg(a(AN)*a(AN))], list(r[\"QuasiparticleEnergies\"])])(meanfieldsolve(meanfield(a(CR)*a(AN) + Rational(1,5)*a(CR)*a(CR)*a(AN)*a(AN) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a], temperature=0.5))"
+  },
+  {
+   "id": "sp-01",
+   "wl": "nc[S[1,1], S[1,2]]",
+   "py": "S(1,sx)*S(1,sy)"
+  },
+  {
+   "id": "sp-02",
+   "wl": "nc[S[1,4], S[1,5]]",
+   "py": "S(1,sp_)*S(1,sm)"
+  },
+  {
+   "id": "sp-03",
+   "wl": "spinspin[S[1], S[1]]",
+   "py": "spinspin(S(1), S(1))"
+  },
+  {
+   "id": "sp-04",
+   "wl": "nc[T[1,4], T[1,4], T[1,4]]",
+   "py": "T(1,sp_)*T(1,sp_)*T(1,sp_)"
+  },
+  {
+   "id": "sp-05",
+   "wl": "nc[T[1,3], T[1,3], T[1,3]]",
+   "py": "T(1,sz)**3"
+  },
+  {
+   "id": "sp-06",
+   "wl": "nc[M[1,5], M[1,4]]",
+   "py": "M(1,sm)*M(1,sp_)"
+  },
+  {
+   "id": "sp-07",
+   "wl": "komutator[G[1,1], G[1,2]]",
+   "py": "komutator(G(1,sx), G(1,sy))"
+  },
+  {
+   "id": "sp-08",
+   "wl": "nc[G[2,3], G[1,1], G[1,5], G[2,4]]",
+   "py": "G(2,sz)*G(1,sx)*G(1,sm)*G(2,sp_)"
+  },
+  {
+   "id": "sp-09",
+   "wl": "spincomponents[Expand[komutator[spinspin[G[1], G[2]], G[1,4] + G[2,4]]]]",
+   "py": "spincomponents(komutator(spinspin(G(1), G(2)), G(1,sp_) + G(2,sp_)))"
+  },
+  {
+   "id": "sp-10",
+   "wl": "nc[T[1,1], T[1,2], T[1,3]]",
+   "py": "T(1,sx)*T(1,sy)*T(1,sz)"
+  },
+  {
+   "id": "sp-11",
+   "wl": "nc[F[1,1], F[1,1]] + nc[F[1,2], F[1,2]] + nc[F[1,3], F[1,3]]",
+   "py": "F(1,sx)**2 + F(1,sy)**2 + F(1,sz)**2"
+  },
+  {
+   "id": "sp-12",
+   "wl": "nc[M[1,1], M[1,2]] - nc[M[1,2], M[1,1]]",
+   "py": "M(1,sx)*M(1,sy) - M(1,sy)*M(1,sx)"
+  },
+  {
+   "id": "sp-13",
+   "wl": "nc[M[1,4], M[1,4], M[1,5]]",
+   "py": "M(1,sp_)*M(1,sp_)*M(1,sm)"
+  },
+  {
+   "id": "sp-14",
+   "wl": "spincomponents[nc[G[1,4], G[2,5]] + G[1,3], \"XYZ\"]",
+   "py": "spincomponents(G(1,sp_)*G(2,sm) + G(1,sz), \"XYZ\")"
+  },
+  {
+   "id": "sp-15",
+   "wl": "nc[c[CR,1,UP], S[1,3], a[CR], G[2,1]]",
+   "py": "c(CR,1,UP)*S(1,sz)*a(CR)*G(2,sx)"
+  },
+  {
+   "id": "sp-16",
+   "wl": "conj[z nc[G[1,4], G[2,1]]]",
+   "py": "conj(z*G(1,sp_)*G(2,sx))"
+  },
+  {
+   "id": "sp-17",
+   "wl": "Expand[komutator[(J (nc[S[3], spinz[c[]]] + (nc[S[4], spinminus[c[]]] + nc[S[5], spinplus[c[]]])/2)), S[3] + spinz[c[]]]]",
+   "py": "komutator((J*(S(sz)*spinz(c()) + (S(sp_)*spinminus(c()) + S(sm)*spinplus(c()))/2)), S(sz) + spinz(c()))"
+  },
+  {
+   "id": "sp-18",
+   "wl": "nc[T[1,5], T[1,3], T[1,4]]",
+   "py": "T(1,sm)*T(1,sz)*T(1,sp_)"
+  },
+  {
+   "id": "sp-19",
+   "wl": "nc[S[1,3], S[1,4]] + nc[S[2,5], S[2,1]]",
+   "py": "S(1,sz)*S(1,sp_) + S(2,sm)*S(2,sx)"
+  },
+  {
+   "id": "sp-20",
+   "wl": "nc[F[2,5], F[2,5], F[2,4], F[2,3]]",
+   "py": "F(2,sm)*F(2,sm)*F(2,sp_)*F(2,sz)"
+  },
+  {
+   "id": "sp-21",
+   "wl": "nc[G[k,1], G[q,2]] - nc[G[q,2], G[k,1]]",
+   "py": "G(k,sx)*G(q,sy) - G(q,sy)*G(k,sx)"
+  },
+  {
+   "id": "sp-22",
+   "wl": "nc[M[1,3], M[1,1], M[2,2], M[1,5]]",
+   "py": "M(1,sz)*M(1,sx)*M(2,sy)*M(1,sm)"
+  },
+  {
+   "id": "sp-23",
+   "wl": "spincomponents[nc[F[1,1], F[1,3], F[1,2], F[1,1]]]",
+   "py": "spincomponents(F(1,sx)*F(1,sz)*F(1,sy)*F(1,sx))"
+  },
+  {
+   "id": "sp-24",
+   "wl": "spincomponents[komutator[spinspin[T[1], T[2]], nc[T[1,3], T[1,3]]]]",
+   "py": "spincomponents(komutator(spinspin(T(1), T(2)), T(1,sz)*T(1,sz)))"
+  },
+  {
+   "id": "sp-25",
+   "wl": "nc[G[1,5], G[1,4], G[1,3], G[1,2], G[1,1]]",
+   "py": "G(1,sm)*G(1,sp_)*G(1,sz)*G(1,sy)*G(1,sx)"
+  },
+  {
+   "id": "sp-30",
+   "wl": "jordanwigner[spinspin[S[1], S[2]], S -> f, {1, 2}]",
+   "py": "jordanwigner(spinspin(S(1), S(2)), S, f, [1, 2])"
+  },
+  {
+   "id": "sp-31",
+   "wl": "jordanwigner[nc[S[1,4], S[3,5]] + S[2,1], S -> f, {1, 2, 3}]",
+   "py": "jordanwigner(S(1,sp_)*S(3,sm) + S(2,sx), S, f, [1, 2, 3])"
+  },
+  {
+   "id": "sp-32",
+   "wl": "holsteinprimakoff[M[1,4], M -> b, 3]",
+   "py": "holsteinprimakoff(M(1,sp_), M, b, 3)"
+  },
+  {
+   "id": "sp-33",
+   "wl": "holsteinprimakoff[spinspin[M[1], M[2]], M -> b, 2]",
+   "py": "holsteinprimakoff(spinspin(M(1), M(2)), M, b, 2)"
+  },
+  {
+   "id": "sp-34",
+   "wl": "holsteinprimakoff[nc[T[1,3], T[1,5]] + x T[2,1], T -> b, 4]",
+   "py": "holsteinprimakoff(T(1,sz)*T(1,sm) + x*T(2,sx), T, b, 4)"
+  },
+  {
+   "id": "sp-35",
+   "wl": "schwingerbosons[spinspin[G[1], G[2]], G -> {a, b}]",
+   "py": "schwingerbosons(spinspin(G(1), G(2)), G, (a, b))"
+  },
+  {
+   "id": "sp-36",
+   "wl": "abrikosov[S[1,4] + nc[S[1,3], S[2,1]], S -> c]",
+   "py": "abrikosov(S(1,sp_) + S(1,sz)*S(2,sx), S, c)"
+  },
+  {
+   "id": "sp-37",
+   "wl": "abrikosov[F[1,3] + F[1,4], F -> g]",
+   "py": "abrikosov(F(1,sz) + F(1,sp_), F, g)"
+  },
+  {
+   "id": "sp-38",
+   "wl": "spintensor[2, 1, G[1]]",
+   "py": "spintensor(2, 1, G(1))"
+  },
+  {
+   "id": "sp-39",
+   "wl": "spintensor[2, 0, M[1]]",
+   "py": "spintensor(2, 0, M(1))"
+  },
+  {
+   "id": "sp-40",
+   "wl": "stevens[2, 0, M[1]]",
+   "py": "stevens(2, 0, M(1))"
+  },
+  {
+   "id": "sp-41",
+   "wl": "stevens[4, 0, M[1]]",
+   "py": "stevens(4, 0, M(1))"
+  },
+  {
+   "id": "sp-42",
+   "wl": "stevens[2, -2, T[1]]",
+   "py": "stevens(2, -2, T(1))"
+  },
+  {
+   "id": "sp-43",
+   "wl": "stevens[4, 3, M[1]]",
+   "py": "stevens(4, 3, M(1))"
+  },
+  {
+   "id": "sp-44",
+   "wl": "stevens[3, 2, F[2]]",
+   "py": "stevens(3, 2, F(2))"
+  },
+  {
+   "id": "sp-45",
+   "wl": "rotatespin[nc[G[1,3], G[2,4]], G, {{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}}]",
+   "py": "rotatespin(G(1,sz)*G(2,sp_), G, [[0, 0, 1], [0, 1, 0], [-1, 0, 0]])"
+  },
+  {
+   "id": "sp-46",
+   "wl": "spinclustermatrices[J spinspin[S[1], S[2]] + x S[1,3], {S[1], S[2]}]",
+   "py": "spinclustermatrices(J*spinspin(S(1), S(2)) + x*S(1,sz), [S(1), S(2)])"
+  },
+  {
+   "id": "sp-47",
+   "wl": "spinclustermatrices[J spinspin[T[1], S[1]], {T[1], S[1]}, \"Blocks\" -> False]",
+   "py": "spinclustermatrices(J*spinspin(T(1), S(1)), [T(1), S(1)], blocks=False)"
+  },
+  {
+   "id": "sp-48",
+   "wl": "Map[{First[#], Sort[Eigenvalues[Last[#]]]} &, spinclustermatrices[Sum[spinspin[S[i], S[Mod[i, 4] + 1]], {i, 4}], {S[1], S[2], S[3], S[4]}]]",
+   "py": "[(q, sorted(m.eigenvals(multiple=True))) for q, m in spinclustermatrices(sum(spinspin(S(i), S(i % 4 + 1)) for i in range(1, 5)), [S(1), S(2), S(3), S(4)])]"
+  },
+  {
+   "id": "sp-49",
+   "wl": "holsteinprimakoff[nc[M[1,3], M[1,3]] - nc[M[1,5], M[1,4]], M -> b, 4]",
+   "py": "holsteinprimakoff(M(1,sz)*M(1,sz) - M(1,sm)*M(1,sp_), M, b, 4)"
+  },
+  {
+   "id": "mj-01",
+   "wl": "nc[mj[1], mj[1]]",
+   "py": "mj(1)*mj(1)"
+  },
+  {
+   "id": "mj-02",
+   "wl": "nc[mj[2], mj[1]]",
+   "py": "mj(2)*mj(1)"
+  },
+  {
+   "id": "mj-03",
+   "wl": "nc[mj[k], mj[q]] + nc[mj[q], mj[k]]",
+   "py": "mj(k)*mj(q) + mj(q)*mj(k)"
+  },
+  {
+   "id": "mj-04",
+   "wl": "nc[c[CR,1,UP], mj[1], c[AN,1,UP], mj[2]]",
+   "py": "c(CR,1,UP)*mj(1)*c(AN,1,UP)*mj(2)"
+  },
+  {
+   "id": "mj-05",
+   "wl": "conj[I nc[mj[1], mj[2]]]",
+   "py": "conj(I*mj(1)*mj(2))"
+  },
+  {
+   "id": "mj-06",
+   "wl": "nc[mj[3], mj[1], mj[2], mj[1], mj[3]]",
+   "py": "mj(3)*mj(1)*mj(2)*mj(1)*mj(3)"
+  },
+  {
+   "id": "mj-07",
+   "wl": "komutator[I nc[mj[1], mj[2]], mj[1]]",
+   "py": "komutator(I*mj(1)*mj(2), mj(1))"
+  },
+  {
+   "id": "mj-08",
+   "wl": "nc[mj[1] + I mj[2], mj[1] - I mj[2]]",
+   "py": "(mj(1) + I*mj(2))*(mj(1) - I*mj(2))"
+  },
+  {
+   "id": "mj-09",
+   "wl": "nc[mj[1, 2], a[AN], mj[1, 1], a[CR], S[1,3]]",
+   "py": "mj(1,2)*a(AN)*mj(1,1)*a(CR)*S(1,sz)"
+  },
+  {
+   "id": "xo-01",
+   "wl": "nc[X[1,\"0\",\"UP\"], X[1,\"UP\",\"2\"]]",
+   "py": "X(1,\"0\",\"UP\")*X(1,\"UP\",\"2\")"
+  },
+  {
+   "id": "xo-02",
+   "wl": "komutator[X[1,\"UP\",\"DO\"], X[1,\"DO\",\"UP\"]]",
+   "py": "komutator(X(1,\"UP\",\"DO\"), X(1,\"DO\",\"UP\"))"
+  },
+  {
+   "id": "xo-03",
+   "wl": "nc[X[2,\"0\",\"UP\"], X[1,\"0\",\"DO\"]]",
+   "py": "X(2,\"0\",\"UP\")*X(1,\"0\",\"DO\")"
+  },
+  {
+   "id": "xo-04",
+   "wl": "nc[X[2,\"UP\",\"UP\"], X[1,\"0\",\"DO\"]]",
+   "py": "X(2,\"UP\",\"UP\")*X(1,\"0\",\"DO\")"
+  },
+  {
+   "id": "xo-05",
+   "wl": "nc[c[CR,1,UP], X[1,\"0\",\"UP\"], c[AN,2,DO], X[2,\"2\",\"2\"]]",
+   "py": "c(CR,1,UP)*X(1,\"0\",\"UP\")*c(AN,2,DO)*X(2,\"2\",\"2\")"
+  },
+  {
+   "id": "xo-06",
+   "wl": "conj[z X[1,\"0\",\"UP\"]]",
+   "py": "conj(z*X(1,\"0\",\"UP\"))"
+  },
+  {
+   "id": "xo-07",
+   "wl": "xoperator[c[1], \"0\", \"UP\"]",
+   "py": "xoperator(c(1), \"0\", \"UP\")"
+  },
+  {
+   "id": "xo-08",
+   "wl": "xoperator[c[], \"2\", \"DO\"]",
+   "py": "xoperator(c(), \"2\", \"DO\")"
+  },
+  {
+   "id": "xo-09",
+   "wl": "xtofermions[nc[X[1,\"UP\",\"0\"], X[2,\"0\",\"UP\"]] + X[1,\"2\",\"2\"], X -> c]",
+   "py": "xtofermions(X(1,\"UP\",\"0\")*X(2,\"0\",\"UP\") + X(1,\"2\",\"2\"), X, c)"
+  },
+  {
+   "id": "xo-10",
+   "wl": "nc[Y[1,1,2], Y[1,2,3]] - nc[Y[2,3,1], Y[1,1,2]]",
+   "py": "Y(1,1,2)*Y(1,2,3) - Y(2,3,1)*Y(1,1,2)"
+  },
+  {
+   "id": "xo-11",
+   "wl": "fermionstox[hop[c[1], c[2]], c -> X]",
+   "py": "fermionstox(hop(c(1), c(2)), c, X)"
+  },
+  {
+   "id": "xo-12",
+   "wl": "xtospin[nc[X[1,\"UP\",\"DO\"], X[2,\"DO\",\"UP\"]] + X[1,\"UP\",\"UP\"], X -> S]",
+   "py": "xtospin(X(1,\"UP\",\"DO\")*X(2,\"DO\",\"UP\") + X(1,\"UP\",\"UP\"), X, S)"
+  },
+  {
+   "id": "xo-13",
+   "wl": "nc[X[k,\"0\",\"UP\"], X[q,\"UP\",\"0\"]] + nc[X[q,\"UP\",\"0\"], X[k,\"0\",\"UP\"]]",
+   "py": "X(k,\"0\",\"UP\")*X(q,\"UP\",\"0\") + X(q,\"UP\",\"0\")*X(k,\"0\",\"UP\")"
+  },
+  {
+   "id": "xo-14",
+   "wl": "fermionstox[hubbard[c[1]] + number[c[1], UP], c -> X]",
+   "py": "fermionstox(hubbard(c(1)) + number(c(1), UP), c, X)"
+  },
+  {
+   "id": "xo-15",
+   "wl": "nc[X[1,\"0\",\"UP\"], mj[1], X[1,\"UP\",\"DO\"], S[2,3], X[2,\"DO\",\"2\"]]",
+   "py": "X(1,\"0\",\"UP\")*mj(1)*X(1,\"UP\",\"DO\")*S(2,sz)*X(2,\"DO\",\"2\")"
+  },
+  {
+   "id": "kt-01",
+   "wl": "nc[bra[1], ket[1]] + 2 nc[bra[1], ket[2]]",
+   "py": "bra(1)*ket(1) + 2*bra(1)*ket(2)"
+  },
+  {
+   "id": "kt-02",
+   "wl": "nc[bra[k], ket[q]]",
+   "py": "bra(k)*ket(q)"
+  },
+  {
+   "id": "kt-03",
+   "wl": "nc[ket[1, Null], ket[Null, 2]]",
+   "py": "ket(1, None)*ket(None, 2)"
+  },
+  {
+   "id": "kt-04",
+   "wl": "nc[ket[1], bra[2], ket[2], bra[3]]",
+   "py": "ket(1)*bra(2)*ket(2)*bra(3)"
+  },
+  {
+   "id": "kt-05",
+   "wl": "nc[ket[1], c[CR,1,UP], bra[2], c[AN,1,UP]]",
+   "py": "ket(1)*c(CR,1,UP)*bra(2)*c(AN,1,UP)"
+  },
+  {
+   "id": "kt-06",
+   "wl": "spinketbraZ[1/2]",
+   "py": "spinketbraZ(Rational(1,2))"
+  },
+  {
+   "id": "kt-07",
+   "wl": "komutator[spinketbraP[1], spinketbraM[1]] - spinketbraZ[1]",
+   "py": "komutator(spinketbraP(1), spinketbraM(1)) - spinketbraZ(1)"
+  },
+  {
+   "id": "kt-08",
+   "wl": "spinketbraspinspin[{1/2, 1/2}]",
+   "py": "spinketbraspinspin([Rational(1,2), Rational(1,2)])"
+  },
+  {
+   "id": "kt-09",
+   "wl": "spinketbraX[1, {0, 1}]",
+   "py": "spinketbraX(1, (0, 1))"
+  },
+  {
+   "id": "kt-10",
+   "wl": "conj[z nc[ket[1, Null], bra[2, Null]]]",
+   "py": "conj(z*ket(1, None)*bra(2, None))"
+  },
+  {
+   "id": "kt-11",
+   "wl": "nc[spinketbraP[1/2, {1, 0}], spinketbraM[1/2, {0, 1}]]",
+   "py": "spinketbraP(Rational(1,2), (1, 0))*spinketbraM(Rational(1,2), (0, 1))"
+  },
+  {
+   "id": "kt-12",
+   "wl": "phononnumber[3]",
+   "py": "phononnumber(3)"
+  },
+  {
+   "id": "kt-13",
+   "wl": "komutator[phononminus[3], phononplus[3]]",
+   "py": "komutator(phononminus(3), phononplus(3))"
+  },
+  {
+   "id": "kt-14",
+   "wl": "phononx[2, {1, 2}]",
+   "py": "phononx(2, [1, 2])"
+  },
+  {
+   "id": "kt-15",
+   "wl": "nc[phononplus[1, {2, 2}], phononminus[2, {2, 2}]]",
+   "py": "phononplus(1, [2, 2])*phononminus(2, [2, 2])"
+  },
+  {
+   "id": "kt-16",
+   "wl": "phononbasis[{1, 2}]",
+   "py": "phononbasis([1, 2])"
+  },
+  {
+   "id": "kt-17",
+   "wl": "spinbasis[{1/2, 1}]",
+   "py": "spinbasis([Rational(1,2), 1])"
+  },
+  {
+   "id": "kt-18",
+   "wl": "makematricesbzop[Expand[(J (nc[S[3], spinz[c[]]] + (nc[S[4], spinminus[c[]]] + nc[S[5], spinplus[c[]]])/2)) /. spinketbrarules[{S[]}]], QSZaddspinket[qszbasis[{c[]}], {1/2}]]",
+   "py": "makematricesbzop(replaceops((J*(S(sz)*spinz(c()) + (S(sp_)*spinminus(c()) + S(sm)*spinplus(c()))/2)), spinketbrarules([S()])), QSZaddspinket(qszbasis([c()]), [Rational(1,2)]))"
+  },
+  {
+   "id": "kt-19",
+   "wl": "makematricesbzop[y phononnumber[2] + x nc[number[c[]], phononx[2]], transformtoPH[qszbasis[{c[]}], {2}]]",
+   "py": "makematricesbzop(y*phononnumber(2) + x*number(c())*phononx(2), transformtoPH(qszbasis([c()]), [2]))"
+  },
+  {
+   "id": "kt-20",
+   "wl": "Expand[nc[S[1,4], S[2,5]] /. spinketbrarules[{S[1], S[2]}]]",
+   "py": "replaceops(S(1,sp_)*S(2,sm), spinketbrarules([S(1), S(2)]))"
+  },
+  {
+   "id": "kt-21",
+   "wl": "QSZaddspinket[qszbasis[{c[]}], {1/2, 1}]",
+   "py": "QSZaddspinket(qszbasis([c()]), [Rational(1,2), 1])"
+  },
+  {
+   "id": "kt-22",
+   "wl": "ketbratensorproduct[phononplus[1], spinketbraZ[1/2]]",
+   "py": "ketbratensorproduct(phononplus(1), spinketbraZ(Rational(1,2)))"
+  },
+  {
+   "id": "kt-23",
+   "wl": "nc[bra[1, Null], ket[Null, 2], c[CR,1,UP]]",
+   "py": "bra(1, None)*ket(None, 2)*c(CR,1,UP)"
+  },
+  {
+   "id": "kt-24",
+   "wl": "spinketbraOPS[1/2]",
+   "py": "spinketbraOPS(Rational(1,2))"
+  },
+  {
+   "id": "kt-25",
+   "wl": "transformtoPH[qszbasis[{c[]}], {1, 1}]",
+   "py": "transformtoPH(qszbasis([c()]), [1, 1])"
+  },
+  {
+   "id": "kt-26",
+   "wl": "spinbasis[3/2]",
+   "py": "spinbasis(Rational(3,2))"
+  },
+  {
+   "id": "sm-01",
+   "wl": "sum[eps nc[c[CR,k,UP], c[AN,k,UP]], {k}]",
+   "py": "sum(eps*c(CR,k,UP)*c(AN,k,UP), k)"
+  },
+  {
+   "id": "sm-02",
+   "wl": "sumSimplifyKD[komutator[sum[k^2 nc[c[CR,k,UP], c[AN,k,UP]], {k}], c[CR,q,UP]]]",
+   "py": "komutator(sum(k**2*c(CR,k,UP)*c(AN,k,UP), k), c(CR,q,UP))"
+  },
+  {
+   "id": "sm-03",
+   "wl": "nc[sum[x nc[c[CR,k,UP], c[AN,k,UP]], {k}], sum[y nc[c[CR,k,DO], c[AN,k,DO]], {k}]]",
+   "py": "sum(x*c(CR,k,UP)*c(AN,k,UP), k) * sum(y*c(CR,k,DO)*c(AN,k,DO), k)"
+  },
+  {
+   "id": "sm-04",
+   "wl": "conj[sum[z nc[c[CR,k,UP], c[AN,q,DO]], {k}]]",
+   "py": "conj(sum(z*c(CR,k,UP)*c(AN,q,DO), k))"
+  },
+  {
+   "id": "sm-05",
+   "wl": "vev[sum[nc[cs[CR,k,UP], cs[AN,k,UP]], {k}]]",
+   "py": "vev(sum(cs(CR,k,UP)*cs(AN,k,UP), k))"
+  },
+  {
+   "id": "sm-06",
+   "wl": "sumSimplifyKD[sum[KroneckerDelta[k,q] c[CR,k,UP], {k}]]",
+   "py": "sum(sp.KroneckerDelta(k,q)*c(CR,k,UP), k)"
+  },
+  {
+   "id": "sm-07",
+   "wl": "sumSimplifyKD[sum[x KroneckerDelta[k,q] k^2, {k}]]",
+   "py": "sum(x*sp.KroneckerDelta(k,q)*k**2, k)"
+  },
+  {
+   "id": "sm-08",
+   "wl": "sumSimplifyKD[Expand[komutator[sum[k^2 nc[c[CR,k,UP], c[AN,k,UP]], {k}], sum[nc[c[CR,k,UP], c[AN,k,UP]], {k}]]]]",
+   "py": "komutator(sum(k**2*c(CR,k,UP)*c(AN,k,UP), k), sum(c(CR,k,UP)*c(AN,k,UP), k))"
+  },
+  {
+   "id": "sm-09",
+   "wl": "sumSimplifyKD[sum[x, {R}] + sum[y nc[c[CR,1,UP], c[AN,1,UP]], {kk}]]",
+   "py": "sumSimplifyKD(sum(x, R) + sum(y*c(CR,1,UP)*c(AN,1,UP), kk))"
+  },
+  {
+   "id": "sm-10",
+   "wl": "sumSimplifyKD[antikomutator[sum[x nc[c[CR,k,UP], c[AN,k,DO]], {k}], sum[nc[c[CR,q,DO], c[AN,q,UP]], {q}]]]",
+   "py": "antikomutator(sum(x*c(CR,k,UP)*c(AN,k,DO), k), sum(c(CR,q,DO)*c(AN,q,UP), q))"
+  },
+  {
+   "id": "sm-11",
+   "wl": "sumSimplifyKD[komutator[sum[nc[a[CR,k], a[AN,k]], {k}], a[CR,q] + a[AN,q]]]",
+   "py": "komutator(sum(a(CR,k)*a(AN,k), k), a(CR,q) + a(AN,q))"
+  },
+  {
+   "id": "sm-12",
+   "wl": "sumSimplifyKD[vevwick[nc[c[AN,q,UP], sum[x nc[c[CR,k,UP], c[AN,k,UP]], {k}], c[CR,q,UP]]]]",
+   "py": "sumSimplifyKD(vevwick(c(AN,q,UP) * sum(x*c(CR,k,UP)*c(AN,k,UP), k) * c(CR,q,UP)))"
+  },
+  {
+   "id": "fr-01",
+   "wl": "fourier[-t sum[hop[c[R], c[R + 1]], {R}], c -> ck, R -> kk]",
+   "py": "fourier(-t*sum(hop(c(R), c(R + 1)), R), c, ck, R, kk)"
+  },
+  {
+   "id": "fr-02",
+   "wl": "fourier[(-t sum[hop[c[R], c[R + 1]], {R}] + U sum[hubbard[c[R]], {R}]), c -> ck, R -> kk]",
+   "py": "fourier((-t*sum(hop(c(R), c(R + 1)), R) + U*sum(hubbard(c(R)), R)), c, ck, R, kk)"
+  },
+  {
+   "id": "fr-03",
+   "wl": "blochhamiltonian[fourier[-t sum[hop[c[R], c[R + 1]], {R}], c -> ck, R -> kk], {ck}, kk]",
+   "py": "blochhamiltonian(fourier(-t*sum(hop(c(R), c(R + 1)), R), c, ck, R, kk), [ck], kk)"
+  },
+  {
+   "id": "fr-04",
+   "wl": "blochhamiltonian[fourier[(-t sum[hop[f[R, \"A\"], f[R, \"B\"]] + hop[f[R, \"A\"], f[R - a1, \"B\"]] + hop[f[R, \"A\"], f[R - a2, \"B\"]], {R}]), f -> fk, R -> kk], {fk[\"A\"], fk[\"B\"]}, kk]",
+   "py": "blochhamiltonian(fourier((-t*sum(hop(f(R, \"A\"), f(R, \"B\")) + hop(f(R, \"A\"), f(R - a1, \"B\")) + hop(f(R, \"A\"), f(R - a2, \"B\")), R)), f, fk, R, kk), [fk(\"A\"), fk(\"B\")], kk)"
+  },
+  {
+   "id": "fr-05",
+   "wl": "blochphaseexp[blochhamiltonian[fourier[(-t sum[hop[f[R, \"A\"], f[R, \"B\"]] + hop[f[R, \"A\"], f[R - a1, \"B\"]] + hop[f[R, \"A\"], f[R - a2, \"B\"]], {R}]), f -> fk, R -> kk], {fk[\"A\"], fk[\"B\"]}, kk], {kk -> {x, y}, a1 -> {1, 0}, a2 -> {1/2, Sqrt[3]/2}}]",
+   "py": "blochphaseexp(blochhamiltonian(fourier((-t*sum(hop(f(R, \"A\"), f(R, \"B\")) + hop(f(R, \"A\"), f(R - a1, \"B\")) + hop(f(R, \"A\"), f(R - a2, \"B\")), R)), f, fk, R, kk), [fk(\"A\"), fk(\"B\")], kk), {kk: [x, y], a1: [1, 0], a2: [Rational(1,2), sp.sqrt(3)/2]})"
+  },
+  {
+   "id": "fr-06",
+   "wl": "fourier[x hop[d[], c[0]], c -> ck, R -> kk]",
+   "py": "fourier(x*hop(d(), c(0)), c, ck, R, kk)"
+  },
+  {
+   "id": "fr-07",
+   "wl": "sumSimplifyKD[komutator[ck[AN, pp, UP], sum[nc[ck[CR, kk + qq, UP], ck[AN, kk, UP]], {kk}]]]",
+   "py": "sumSimplifyKD(komutator(ck(AN, pp, UP), sum(ck(CR, kk + qq, UP)*ck(AN, kk, UP), kk)))"
+  },
+  {
+   "id": "fr-08",
+   "wl": "bdghamiltonian[fourier[sum[-t hop[f[R], f[R + 1]] - eps number[f[R]] + x (nc[f[CR, R], f[CR, R + 1]] + nc[f[AN, R + 1], f[AN, R]]), {R}], f -> fk, R -> kk], {fk}, kk]",
+   "py": "list(bdghamiltonian(fourier(sum(-t*hop(f(R), f(R + 1)) - eps*number(f(R)) + x*(f(CR, R)*f(CR, R + 1) + f(AN, R + 1)*f(AN, R)), R), f, fk, R, kk), [fk], kk))"
+  },
+  {
+   "id": "fr-09",
+   "wl": "bdghamiltonian[fourier[sum[-t (nc[a[CR, R], a[AN, R + 1]] + nc[a[CR, R + 1], a[AN, R]]) + eps nc[a[CR, R], a[AN, R]] + x (nc[a[CR, R], a[CR, R + 1]] + nc[a[AN, R + 1], a[AN, R]]), {R}], a -> bk, R -> kk], {bk}, kk]",
+   "py": "list(bdghamiltonian(fourier(sum(-t*(a(CR, R)*a(AN, R + 1) + a(CR, R + 1)*a(AN, R)) + eps*a(CR, R)*a(AN, R) + x*(a(CR, R)*a(CR, R + 1) + a(AN, R + 1)*a(AN, R)), R), a, bk, R, kk), [bk], kk))"
+  },
+  {
+   "id": "fr-10",
+   "wl": "sumCluster[fourier[(-t sum[hop[c[R], c[R + 1]], {R}] + U sum[hubbard[c[R]], {R}]), c -> ck, R -> kk], {4}]",
+   "py": "sumCluster(fourier((-t*sum(hop(c(R), c(R + 1)), R) + U*sum(hubbard(c(R)), R)), c, ck, R, kk), [4])"
+  },
+  {
+   "id": "fr-11",
+   "wl": "Expand[(clusterhop[-t, c, c, 1, {3}] + U Sum[hubbard[c[n]], {n, 0, 2}]) /. fourierrules[c -> ck, {3}]]",
+   "py": "replaceops(clusterhop(-t, c, c, 1, [3]) + U*sum(hubbard(c(n)) for n in range(3)), fourierrules(c, ck, [3]))"
+  },
+  {
+   "id": "fr-12",
+   "wl": "clusterhop[-t, f, f, 1, {3}, \"Twist\" -> x]",
+   "py": "clusterhop(-t, f, f, 1, [3], twist=x)"
+  },
+  {
+   "id": "fr-13",
+   "wl": "Expand[clusterhop[-t, f, f, 1, {3}, \"Twist\" -> x] /. fourierrules[f -> fk, {3}, \"Twist\" -> x]]",
+   "py": "replaceops(clusterhop(-t, f, f, 1, [3], twist=x), fourierrules(f, fk, [3], twist=x))"
+  },
+  {
+   "id": "fr-14",
+   "wl": "momentumbasis[qszbasis[{ck[0], ck[1]}], {2}]",
+   "py": "momentumbasis(qszbasis([ck(0), ck(1)]), [2])"
+  },
+  {
+   "id": "fr-15",
+   "wl": "sumShift[sum[Cos[kk] nc[ck[CR, kk + qq, UP], ck[AN, kk, UP]], {kk}], kk -> kk - qq]",
+   "py": "sumShift(sum(sp.cos(kk)*ck(CR, kk + qq, UP)*ck(AN, kk, UP), kk), kk, kk - qq)"
+  },
+  {
+   "id": "fr-16",
+   "wl": "sumFullSimplify[komutator[sum[nc[fk[CR, pp + qq], fk[AN, pp]], {pp}], sum[nc[fk[CR, pp - qq], fk[AN, pp]], {pp}]]]",
+   "py": "sumFullSimplify(komutator(sum(fk(CR, pp + qq)*fk(AN, pp), pp), sum(fk(CR, pp - qq)*fk(AN, pp), pp)))"
+  },
+  {
+   "id": "fr-17",
+   "wl": "fourier[fourier[-t sum[hop[c[R], c[R + 1]], {R}], c -> ck, R -> kk], c -> ck, R -> kk, \"Inverse\" -> True]",
+   "py": "fourier(fourier(-t*sum(hop(c(R), c(R + 1)), R), c, ck, R, kk), c, ck, R, kk, inverse=True)"
+  },
+  {
+   "id": "fr-18",
+   "wl": "blochhamiltonian[fourier[(-t sum[hop[f[R, \"A\"], f[R, \"B\"]] + hop[f[R, \"A\"], f[R - a1, \"B\"]] + hop[f[R, \"A\"], f[R - a2, \"B\"]], {R}]), f -> fk, R -> kk], {fk[\"A\"], fk[\"B\"]}, kk, \"OrbitalPositions\" -> {0, (a1 + a2)/3}]",
+   "py": "blochhamiltonian(fourier((-t*sum(hop(f(R, \"A\"), f(R, \"B\")) + hop(f(R, \"A\"), f(R - a1, \"B\")) + hop(f(R, \"A\"), f(R - a2, \"B\")), R)), f, fk, R, kk), [fk(\"A\"), fk(\"B\")], kk, orbitalpositions=[0, (a1 + a2)/3])"
+  },
+  {
+   "id": "fr-19",
+   "wl": "sumCluster[fourier[-t sum[hop[f[R], f[R + a1]] + hop[f[R], f[R + a2]], {R}], f -> fk, R -> kk], {2, 2}, {a1 -> {1, 0}, a2 -> {0, 1}}]",
+   "py": "sumCluster(fourier(-t*sum(hop(f(R), f(R + a1)) + hop(f(R), f(R + a2)), R), f, fk, R, kk), [2, 2], {a1: [1, 0], a2: [0, 1]})"
+  },
+  {
+   "id": "fr-20",
+   "wl": "blochhamiltonian[fourier[sum[matrixhop[-t IdentityMatrix[2] + I x PauliY, c[R], c[R + 1]], {R}], c -> ck, R -> kk], {ck}, kk]",
+   "py": "blochhamiltonian(fourier(sum(matrixhop(-t*sp.eye(2) + I*x*sp.Matrix([[0, -I], [I, 0]]), c(R), c(R + 1)), R), c, ck, R, kk), [ck], kk)"
+  },
+  {
+   "id": "fr-21",
+   "wl": "sumCluster[-t sum[hop[f[R], f[R + a1]] + x hop[f[R], f[R + 2 a1]], {R}], {5}, {a1 -> 1}]",
+   "py": "sumCluster(-t*sum(hop(f(R), f(R + a1)) + x*hop(f(R), f(R + 2*a1)), R), [5], {a1: 1})"
+  },
+  {
+   "id": "fr-25",
+   "wl": "sumSimplifyKD[fourier[sum[nc[fk[CR, kk], fk[AN, kk + qq]], {kk}], f -> fk, R -> kk, \"Inverse\" -> True]]",
+   "py": "fourier(sum(fk(CR, kk)*fk(AN, kk + qq), kk), f, fk, R, pp, inverse=True)"
+  },
+  {
+   "id": "fr-22",
+   "wl": "clusterhop[{{x, z}, {Conjugate[z], y}}, c, d, {1, 0}, {2, 2}]",
+   "py": "clusterhop([[x, z], [sp.conjugate(z), y]], c, d, [1, 0], [2, 2])"
+  },
+  {
+   "id": "fr-23",
+   "wl": "sumMomentumCanonical[sum[nc[fk[CR, pp + qq], fk[AN, pp]], {pp}] - sum[nc[fk[CR, kk], fk[AN, kk - qq]], {kk}]]",
+   "py": "sumMomentumCanonical(sum(fk(CR, pp + qq)*fk(AN, pp), pp) - sum(fk(CR, kk)*fk(AN, kk - qq), kk))"
+  },
+  {
+   "id": "fr-24",
+   "wl": "fourier[sum[x nc[a[CR, R], a[AN, R + a1]] + x nc[a[CR, R + a1], a[AN, R]], {R}], a -> bk, R -> kk]",
+   "py": "fourier(sum(x*a(CR, R)*a(AN, R + a1) + x*a(CR, R + a1)*a(AN, R), R), a, bk, R, kk)"
   }
  ]
 }

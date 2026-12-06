@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sympy as sp
 
-from .core import DO, UP, as_expr
+from .core import DO, SUM, UP, as_expr
 
 __all__ = ["snegtex"]
 
@@ -21,7 +21,31 @@ def _index(i):
     return sp.latex(sp.sympify(i))
 
 
+_COMPONENTS = {1: "x", 2: "y", 3: "z", 4: "+", 5: "-"}
+
+
+def _slot(i):
+    return "\\circ" if i is None else _index(i)
+
+
 def _op(o):
+    kind = o.sp.kind
+    if kind == "spin":
+        c = o.idx[-1]
+        sub = ",".join(_index(i) for i in o.idx[:-1])
+        return (_name(o.sp) + "^{" + _COMPONENTS.get(c, _index(c)) + "}"
+                + ("_{" + sub + "}" if sub else ""))
+    if kind == "xoperator":
+        st = o.sp.states
+        sub = ",".join(_index(i) for i in o.idx[:-2])
+        return (_name(o.sp) + "^{" + str(st[o.idx[-2]]) + str(st[o.idx[-1]]) + "}"
+                + ("_{" + sub + "}" if sub else ""))
+    if kind == "ket":
+        body = ",".join(_slot(i) for i in o.idx)
+        return ("\\langle " + body + "|") if o.t else ("|" + body + "\\rangle")
+    if kind == "majorana":
+        sub = ",".join(_index(i) for i in o.idx)
+        return _name(o.sp) + ("_{" + sub + "}" if sub else "")
     idx = list(o.idx)
     spin = ""
     if o.sp.is_fermion and not o.sp.spinless and idx:
@@ -49,6 +73,11 @@ def snegtex(x):
         return "0"
     out = ""
     for s, c in x.items():
+        prefix = ""
+        if s and s[0].sp.kind == SUM:
+            # symbolic sum: the summation indices are the labels of the marker
+            prefix = "\\sum_{%s} " % ",".join(sp.latex(i) for i in s[0].idx)
+            s = s[1:]
         ops = " ".join(_op(o) for o in s)
         negative = c.could_extract_minus_sign()
         if negative:
@@ -56,12 +85,12 @@ def snegtex(x):
         if not s:
             term = sp.latex(c)
         elif c == 1:
-            term = ops
+            term = prefix + ops
         else:
             cs = sp.latex(c)
             if c.is_Add:
                 cs = "\\left(" + cs + "\\right)"
-            term = cs + " " + ops
+            term = prefix + cs + " " + ops
         if not s and c.is_Add:
             term = "\\left(" + term + "\\right)" if negative else term
         if out:

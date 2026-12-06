@@ -950,3 +950,344 @@ def test_self_consistent_mean_field(ns):
         meanfieldsolve(meanfield(ns["U"] * hubbard(d()), "Hartree"), [d()])     # symbolic parameter
     with pytest.raises(ValueError):
         meanfieldsolve(Hmf, [d()], particlenumber=5)
+
+
+# --- spin operators ----------------------------------------------------------
+
+def _spin_matrix(expr, site):
+    return spinclustermatrices(expr, [site], blocks=False)
+
+
+def test_spin_algebra_for_declared_sizes():
+    eps = {(0, 1, 2): 1, (1, 2, 0): 1, (2, 0, 1): 1, (1, 0, 2): -1, (2, 1, 0): -1, (0, 2, 1): -1}
+    xyz = (SPININDEXx, SPININDEXy, SPININDEXz)
+    for s in (Rational(1, 2), 1, Rational(3, 2), 2):
+        Ss = spinoperator(f"S{2 * s}", size=s)
+        comp = [Ss(1, a) for a in xyz]
+        for (a, b, c), sign in eps.items():
+            assert spincomponents(komutator(comp[a], comp[b]) - sign * I * comp[c]) == 0
+        assert spinspin(Ss(1), Ss(1)) == s * (s + 1)                         # Casimir operator
+        assert pow(Ss(1, SPININDEXp), int(2 * s + 1)) == 0                   # highest weight
+        assert pow(Ss(1, SPININDEXp), int(2 * s)) != 0
+        assert komutator(Ss(1, SPININDEXz), Ss(1, SPININDEXp)) == Ss(1, SPININDEXp)
+        assert komutator(Ss(1, SPININDEXp), Ss(1, SPININDEXm)) == 2 * Ss(1, SPININDEXz)
+        assert komutator(Ss(1, SPININDEXx), Ss(2, SPININDEXy)) == 0          # different sites
+        assert conj(Ss(1, SPININDEXp)) == Ss(1, SPININDEXm)
+        # the reduction of a product agrees with the product of the matrices
+        rnd = random.Random(int(4 * s))
+        for _ in range(6):
+            ops = [Ss(1, SpinIndex(rnd.randint(1, 5))) for _ in range(4)]
+            prod = ops[0] * ops[1] * ops[2] * ops[3]
+            mats = [_spin_matrix(o, Ss(1)) for o in ops]
+            assert _spin_matrix(prod, Ss(1)) == mats[0] * mats[1] * mats[2] * mats[3]
+    # spin 1/2: Pauli algebra
+    S2 = spinoperator("Sh", size=Rational(1, 2))
+    assert S2(1, SPININDEXx) * S2(1, SPININDEXy) == I * S2(1, SPININDEXz) / 2
+    assert S2(1, SPININDEXz) * S2(1, SPININDEXz) == Rational(1, 4)
+
+
+def test_spin_algebra_for_symbolic_and_unspecified_size(ns):
+    G, M, ss = ns["G"], ns["M"], ns["ss"]
+    p, m, z = SPININDEXp, SPININDEXm, SPININDEXz
+    assert M(1, p) * M(1, m) - M(1, m) * M(1, p) == 2 * M(1, z)
+    assert (spinspin(M(1), M(1)) - ss * (ss + 1)).simplify() == 0
+    # without a size only the Lie algebra is used
+    assert komutator(G(1, z), G(1, p)) == G(1, p)
+    a, b, c = G(1, SPININDEXx), G(1, SPININDEXy), G(1, z)
+    jacobi = (komutator(a, komutator(b, c)) + komutator(b, komutator(c, a))
+              + komutator(c, komutator(a, b)))
+    assert jacobi == 0
+    # total spin is conserved by the Heisenberg exchange
+    H = spinspin(G(1), G(2)) + spinspin(G(2), G(3))
+    for comp in (SPININDEXx, SPININDEXy, z):
+        assert spincomponents(komutator(H, G(1, comp) + G(2, comp) + G(3, comp))) == 0
+
+
+def test_heisenberg_ring_and_stevens_operators(ns):
+    S, T = ns["S"], ns["T"]
+    H = sum(spinspin(S(i), S(i % 4 + 1)) for i in range(1, 5))
+    blocks = dict(spinclustermatrices(H, [S(i) for i in range(1, 5)]))
+    assert blocks[(0,)].shape == (6, 6)
+    assert min(blocks[(0,)].eigenvals()) == -2                               # singlet ground state
+    assert min(blocks[(1,)].eigenvals()) == -1 and blocks[(2,)] == sp.Matrix([[1]])
+    # O_2^0 = 3 Sz^2 - s(s+1), O_2^2 = Sx^2 - Sy^2 = (S+^2 + S-^2)/2
+    z, p, m = SPININDEXz, SPININDEXp, SPININDEXm
+    assert stevens(2, 0, T(1)) == 3 * T(1, z) * T(1, z) - 2
+    assert stevens(2, 2, T(1)) == (T(1, p) * T(1, p) + T(1, m) * T(1, m)) / 2
+    assert stevens(4, 0, T(1)) == 0                                          # k > 2s
+    # spherical tensors: [Sz, T_k^q] = q T_k^q
+    F = ns["F"]
+    for k, q in ((1, 1), (2, -1), (3, 2)):
+        assert komutator(F(1, z), spintensor(k, q, F(1))) == q * spintensor(k, q, F(1))
+
+
+def test_spin_representations(ns):
+    S, G, f, a, b = ns["S"], ns["G"], ns["f"], ns["a"], ns["b"]
+    x, y, z, p, m = SPININDEXx, SPININDEXy, SPININDEXz, SPININDEXp, SPININDEXm
+
+    def su2(rep, sites=(1, 2)):
+        i, j = sites
+        assert komutator(rep(S(i, p)), rep(S(i, m))) == 2 * rep(S(i, z))
+        assert komutator(rep(S(i, z)), rep(S(i, p))) == rep(S(i, p))
+        assert komutator(rep(S(i, p)), rep(S(j, m))) == 0
+        assert komutator(rep(S(i, z)), rep(S(j, p))) == 0
+    # Jordan-Wigner: the algebra holds on different sites thanks to the strings
+    sites = [(1,), (2,), (3,)]
+    su2(lambda e: jordanwigner(e, S, f, sites), (1, 3))
+    xx = jordanwigner(S(1, p) * S(2, m) + S(2, p) * S(1, m), S, f, sites)
+    assert xx == f(CR, 1) * f(AN, 2) + f(CR, 2) * f(AN, 1)
+    # Schwinger bosons and Abrikosov pseudofermions represent every G
+    su2(lambda e: schwingerbosons(e, S, (a, b)))
+    c = ns["c"]
+    su2(lambda e: abrikosov(e, S, c))
+    assert abrikosov(S(1, z), S, c) == (number(c(1), UP) - number(c(1), DO)) / 2
+    # Holstein-Primakoff to quadratic order: Sz = s - b^+ b
+    Mm, ss = ns["M"], ns["ss"]
+    assert holsteinprimakoff(Mm(1, z), Mm, b, 2) == ss - b(CR, 1) * b(AN, 1)
+    hp = holsteinprimakoff(Mm(1, p), Mm, b, 1)
+    assert (hp - sp.sqrt(2 * ss) * b(AN, 1)).simplify() == 0
+    # rotation by pi about z: Sx -> -Sx, Sy -> -Sy
+    r = sp.diag(-1, -1, 1)
+    assert rotatespin(G(1, x) * G(2, z), G, r) == -G(1, x) * G(2, z)
+    assert spincomponents(rotatespin(spinspin(G(1), G(2)), G, sp.rot_axis3(sp.pi / 3))
+                          - spinspin(G(1), G(2))).simplify() == 0
+
+
+# --- Majorana fermions and X-operators --------------------------------------------
+
+def test_majorana_algebra(ns):
+    g, c = ns["mj"], ns["c"]
+    assert antikomutator(g(1), g(2)) == 0 and antikomutator(g(1), g(1)) == 1
+    assert g(1) * g(1) == Rational(1, 2) and conj(g(1)) == g(1)
+    assert antikomutator(g(1), c(CR, 1, UP)) == 0
+    d = (g(1) + I * g(2)) / sqrt(2)                      # a complex fermion
+    assert antikomutator(d, conj(d)) == 1 and d * d == 0
+    par = 2 * I * g(1) * g(2)                            # 2 d^+ d - 1
+    assert par * par == 1 and conj(par) == par and par == 2 * conj(d) * d - 1
+
+
+def test_xoperator_algebra(ns):
+    X, Y, c = ns["X"], ns["Y"], ns["c"]
+    st = ("0", "UP", "DO", "2")
+    for a, b, e, f in itertools.product(st, repeat=4):
+        expect = X(1, a, f) if b == e else 0
+        assert X(1, a, b) * X(1, e, f) == expect
+    assert conj(X(1, "0", "UP")) == X(1, "UP", "0")
+    # fermionic X-operators on different sites anticommute, bosonic ones commute
+    assert antikomutator(X(1, "0", "UP"), X(2, "UP", "0")) == 0
+    assert komutator(X(1, "UP", "DO"), X(2, "0", "UP")) == 0
+    assert komutator(Y(1, 1, 2), Y(2, 2, 3)) == 0
+    # representation by fermions and back
+    for a, b in itertools.product(st, repeat=2):
+        assert xtofermions(X(1, a, b), X, c) == xoperator(c(1), a, b)
+        if (a, b) != ("0", "0"):
+            assert fermionstox(xoperator(c(1), a, b), c, X) == X(1, a, b)
+    # X^00 appears as 1 - X^UPUP - X^DODO - X^22 (the completeness relation is not applied)
+    assert fermionstox(xoperator(c(1), "0", "0"), c, X) == 1 - sum(X(1, a, a) for a in st[1:])
+    H = ns["t"] * hop(c(1), c(2)) + ns["U"] * (hubbard(c(1)) + hubbard(c(2)))
+    assert xtofermions(fermionstox(H, c, X), X, c) == H
+    assert fermionstox(hubbard(c(1)), c, X) == X(1, "2", "2")
+    assert sum(xoperator(c(1), a, a) for a in st) == 1                       # completeness
+
+
+# --- bras and kets --------------------------------------------------------------------
+
+def test_bras_and_kets(ns):
+    k, q, c = ns["k"], ns["q"], ns["c"]
+    assert bra(1) * ket(1) == 1 and bra(1) * ket(2) == 0
+    assert bra(k) * ket(q) == KroneckerDelta(k, q)
+    assert conj(ns["z"] * ket(1) * bra(2)) == sp.conjugate(ns["z"]) * ket(2) * bra(1)
+    assert ket(1, None) * ket(None, 2) == ket(1, 2)                          # tensor product
+    assert (ket(1) * bra(2)) * (ket(2) * bra(3)) == ket(1) * bra(3)
+    # operators commute with kets and are written to their left
+    assert ket(1) * c(CR, 1, UP) == c(CR, 1, UP) * ket(1)
+    for s in (Rational(1, 2), 1, Rational(3, 2)):
+        sx, sy, sz, splus, sminus = spinketbraOPS(s)
+        assert komutator(sx, sy) == I * sz and komutator(splus, sminus) == 2 * sz
+        assert sx * sx + sy * sy + sz * sz == s * (s + 1) * spinketbraI(s)
+    # two spins 1/2: S1.S2 = -3/4 in the singlet and 1/4 in the triplet
+    ss12 = spinketbraspinspin([Rational(1, 2), Rational(1, 2)])
+    h = Rational(1, 2)
+    singlet = (ket(h, -h) - ket(-h, h)) / sqrt(2)
+    assert ss12 * singlet == -Rational(3, 4) * singlet
+    assert ss12 * ket(h, h) == ket(h, h) / 4
+
+
+def test_kondo_and_holstein_models_with_kets(ns):
+    S, c, J = ns["S"], ns["c"], ns["J"]
+    z, p, m = SPININDEXz, SPININDEXp, SPININDEXm
+    HK = J * (S(z) * spinz(c()) + (S(p) * spinminus(c()) + S(m) * spinplus(c())) / 2)
+    bz = QSZaddspinket(qszbasis([c()]), [Rational(1, 2)])
+    mats = dict(makematricesbzop(replaceops(HK, spinketbrarules([S()])), bz))
+    assert mats[(0, 0)].eigenvals() == {-3 * J / 4: 1, J / 4: 1}             # singlet and triplet
+    assert mats[(0, 1)] == sp.Matrix([[J / 4]]) and mats[(-1, Rational(1, 2))] == sp.Matrix([[0]])
+    # oscillator: [a, a^+] = 1 below the cutoff
+    n = 3
+    cm = komutator(phononminus(n), phononplus(n))
+    assert cm == phononid(n) - (n + 1) * ket(n) * bra(n)
+    assert phononplus(n) * phononminus(n) == phononnumber(n)
+    # Holstein model at zero hopping: displaced oscillator, E = w n - g^2/w for one electron
+    w, g = sp.symbols("omega g", positive=True)
+    H = w * phononnumber(1) + g * (number(c()) - 1) * phononx(1)
+    bz = transformtoPH(qszbasis([c()]), [1])
+    mats = dict(makematricesbzop(H, bz))
+    assert mats[(0, Rational(1, 2))] == sp.diag(0, w)                        # n = 1: no coupling
+    assert sorted(mats[(1, 0)].eigenvals(), key=lambda e: e.subs({w: 1, g: 1})) == \
+        [w / 2 - sqrt(4 * g**2 + w**2) / 2, w / 2 + sqrt(4 * g**2 + w**2) / 2]
+
+
+# --- symbolic sums ----------------------------------------------------------------------
+
+def test_symbolic_sums(ns):
+    c, a, k, q, x, y, z = (ns[n] for n in "c a k q x y z".split())
+    sg = snegfreeindexes("sigma")
+    eps = sp.Function("epsilon", real=True)
+    H = sum(eps(k) * c(CR, k, sg) * c(AN, k, sg), k, sg)
+    N = sum(c(CR, k, sg) * c(AN, k, sg), k, sg)
+    assert komutator(H, c(CR, q, UP)) == eps(q) * c(CR, q, UP)
+    assert komutator(H, c(AN, q, DO)) == -eps(q) * c(AN, q, DO)
+    assert komutator(H, N) == 0 and conj(H) == H
+    assert komutator(N, c(CR, q, UP) * c(CR, k, DO)) == 2 * c(CR, q, UP) * c(CR, k, DO)
+    # summation indices are renamed in products, and the names do not matter
+    assert sumCollect(sum(x * c(CR, k, UP) * c(AN, k, UP), k)
+                      - sum(x * c(CR, q, UP) * c(AN, q, UP), q)) == 0
+    NN = N * N
+    N2 = sum(c(CR, k, sg) * c(AN, k, sg), k, sg) * sum(c(CR, q, sg) * c(AN, q, sg), q, sg)
+    assert sumCollect(NN - N2) == 0
+    assert komutator(NN, H) == 0
+    # Kronecker deltas are summed, constant factors are taken out of sums
+    assert sum(KroneckerDelta(k, q) * c(CR, k, UP), k) == c(CR, q, UP)
+    assert sum(KroneckerDelta(k, q) * k**2, k) == q**2
+    assert sum(x * y * a(CR, k) * a(AN, k), k) == x * y * sum(a(CR, k) * a(AN, k), k)
+    assert sum(z * c(CR, k, UP), k).subs(z, 2) == 2 * sum(c(CR, k, UP), k)
+    with pytest.raises(ValueError):
+        sum(sum(c(CR, k, UP), k), k)
+    # Fermi sea
+    cs = ns["cs"]
+    assert vev(sum(eps(k) * cs(CR, k, UP) * cs(AN, k, UP), k)) == sum(eps(k) * sp.Heaviside(-k), k)
+    # functions for explicit sets of modes reject sums
+    for fn in (lambda: quadraticform(H, [c(1)]), lambda: meanfield(NN), lambda: avg(N),
+               lambda: gaussianaverage(N, sp.eye(4), [c(1)], 0)):
+        with pytest.raises(ValueError, match="symbolic sums"):
+            fn()
+    # the built-in sum is used for lists and generators
+    assert sum([1, 2, 3]) == 6 and sum(i for i in range(4)) == 6
+    assert sum([c(CR, 1, UP), c(CR, 2, UP)]) == c(CR, 1, UP) + c(CR, 2, UP)
+    assert "\\sum_{k}" in snegtex(sum(c(CR, k, UP) * c(AN, k, UP), k))
+
+
+def test_string_labels(ns):
+    f, k = ns["f"], ns["k"]
+    assert antikomutator(f(AN, 1, "A"), f(CR, 1, "B")) == 0
+    assert antikomutator(f(AN, 1, "A"), f(CR, 1, "A")) == 1
+    assert antikomutator(f(AN, 1, "A"), f(CR, 1, k)) == KroneckerDelta(Label("A"), k)
+    assert antikomutator(f(AN, 1, "A"), f(CR, 1, k)).subs(k, Label("B")) == 0
+    assert antikomutator(f(AN, 1, "A"), f(CR, 1, 2)) == 0
+    assert sum(KroneckerDelta(k, Label("A")) * f(CR, 1, k), k) == f(CR, 1, "A")
+
+
+# --- momentum space -----------------------------------------------------------------------
+
+def test_fourier_transformation_and_bloch_hamiltonians(ns):
+    c, ck, f, fk, d = ns["c"], ns["ck"], ns["f"], ns["fk"], ns["d"]
+    t, U, x, Ns = ns["t"], ns["U"], ns["x"], ns["Ns"]
+    R, kk, pp, qq, a1, a2 = (ns[n] for n in "R kk pp qq a1 a2".split())
+    Hkin = -t * sum(hop(c(R), c(R + 1)), R)
+    Hk = fourier(Hkin, c, ck, R, kk)
+    disp = sum((-2 * t * sp.cos(kk)) * (ck(CR, kk, UP) * ck(AN, kk, UP)
+                                        + ck(CR, kk, DO) * ck(AN, kk, DO)), kk)
+    assert (Hk - disp).map_coeffs(lambda e: sp.simplify(e.rewrite(sp.cos))) == 0
+    h = blochhamiltonian(Hk, [ck], kk)
+    assert h.applyfunc(lambda e: sp.simplify(e.rewrite(sp.cos))) == -2 * t * sp.cos(kk) * sp.eye(2)
+    assert sumSimplify(fourier(Hk, c, ck, R, kk, inverse=True) - Hkin) == 0
+    # the canonical anticommutator is preserved
+    acm = antikomutator(fourier(c(AN, R, UP), c, ck, R, kk), fourier(c(CR, 0, UP), c, ck, R, pp))
+    assert sumSimplify(acm) == KroneckerDelta(R, 0)
+    # the interaction conserves the crystal momentum
+    HU = fourier(U * sum(hubbard(c(R)), R), c, ck, R, kk)
+    assert len(HU.terms) == 1 and Ns in HU.free_symbols
+    N = sum(ck(CR, kk, UP) * ck(AN, kk, UP) + ck(CR, kk, DO) * ck(AN, kk, DO), kk)
+    assert sumSimplify(komutator(HU, N)) == 0
+    # impurity: hybridisation with all momenta
+    V = fourier(x * hop(d(), c(0)), c, ck, R, kk)
+    assert V == sum(x / sp.sqrt(Ns) * (hop(d(), ck(kk))), kk)
+    # momentum algebra
+    assert sumSimplifyKD(komutator(ck(AN, pp, UP), sum(ck(CR, kk + qq, UP) * ck(AN, kk, UP), kk))) \
+        == ck(AN, pp - qq, UP)
+    rho = lambda q: sum(fk(CR, pp + q) * fk(AN, pp), pp)                    # noqa: E731
+    assert sumSimplify(komutator(rho(qq), rho(-qq))) == 0
+    assert sumSimplify(rho(qq) - sum(fk(CR, kk) * fk(AN, kk - qq), kk)) == 0
+    assert sumShift(rho(qq), pp, pp - qq) == sum(fk(CR, pp) * fk(AN, pp - qq), pp)
+    # graphene: Dirac point and the dispersion
+    Hg = -t * sum(hop(f(R, "A"), f(R, "B")) + hop(f(R, "A"), f(R - a1, "B"))
+                  + hop(f(R, "A"), f(R - a2, "B")), R)
+    hg = blochhamiltonian(fourier(Hg, f, fk, R, kk), [fk("A"), fk("B")], kk)
+    assert hg[0, 0] == 0 and hg[1, 1] == 0 and hg[1, 0] == sp.conjugate(hg[0, 1])
+    vec = {a1: [1, 0], a2: [Rational(1, 2), sqrt(3) / 2]}
+    dirac = blochphaseexp(hg, {kk: [4 * sp.pi / 3, 0], **vec})
+    assert dirac.applyfunc(lambda e: sp.simplify(sp.expand_complex(e))) == sp.zeros(2)
+    kx, ky = sp.symbols("k_x k_y", real=True)
+    e2 = sp.expand_complex(sp.expand(blochphaseexp(hg[0, 1] * hg[1, 0], {kk: [kx, ky], **vec})))
+    ref = t**2 * (3 + 2 * sp.cos(kx) + 2 * sp.cos(kx / 2 + sqrt(3) * ky / 2)
+                  + 2 * sp.cos(kx / 2 - sqrt(3) * ky / 2))
+    assert sp.simplify(e2 - ref) == 0
+    with pytest.raises(ValueError):                                          # staggered potential
+        blochhamiltonian(fourier(Hkin + sum(sp.cos(sp.pi * R) * number(c(R)), R), c, ck, R, kk),
+                         [ck], kk)
+
+
+def test_bdg_hamiltonian_in_momentum_space(ns):
+    f, fk, a, bk, t, eps, x, Ns, R, kk = (ns[n] for n in "f fk a bk t eps x Ns R kk".split())
+    # Kitaev chain: E(k)^2 = (2 t cos k + mu)^2 + 4 Delta^2 sin^2 k
+    H = sum(-t * hop(f(R), f(R + 1)) - eps * number(f(R))
+            + x * (f(CR, R) * f(CR, R + 1) + f(AN, R + 1) * f(AN, R)), R)
+    h, E0 = bdghamiltonian(fourier(H, f, fk, R, kk), [fk], kk)
+    h = h.applyfunc(lambda e: sp.simplify(e.rewrite(sp.cos)))
+    xi = -2 * t * sp.cos(kk) - eps
+    assert h == sp.Matrix([[xi, 2 * I * x * sp.sin(kk)], [-2 * I * x * sp.sin(kk), -xi]])
+    assert E0 == -Ns * eps / 2
+    # bosons with pairing: the normal block and the constant -1/2 Sum_k Tr
+    Hb = sum(eps * a(CR, R) * a(AN, R) + x * (a(CR, R) * a(CR, R + 1) + a(AN, R + 1) * a(AN, R)), R)
+    hb, E0b = bdghamiltonian(fourier(Hb, a, bk, R, kk), [bk], kk)
+    hb = hb.applyfunc(lambda e: sp.simplify(e.rewrite(sp.cos)))
+    assert hb == sp.Matrix([[eps, 2 * x * sp.cos(kk)], [2 * x * sp.cos(kk), eps]])
+    assert E0b == -Ns * eps / 2
+
+
+def test_finite_clusters_in_momentum_space(ns):
+    c, ck, f, fk, t, U, x, R, kk, a1, a2 = (ns[n] for n in "c ck f fk t U x R kk a1 a2".split())
+    H = -t * sum(hop(c(R), c(R + 1)), R) + U * sum(hubbard(c(R)), R)
+    Hk = fourier(H, c, ck, R, kk)
+    HK = sumCluster(Hk, [4])
+    HR = clusterhop(-t, c, c, 1, [4]) + U * sum(hubbard(c(n)) for n in range(4))
+    assert (sumCluster(H, [4]) - HR).simplify() == 0
+    assert (replaceops(HR, fourierrules(c, ck, [4])) - HK).simplify() == 0
+    # half-filled ring, t = 1, U = 4: lowest energies in the sectors (Q, Sz, K) = (0, 0, K)
+    ops = [ck(m) for m in range(4)]
+    bz = [b for b in momentumbasis(qszbasis(ops), [4]) if b[0][:2] == (0, 0)]
+    assert [len(v) for _, v in bz] == [10, 8, 10, 8]
+    low = [min(np.linalg.eigvalsh(np.array(m.tolist(), dtype=complex)))
+           for _, m in makematricesbzop(HK.subs({t: 1, U: 4}), bz)]
+    assert low == pytest.approx([-1.80642, -0.828427, -2.10275, -0.828427], abs=1e-5)
+    # two-site ring: both bonds connect the same pair of sites
+    assert clusterhop(-t, f, f, 1, [2]) == -2 * t * hop(f(0), f(1))
+    # twisted boundary conditions: e(m) = -2 t cos((2 pi m + theta)/L)
+    L = 3
+    Ht = replaceops(clusterhop(-t, f, f, 1, [L], twist=x), fourierrules(f, fk, [L], twist=x))
+    Ht = Ht.simplify()
+    assert all(s[0].idx == s[1].idx for s in Ht.terms)
+    for s, e in Ht.items():
+        m = s[0].idx[0]
+        assert sp.simplify(sp.expand_complex(e + 2 * t * sp.cos((2 * sp.pi * m + x) / L))) == 0
+    # two dimensions, lattice vectors in lattice coordinates
+    H2 = -t * sum(hop(f(R), f(R + a1)) + hop(f(R), f(R + a2)), R)
+    rules = {a1: [1, 0], a2: [0, 1]}
+    HR2 = clusterhop(-t, f, f, [1, 0], [2, 3]) + clusterhop(-t, f, f, [0, 1], [2, 3])
+    assert sumCluster(H2, [2, 3], rules) == HR2
+    H2k = sumCluster(fourier(H2, f, fk, R, kk), [2, 3], rules)
+    assert (H2k - replaceops(HR2, fourierrules(f, fk, [2, 3]))).simplify() == 0
+    for s, e in H2k.simplify().items():
+        m1, m2 = s[0].idx[0]
+        assert s[0].idx == s[1].idx
+        assert sp.simplify(sp.expand_complex(
+            e + 2 * t * (sp.cos(2 * sp.pi * m1 / 2) + sp.cos(2 * sp.pi * m2 / 3)))) == 0

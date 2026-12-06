@@ -71,9 +71,17 @@ def _wick(ops):
     return total
 
 
+def _check_canonical(s):
+    for o in s:
+        if not o.std:
+            raise ValueError("expectation values in the reference state are defined for "
+                             f"fermion and boson operators; got {o!r}")
+
+
 def _vev_string(s):
     if not s:
         return S.One
+    _check_canonical(s)
     if all(o.role is not None for o in s):
         # A non-empty canonically ordered string either annihilates the
         # reference state on the right or its conjugate does on the left.
@@ -83,11 +91,25 @@ def _vev_string(s):
     return _wick(s)
 
 
+def _wick_string(s):
+    _check_canonical(s)
+    return _wick(s)
+
+
+def _summed_term(s, c, value):
+    """Expectation value of a term that can be a symbolic sum."""
+    from .sums import ScalarSum, _split
+    bound, ops = _split(s)
+    return ScalarSum(c * value(ops), *bound) if bound else c * value(ops)
+
+
 def vev(x):
     """Expectation value <0| x |0> in the reference state, as a SymPy scalar."""
     if isinstance(x, (list, tuple)):
         return type(x)(vev(i) for i in x)
     x = as_expr(x)
+    if x._summed():
+        return sp.Add(*[_summed_term(s, c, _vev_string) for s, c in x.terms.items()])
     return sp.Add(*[c * _vev_string(s) for s, c in x.terms.items()])
 
 
@@ -100,7 +122,9 @@ def vevwick(x):
     if isinstance(x, (list, tuple)):
         return type(x)(vevwick(i) for i in x)
     x = as_expr(x)
-    return sp.Add(*[c * _wick(s) for s, c in x.terms.items()])
+    if x._summed():
+        return sp.Add(*[_summed_term(s, c, _wick_string) for s, c in x.terms.items()])
+    return sp.Add(*[c * _wick_string(s) for s, c in x.terms.items()])
 
 
 def contraction(a, b):

@@ -77,6 +77,15 @@ class Avg(sp.Symbol):
         return r"\langle " + snegtex(self.operator) + r" \rangle"
 
 
+def _nosums(x, name):
+    """Functions that work with explicit sets of modes reject symbolic sums."""
+    x = as_expr(x)
+    if x._summed():
+        raise ValueError(f"symbolic sums are not supported by {name}; use bdghamiltonian for "
+                         "momentum-space Hamiltonians or sumCluster for finite clusters")
+    return x
+
+
 def avg(x):
     """Expectation value of an operator expression in an unspecified state.
 
@@ -88,7 +97,7 @@ def avg(x):
     values.
     """
     res = S.Zero
-    for s, c in as_expr(x).items():
+    for s, c in _nosums(x, "avg").items():
         if not s:
             res += c
         elif len(s) == 1 and s[0].sp.is_fermion:
@@ -135,19 +144,15 @@ def replaceops(x, rules):
     """Replace single operators in an expression by operator expressions.
 
     ``rules`` is a dict ``{operator: expression}`` whose keys are single
-    creation or annihilation operators, e.g. the result of
-    :func:`bogoliubovrules`. Operators without a rule are kept.
+    operators, e.g. the result of :func:`bogoliubovrules`, or a function
+    that maps an operator to its replacement (or None), e.g. the result of
+    ``fourierrules``. Operators without a rule are kept.
     """
+    from .spin import mapoperators
+    if callable(rules):
+        return mapoperators(x, rules)
     rules = {_single_op(k): as_expr(v) for k, v in rules.items()}
-    if isinstance(x, (list, tuple)):
-        return type(x)(replaceops(y, rules) for y in x)
-    res = Expr(0)
-    for s, c in as_expr(x).terms.items():
-        term = Expr(c)
-        for o in s:
-            term = term * rules.get(o, Expr._raw({(o,): S.One}))
-        res = res + term
-    return res
+    return mapoperators(x, rules.get)
 
 
 # --- modes ----------------------------------------------------------------------
@@ -270,7 +275,7 @@ def quadraticform(H, modes, bdg=True, linear=False, check=True):
     """
     modes, stat = _setup(modes)
     n = len(modes)
-    H = as_expr(H).expand()
+    H = _nosums(H, "quadraticform").expand()
     psi = [m(AN) for m in modes] + [m(CR) for m in modes]
     psid = [m(CR) for m in modes] + [m(AN) for m in modes]
     eta = _eta(stat, n)
@@ -644,7 +649,7 @@ def _gaussian(expr, idx, G):
         return G[idx[o1][0], idx[o2][1]]
 
     res = S.Zero
-    for s, c in as_expr(expr).terms.items():
+    for s, c in _nosums(expr, "gaussianaverage").terms.items():
         missing = [o for o in s if o not in idx]
         if missing:
             raise ValueError(f"the operator {missing[0]!r} is not one of the modes")
@@ -736,7 +741,7 @@ def meanfield(H, channel="All"):
         return 0
 
     res = Expr(0)
-    for s, c in as_expr(H).expand().terms.items():
+    for s, c in _nosums(H, "meanfield").expand().terms.items():
         if len(s) <= 2:
             res = res + Expr._raw({s: c})
             continue

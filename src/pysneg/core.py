@@ -15,10 +15,20 @@ equal operators always have the same representation.
 
 Canonical order of a string (left to right):
 
-1. bosonic operators precede fermionic operators (they commute);
-2. creation-like operators precede annihilation-like operators;
+1. by kind: spin operators, Hubbard X-operators, bosons, Majorana fermions,
+   (Dirac) fermions, bras and kets. Operators of different kinds commute,
+   except that fermionic operators (fermions, Majorana fermions, X-operators
+   that change the fermion parity) anticommute with each other;
+2. for bosons and fermions, creation-like operators precede
+   annihilation-like operators;
 3. operators of the same kind are sorted by family name, then by the
-   creation/annihilation index, then by the remaining indices.
+   creation/annihilation index, then by the remaining indices (for spin and
+   X-operators the site indices come first, so that the operators of one
+   site are adjacent).
+
+Products of spin operators of a declared size, of X-operators and of
+Majorana operators on the same site are reduced when they are formed, and
+adjacent bras and kets are contracted.
 
 "Creation-like" refers to the reference state of the family: for the empty
 band (``ordering=EMPTY``, the default) these are the operators ``c(CR, ...)``;
@@ -37,9 +47,11 @@ from sympy import S
 
 __all__ = [
     "CR", "AN", "UP", "DO", "EMPTY", "SEA", "OpType",
-    "Species", "Orbital", "Op", "Expr",
-    "fermion", "spinless_fermion", "boson",
+    "SpinIndex", "SPININDEXx", "SPININDEXy", "SPININDEXz", "SPININDEXp", "SPININDEXm",
+    "Species", "Orbital", "Op", "Expr", "Label",
+    "fermion", "spinless_fermion", "boson", "majorana", "spinoperator",
     "snegfermionoperators", "snegspinlessfermionoperators", "snegbosonoperators",
+    "snegmajoranaoperators", "snegspinoperators", "snegxoperators",
     "snegrealconstants", "snegpositiveconstants", "snegintegerconstants",
     "snegcomplexconstants", "snegfreeindexes",
     "nc", "conj", "pow", "komutator", "commutator", "antikomutator",
@@ -72,19 +84,135 @@ UP = 1
 EMPTY = "EMPTY"
 SEA = "SEA"
 
+class SpinIndex(enum.IntEnum):
+    """Component of a spin operator, the last index of ``S(j..., t)``:
+    x, y, z, + and - (the values 1, ..., 5 of SNEG)."""
+
+    x = 1
+    y = 2
+    z = 3
+    p = 4
+    m = 5
+
+    def __repr__(self):
+        return "SPININDEX" + self.name
+
+    __str__ = __repr__
+
+
+SPININDEXx = SpinIndex.x
+SPININDEXy = SpinIndex.y
+SPININDEXz = SpinIndex.z
+SPININDEXp = SpinIndex.p
+SPININDEXm = SpinIndex.m
+
 FERMION = "fermion"
 BOSON = "boson"
-_KINDRANK = {BOSON: 0, FERMION: 1}
+MAJORANA = "majorana"
+SPIN = "spin"
+XOP = "xoperator"
+KET = "ket"
+SUM = "sum"
+#: Order of the kinds in a canonically ordered string. The marker of a
+#: symbolic sum (SUM) is the first element of the strings of a summed term.
+_KINDRANK = {SUM: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4, KET: 5}
+_CANONICAL = (FERMION, BOSON)
+
+
+def _rootsofunity(c):
+    """Reduce sums of products of the phases exp(2 pi i p/N) with the
+    cyclotomic polynomial, so that e.g. 1 + exp(2 pi i/3) + exp(4 pi i/3)
+    vanishes. Such phases arise on finite periodic clusters."""
+    if not c.has(sp.exp):
+        return c
+
+    def ratio(e):
+        return sp.expand(e.args[0] / (sp.pi * sp.I))
+    e = sp.expand(sp.expand_power_exp(c))
+    roots = {u: ratio(u) for u in e.atoms(sp.exp)}
+    roots = {u: r for u, r in roots.items() if r.is_Rational}
+    if not roots:
+        return c
+    n = 2 * sp.ilcm(*[r.q for r in roots.values()], 1)
+    z = sp.Dummy("z")
+    e = e.xreplace({u: z**(int(r * n / 2) % n) for u, r in roots.items()})
+    try:
+        num, den = sp.fraction(sp.together(e))
+        if den.has(z):
+            return c
+        red = sp.rem(sp.Poly(num, z), sp.Poly(sp.cyclotomic_poly(n, z), z))
+    except sp.PolynomialError:
+        return c
+    red = red.as_expr() / den
+    return sp.expand(red).replace(
+        lambda u: u.is_Pow and u.base == z,
+        lambda u: sp.exp(2 * sp.pi * sp.I * u.exp / n)).xreplace({z: sp.exp(2 * sp.pi * sp.I / n)})
+
+
+class Label(sp.AtomicExpr):
+    """A constant label, e.g. the sublattice "A" in ``c(CR, R, "A")``.
+
+    String indices of operators are stored as labels. Different labels are
+    different constants: ``KroneckerDelta`` of two labels, or of a label and
+    a number, is evaluated, while the delta of a label and a symbolic index
+    is kept.
+    """
+
+    __slots__ = ("name",)
+    is_commutative = True
+    is_number = False
+    _op_priority = 11.0
+
+    def __new__(cls, name):
+        obj = sp.AtomicExpr.__new__(cls)
+        obj.name = str(name)
+        return obj
+
+    def __getnewargs__(self):
+        return (self.name,)
+
+    def _hashable_content(self):
+        return (self.name,)
+
+    # KroneckerDelta(i, j) is evaluated by SymPy from the difference i - j:
+    # the difference of two distinct constants is a non-zero constant.
+    def __sub__(self, other):
+        other = sp.sympify(other)
+        if isinstance(other, Label):
+            return S.Zero if other.name == self.name else S.One
+        if other.is_number:
+            return S.One
+        return sp.Add(self, -other)
+
+    def __rsub__(self, other):
+        other = sp.sympify(other)
+        if other.is_number:
+            return S.NegativeOne
+        return sp.Add(other, -self)
+
+    def _sympystr(self, printer):
+        return repr(self.name)
+
+    _sympyrepr = _sympystr
+
+    def _latex(self, printer):
+        return r"\mathrm{%s}" % self.name
 
 
 def _norm_index(x):
-    """Normalise an operator index: integers to int, anything else to SymPy."""
+    """Normalise an operator index: integers to int, anything else to SymPy.
+    None (an unspecified slot of a bra or ket) is kept."""
+    if x is None:
+        return None
+    if isinstance(x, (list, tuple, sp.Tuple)):
+        # vector label, e.g. the site (n1, n2) of a two-dimensional cluster
+        return sp.Tuple(*[sp.sympify(i) for i in x])
     if isinstance(x, bool):
         return int(x)
     if isinstance(x, int):
         return int(x)
     if isinstance(x, str):
-        return sp.Symbol(x)
+        return Label(x)
     if isinstance(x, Fraction):
         x = sp.Rational(x.numerator, x.denominator)
     else:
@@ -99,6 +227,8 @@ def _norm_index(x):
 
 def _index_key(x):
     """Sort key: numbers in numerical order, followed by symbolic expressions."""
+    if x is None:
+        return (-1, 0)
     if isinstance(x, int):
         return (0, x)
     if x.is_Rational:
@@ -112,6 +242,13 @@ def _delta(i, j):
     """Kronecker delta of two operator indices."""
     if isinstance(i, int) and isinstance(j, int):
         return S.One if i == j else S.Zero
+    if isinstance(i, Label) or isinstance(j, Label):
+        d = i - j
+        return sp.KroneckerDelta(i, j) if d.is_zero is None else (S.One if d.is_zero else S.Zero)
+    if isinstance(i, sp.Tuple) or isinstance(j, sp.Tuple):
+        if not (isinstance(i, sp.Tuple) and isinstance(j, sp.Tuple) and len(i) == len(j)):
+            return S.Zero
+        return sp.Mul(*[sp.KroneckerDelta(a, b) for a, b in zip(i, j)])
     return sp.KroneckerDelta(i, j)
 
 
@@ -128,23 +265,48 @@ class Species:
 
     The first argument decides: ``CR``/``AN`` give an operator, anything else
     gives an orbital label.
+
+    Other kinds of families: Majorana fermions, ``g(j...)`` is the operator;
+    spin operators, ``S(j..., SPININDEXz)`` is the operator and ``S(j...)``
+    the site; Hubbard X-operators, ``X(j..., a, b)`` is
+    :math:`|a\\rangle\\langle b|` on the site j.
     """
 
-    __slots__ = ("name", "kind", "spin", "spinless", "ordering", "_id", "_hash")
+    __slots__ = ("name", "kind", "spin", "spinless", "ordering", "size", "states",
+                 "parities", "_id", "_hash")
 
-    def __init__(self, name, kind, spin=sp.Rational(1, 2), spinless=False, ordering=EMPTY):
+    def __init__(self, name, kind, spin=sp.Rational(1, 2), spinless=False, ordering=EMPTY,
+                 size=None, states=None, parities=None):
         if kind not in _KINDRANK:
             raise ValueError(f"unknown operator kind {kind!r}")
         if ordering not in (EMPTY, SEA):
             raise ValueError("ordering must be EMPTY or SEA")
-        if kind == BOSON and ordering != EMPTY:
-            raise ValueError("bosonic operators only support ordering=EMPTY")
+        if kind != FERMION and ordering != EMPTY:
+            raise ValueError("only fermionic operators support ordering=SEA")
         self.name = str(name)
         self.kind = kind
         self.spin = sp.nsimplify(sp.sympify(spin)) if kind == FERMION else None
         self.spinless = bool(spinless)
         self.ordering = ordering
-        self._id = (self.name, kind, str(self.spin), self.spinless, ordering)
+        #: Size s of the spin operators (None if not declared).
+        self.size = None
+        if kind == SPIN and size is not None:
+            size = sp.nsimplify(sp.sympify(size))
+            if size.is_number and not (size.is_positive and (2 * size).is_Integer):
+                raise ValueError(f"the spin size {size} must be a positive half-integer "
+                                 "or a symbolic expression")
+            self.size = size
+        #: Local states of X-operators and their fermion parities (0 or 1).
+        self.states = self.parities = None
+        if kind == XOP:
+            states, parities = tuple(states), tuple(int(p) for p in parities)
+            if (len(states) != len(parities) or len(set(states)) != len(states)
+                    or not set(parities) <= {0, 1}):
+                raise ValueError("the states and their parities (0 or 1) must be lists of "
+                                 "equal length with distinct states")
+            self.states, self.parities = states, parities
+        self._id = (self.name, kind, str(self.spin), self.spinless, ordering,
+                    str(self.size), repr((self.states, self.parities)))
         self._hash = hash(self._id)
 
     def __eq__(self, other):
@@ -157,9 +319,31 @@ class Species:
         return self.name
 
     def __call__(self, *args):
-        if args and isinstance(args[0], OpType):
-            return Expr._from_string((Op(self, args[0], args[1:]),))
-        return Orbital(self, args)
+        kind = self.kind
+        if kind in _CANONICAL:
+            if args and isinstance(args[0], OpType):
+                return Expr._from_string((Op(self, args[0], args[1:]),))
+            return Orbital(self, args)
+        if kind == SPIN:
+            if args and isinstance(args[-1], SpinIndex):
+                return Expr._from_string((Op(self, 0, args[:-1] + (int(args[-1]),)),))
+            return Orbital(self, args)
+        if kind == MAJORANA:
+            return Expr._from_string((Op(self, 0, args),))
+        if kind == XOP:
+            if len(args) < 2:
+                raise TypeError(f"{self.name}(j..., a, b) requires two state labels")
+            return Expr._from_string(
+                (Op(self, 0, args[:-2] + (self.state(args[-2]), self.state(args[-1]))),))
+        raise TypeError(f"{self.name} is not an operator family")
+
+    def state(self, label):
+        """Position of a local state of X-operators in the list of states."""
+        try:
+            return self.states.index(label)
+        except ValueError:
+            raise ValueError(f"{label!r} is not one of the states "
+                             f"{list(self.states)} of {self.name}") from None
 
     @property
     def is_fermion(self):
@@ -168,6 +352,18 @@ class Species:
     @property
     def is_boson(self):
         return self.kind == BOSON
+
+    @property
+    def is_majorana(self):
+        return self.kind == MAJORANA
+
+    @property
+    def is_spin(self):
+        return self.kind == SPIN
+
+    @property
+    def is_xoperator(self):
+        return self.kind == XOP
 
 
 class Orbital:
@@ -184,7 +380,10 @@ class Orbital:
         self.idx = tuple(_norm_index(i) for i in idx)
 
     def __call__(self, t, *extra):
-        """Operator on this orbital: ``c(1)(CR, UP)`` is ``c(CR, 1, UP)``."""
+        """Operator on this orbital: ``c(1)(CR, UP)`` is ``c(CR, 1, UP)``;
+        for a spin site, ``S(1)(SPININDEXz)`` is ``S(1, SPININDEXz)``."""
+        if self.species.kind == SPIN and isinstance(t, SpinIndex) and not extra:
+            return self.species(*self.idx, t)
         if not isinstance(t, OpType):
             raise TypeError("the first argument must be CR or AN")
         return self.species(t, *self.idx, *extra)
@@ -211,9 +410,16 @@ def _orbital(x):
 
 
 class Op:
-    """A single creation or annihilation operator. Immutable and hashable."""
+    """A single operator: a creation or annihilation operator, a Majorana,
+    spin or X-operator, a bra or a ket. Immutable and hashable.
 
-    __slots__ = ("sp", "t", "idx", "role", "key", "_hash")
+    ``t`` is the creation/annihilation index of fermions and bosons; it
+    distinguishes kets (0) from bras (1) and is 0 otherwise. ``idx`` holds
+    the remaining indices; the last one is the component of a spin operator,
+    the last two are the states of an X-operator.
+    """
+
+    __slots__ = ("sp", "t", "idx", "role", "key", "_hash", "std")
 
     def __init__(self, species, t, idx=()):
         self.sp = species
@@ -222,7 +428,9 @@ class Op:
             raise ValueError("the creation/annihilation index must be CR or AN")
         self.idx = tuple(_norm_index(i) for i in idx)
         self._hash = hash((species, self.t, self.idx))
-        self.role = self._role()
+        #: True for the canonical fermions and bosons.
+        self.std = species.kind in _CANONICAL
+        self.role = self._role() if self.std else None
         role = self.t if self.role is None else self.role
         self.key = (_KINDRANK[species.kind], role, species._id, self.t,
                     tuple(_index_key(i) for i in self.idx))
@@ -255,7 +463,28 @@ class Op:
         return self._hash
 
     def dagger(self):
-        return Op(self.sp, 1 - self.t, self.idx)
+        kind = self.sp.kind
+        if self.std or kind == KET:
+            return Op(self.sp, 1 - self.t, self.idx)
+        if kind == SPIN:
+            c = self.idx[-1]
+            if c == 4 or c == 5:
+                return Op(self.sp, 0, self.idx[:-1] + (9 - c,))
+            return self
+        if kind == XOP:
+            return Op(self.sp, 0, self.idx[:-2] + (self.idx[-1], self.idx[-2]))
+        return self  # Majorana operators; the marker of a sum
+
+    @property
+    def parity(self):
+        """1 if the operator changes the fermion parity, else 0."""
+        kind = self.sp.kind
+        if kind == FERMION or kind == MAJORANA:
+            return 1
+        if kind == XOP:
+            p = self.sp.parities
+            return (p[self.idx[-2]] + p[self.idx[-1]]) % 2
+        return 0
 
     def spin_index(self):
         """The spin index (last index) of a fermion with spin, else None."""
@@ -264,6 +493,20 @@ class Op:
         return None
 
     def __repr__(self):
+        kind = self.sp.kind
+        if kind == SPIN:
+            c = self.idx[-1]
+            comp = repr(SpinIndex(c)) if isinstance(c, int) and 1 <= c <= 5 else str(c)
+            return f"{self.sp.name}({', '.join(list(map(str, self.idx[:-1])) + [comp])})"
+        if kind == XOP:
+            st = self.sp.states
+            return (f"{self.sp.name}("
+                    + ", ".join(list(map(str, self.idx[:-2]))
+                                + [repr(st[self.idx[-2]]), repr(st[self.idx[-1]])]) + ")")
+        if kind == KET:
+            return f"{'bra' if self.t else 'ket'}({', '.join(map(str, self.idx))})"
+        if kind == MAJORANA or kind == SUM:
+            return f"{self.sp.name}({', '.join(map(str, self.idx))})"
         idx = list(map(str, self.idx))
         if (self.sp.kind == FERMION and not self.sp.spinless and idx
                 and self.sp.spin == sp.Rational(1, 2) and self.idx[-1] in (0, 1)):
@@ -320,6 +563,8 @@ def _insert(s, op):
     if not s:
         return {(op,): S.One}
     last = s[-1]
+    if not (last.std and op.std):
+        return _insert_general(s, op)
     if not last.key > op.key:
         if last == op and op.sp.kind == FERMION:
             return {}  # Pauli principle
@@ -337,6 +582,263 @@ def _insert(s, op):
     res = {t + (last,): sign * c for t, c in _insert(rest, op).items()}
     if contraction != 0:
         _accumulate(res, rest, contraction)
+    return res
+
+
+# --- operators other than canonical fermions and bosons -------------------------
+
+def _site_delta(i1, i2):
+    """Product of Kronecker deltas of two tuples of site indices."""
+    if len(i1) != len(i2):
+        return S.Zero
+    res = S.One
+    for i, j in zip(i1, i2):
+        res = res * _delta(i, j)
+        if res == 0:
+            return S.Zero
+    return res
+
+
+# Commutators [S^a, S^b] of the components x, y, z, +, - (1, ..., 5) of a
+# spin: a list of pairs (coefficient, component).
+_SPINCMT = {
+    (1, 2): [(sp.I, 3)], (2, 3): [(sp.I, 1)], (3, 1): [(sp.I, 2)],
+    (2, 1): [(-sp.I, 3)], (3, 2): [(-sp.I, 1)], (1, 3): [(-sp.I, 2)],
+    (3, 4): [(1, 4)], (3, 5): [(-1, 5)], (4, 3): [(-1, 4)], (5, 3): [(1, 5)],
+    (4, 5): [(2, 3)], (5, 4): [(-2, 3)],
+    (4, 1): [(1, 3)], (4, 2): [(sp.I, 3)], (5, 1): [(-1, 3)], (5, 2): [(sp.I, 3)],
+    (1, 4): [(-1, 3)], (2, 4): [(-sp.I, 3)], (1, 5): [(1, 3)], (2, 5): [(-sp.I, 3)],
+}
+
+
+def _spin_cmt(a, b):
+    """Commutator of two spin operators, {string: coefficient}."""
+    if a.sp != b.sp:
+        return {}
+    d = _site_delta(a.idx[:-1], b.idx[:-1])
+    if d == 0:
+        return {}
+    return {(Op(a.sp, 0, a.idx[:-1] + (c,)),): d * x
+            for x, c in _SPINCMT.get((a.idx[-1], b.idx[-1]), ())}
+
+
+def _spin_normal(size, comps):
+    """True if the product of the components of one spin of a numerical
+    size is in the normal form (S^z)^b (S^+)^a or (S^z)^b (S^-)^a with
+    a + b <= 2s (spin 1/2: a single operator)."""
+    if size == sp.Rational(1, 2):
+        return len(comps) <= 1
+    return (set(comps) <= {3, 4, 5} and not (4 in comps and 5 in comps)
+            and list(comps) == sorted(comps) and len(comps) <= 2 * size)
+
+
+@functools.lru_cache(maxsize=None)
+def _spin_reduction(size, comps):
+    """Normal form of the product of the components ``comps`` of a spin of
+    numerical size: pairs (coefficient, components).
+
+    The matrix element <m + q| M |m> of the product M determines the
+    polynomial p in p(S^z) (S^+)^q, q >= 0, at the 2s + 1 - q points m + q
+    (similarly for S^-), so that p follows by interpolation. For spin 1/2,
+    products of Cartesian components stay Cartesian (Pauli algebra).
+    """
+    from .ops import spinmatrixM, spinmatrixP, spinmatrixX, spinmatrixY, spinmatrixZ
+    mats = {1: spinmatrixX, 2: spinmatrixY, 3: spinmatrixZ, 4: spinmatrixP, 5: spinmatrixM}
+    dim = int(2 * size) + 1
+    m = sp.eye(dim)
+    for c in comps:
+        m = m * sp.Matrix(mats[c](size))
+    if size == sp.Rational(1, 2) and set(comps) <= {1, 2, 3}:
+        terms = [(m.trace() / 2, ())]
+        terms += [(2 * (m * sp.Matrix(mats[t](size))).trace(), (t,)) for t in (1, 2, 3)]
+        return tuple((sp.nsimplify(c), t) for c, t in terms if c != 0)
+    z = sp.Dummy("z")
+    cas = size * (size + 1)
+
+    def mm(mf, mi):
+        return m[int(size - mf), int(size - mi)]
+
+    terms = []
+    for q in range(-int(2 * size), int(2 * size) + 1):
+        a = abs(q)
+        pts = []
+        for n in range(dim - a):
+            if q >= 0:
+                mi = -size + n
+                norm = sp.Mul(*[sp.sqrt(cas - (mi + k) * (mi + k + 1)) for k in range(a)])
+                pts.append((mi + q, sp.simplify(mm(mi + q, mi) / norm)))
+            else:
+                mi = -size + a + n
+                norm = sp.Mul(*[sp.sqrt(cas - (mi - k) * (mi - k - 1)) for k in range(a)])
+                pts.append((mi - a, sp.simplify(mm(mi - a, mi) / norm)))
+        if all(y == 0 for _, y in pts):
+            continue
+        poly = sp.Poly(sp.interpolate(pts, z), z)
+        for (b,), coef in poly.terms():
+            terms.append((sp.nsimplify(coef), (3,) * b + ((4 if q >= 0 else 5),) * a))
+    return tuple(terms)
+
+
+def _merge_spin(s, op):
+    """Reduction of products of spin operators of a declared size on one site."""
+    last = s[-1]
+    size = op.sp.size
+    site = op.idx[:-1]
+    if size is None or last.sp != op.sp or last.idx[:-1] != site:
+        return None
+    if size.is_number:
+        n = 1
+        while n < len(s) and s[-n - 1].sp == op.sp and s[-n - 1].idx[:-1] == site:
+            n += 1
+        comps = tuple(o.idx[-1] for o in s[-n:]) + (op.idx[-1],)
+        if _spin_normal(size, comps):
+            return None
+        head = s[:-n]
+        return {head + tuple(Op(op.sp, 0, site + (c,)) for c in new): coef
+                for coef, new in _spin_reduction(size, comps)}
+    rest = s[:-1]
+    cl, co = last.idx[-1], op.idx[-1]
+    if cl <= 2 or co <= 2:
+        # Cartesian components in same-site products are written with S^+-.
+        def pm(c):
+            if c == 1:
+                return [(sp.Rational(1, 2), 4), (sp.Rational(1, 2), 5)]
+            if c == 2:
+                return [(-sp.I / 2, 4), (sp.I / 2, 5)]
+            return [(S.One, c)]
+        res = {}
+        for x1, c1 in pm(cl):
+            for x2, c2 in pm(co):
+                pair = (Op(op.sp, 0, site + (c1,)), Op(op.sp, 0, site + (c2,)))
+                for u, d in _product(rest, pair).items():
+                    _accumulate(res, u, x1 * x2 * d)
+        return res
+    if (cl, co) == (4, 5):
+        # S^+ S^- = s(s+1) - (S^z)^2 + S^z
+        sz = Op(op.sp, 0, site + (3,))
+        res = {rest: size * (size + 1)}
+        for u, d in _product(rest, (sz, sz)).items():
+            _accumulate(res, u, -d)
+        for u, d in _insert(rest, sz).items():
+            _accumulate(res, u, d)
+        return res
+    return None
+
+
+def _merge_x(s, op):
+    """X^ab X^cd = delta_bc X^ad on the same site."""
+    last = s[-1]
+    if last.sp != op.sp or last.idx[:-2] != op.idx[:-2]:
+        return None
+    if last.idx[-1] != op.idx[-2]:
+        return {}
+    return _insert(s[:-1], Op(op.sp, 0, op.idx[:-2] + (last.idx[-2], op.idx[-1])))
+
+
+def _merge_majorana(s, op):
+    return {s[:-1]: sp.Rational(1, 2)} if s[-1] == op else None
+
+
+def _pairpattern(i1, i2):
+    """True if the slots of two bras or kets are specified in the same positions."""
+    return len(i1) == len(i2) and all((a is None) == (b is None) for a, b in zip(i1, i2))
+
+
+def _compatible(i1, i2):
+    """True if no slot is specified in both lists."""
+    return len(i1) == len(i2) and all(a is None or b is None for a, b in zip(i1, i2))
+
+
+def _combine(i1, i2):
+    return tuple(b if a is None else a for a, b in zip(i1, i2))
+
+
+def _merge_ket(s, op):
+    """Contraction <b|k>, direct products |k1>|k2> and <b1|<b2|, and tensor
+    products |k1><b1| |k2><b2| of operators that act on different slots."""
+    last, rest = s[-1], s[:-1]
+    if last.t == 1 and op.t == 0:
+        if not _pairpattern(last.idx, op.idx):
+            return None
+        d = S.One
+        for a, b in zip(last.idx, op.idx):
+            if a is not None:
+                d = d * _delta(a, b)
+        return {} if d == 0 else {rest: d}
+    if last.t == op.t:
+        if not _compatible(last.idx, op.idx):
+            return None
+        return _insert(rest, Op(op.sp, op.t, _combine(last.idx, op.idx)))
+    if len(rest) >= 2:
+        k1, b1 = rest[-2], rest[-1]
+        if (k1.sp.kind == KET and b1.sp.kind == KET and k1.t == 0 and b1.t == 1
+                and _pairpattern(k1.idx, b1.idx) and _pairpattern(last.idx, op.idx)
+                and _compatible(k1.idx, last.idx)):
+            ket = Op(op.sp, 0, _combine(k1.idx, last.idx))
+            bra = Op(op.sp, 1, _combine(b1.idx, op.idx))
+            return _product(rest[:-2], (ket, bra))
+    return None
+
+
+def _merge_sum(s, op):
+    bound = s[-1].idx + op.idx
+    if len(set(bound)) != len(bound):
+        raise ValueError(f"overlapping summation indexes {s[-1].idx} and {op.idx}")
+    return {s[:-1] + (Op(op.sp, 0, sorted(bound, key=_index_key)),): S.One}
+
+
+_MERGE = {SPIN: _merge_spin, XOP: _merge_x, MAJORANA: _merge_majorana, KET: _merge_ket,
+          SUM: _merge_sum}
+
+
+def _exchange(a, b):
+    """The rule a b = sign * b a + C for two operators that are not both
+    canonical fermions or bosons; C is returned as {string: coefficient}."""
+    ka = a.sp.kind
+    if ka == b.sp.kind:
+        if ka == MAJORANA:
+            d = _site_delta(a.idx, b.idx) if a.sp == b.sp else S.Zero
+            return -1, ({} if d == 0 else {(): d})
+        if ka == SPIN:
+            return 1, _spin_cmt(a, b)
+        if ka == XOP:
+            sign = -1 if a.parity and b.parity else 1
+            if a.sp != b.sp:
+                return sign, {}
+            d = _site_delta(a.idx[:-2], b.idx[:-2])
+            con = {}
+            if d != 0:
+                site = a.idx[:-2]
+                if a.idx[-1] == b.idx[-2]:
+                    _accumulate(con, (Op(a.sp, 0, site + (a.idx[-2], b.idx[-1])),), d)
+                if b.idx[-1] == a.idx[-2]:
+                    _accumulate(con, (Op(a.sp, 0, site + (b.idx[-2], a.idx[-1])),), -sign * d)
+            return sign, con
+    return (-1 if a.parity and b.parity else 1), {}
+
+
+def _insert_general(s, op):
+    """As :func:`_insert`, if the operator or the last operator of the
+    string is not a canonical fermion or boson."""
+    last = s[-1]
+    kl, ko = last.sp.kind, op.sp.kind
+    if kl == ko:
+        merged = _MERGE[kl](s, op)
+        if merged is not None:
+            return merged
+        if kl == KET or not last.key > op.key:
+            return {s + (op,): S.One}
+    elif _KINDRANK[kl] < _KINDRANK[ko]:
+        return {s + (op,): S.One}
+    rest = s[:-1]
+    sign, con = _exchange(last, op)
+    res = {}
+    for t, c in _insert(rest, op).items():
+        for u, d in _insert(t, last).items():
+            _accumulate(res, u, sign * c * d)
+    for cs, cc in con.items():
+        for u, d in _product(rest, cs).items():
+            _accumulate(res, u, cc * d)
     return res
 
 
@@ -445,12 +947,19 @@ class Expr:
     def free_symbols(self):
         syms = set()
         for s, c in self.terms.items():
-            syms |= c.free_symbols
-            for o in s:
+            term = set(c.free_symbols)
+            for o in s[1:] if s and s[0].sp.kind == SUM else s:
                 for i in o.idx:
-                    if not isinstance(i, int):
-                        syms |= i.free_symbols
+                    if i is not None and not isinstance(i, int):
+                        term |= i.free_symbols
+            if s and s[0].sp.kind == SUM:
+                term -= set(s[0].idx)  # summation indices
+            syms |= term
         return syms
+
+    def _summed(self):
+        """True if the expression contains symbolic sums."""
+        return any(s and s[0].sp.kind == SUM for s in self.terms)
 
     # -- coefficient manipulation -----------------------------------------
     def map_coeffs(self, f):
@@ -463,7 +972,7 @@ class Expr:
         return Expr._raw(res)
 
     def simplify(self, **kwargs):
-        return self.map_coeffs(lambda c: sp.simplify(c, **kwargs))
+        return self.map_coeffs(lambda c: sp.simplify(_rootsofunity(c), **kwargs))
 
     def expand(self, **kwargs):
         return self.map_coeffs(lambda c: sp.expand(c, **kwargs))
@@ -475,10 +984,16 @@ class Expr:
         """Substitute in coefficients and in operator indices."""
         res = Expr._raw({})
         for s, c in self.terms.items():
+            if s and s[0].sp.kind == SUM:
+                from .sums import _subs_term
+                term = {}
+                _subs_term(term, s, c, args, kwargs)
+                res = res + Expr._raw(term)
+                continue
             c2 = sp.sympify(c).subs(*args, **kwargs)
             ops = tuple(
-                Op(o.sp, o.t, tuple(i if isinstance(i, int) else i.subs(*args, **kwargs)
-                                    for i in o.idx))
+                Op(o.sp, o.t, tuple(i if i is None or isinstance(i, int)
+                                    else i.subs(*args, **kwargs) for i in o.idx))
                 for o in s)
             res = res + Expr._from_string(ops, c2)
         return res
@@ -491,6 +1006,10 @@ class Expr:
         """Hermitian conjugate."""
         res = {}
         for s, c in self.terms.items():
+            if s and s[0].sp.kind == SUM:
+                from .sums import _conj_term
+                _conj_term(res, s, c)
+                continue
             cc = sp.conjugate(c)
             for s2, c2 in _normal_order(tuple(o.dagger() for o in reversed(s))).items():
                 _accumulate(res, s2, cc * c2)
@@ -543,8 +1062,17 @@ class Expr:
                 return NotImplemented
             if c == 0:
                 return Expr._raw({})
+            if not c.is_number and self._summed():
+                # the scalar can contain the name of a summation index
+                return self * Expr(c)
             return Expr._raw({s: v * c for s, v in self.terms.items()})
         res = {}
+        if self._summed() or other._summed():
+            from .sums import _mul_terms
+            for s1, c1 in self.terms.items():
+                for s2, c2 in other.terms.items():
+                    _mul_terms(res, s1, c1, s2, c2)
+            return Expr._raw(res)
         for s1, c1 in self.terms.items():
             for s2, c2 in other.terms.items():
                 c12 = c1 * c2
@@ -592,6 +1120,10 @@ class Expr:
         parts = []
         for s, c in self.items():
             ops = "*".join(map(repr, s))
+            if s and s[0].sp.kind == SUM:
+                parts.append(f"sum({Expr._raw({s[1:]: c})!r}, "
+                             f"[{', '.join(map(str, s[0].idx))}])")
+                continue
             if not s:
                 txt = str(c)
             elif c == 1:
@@ -645,6 +1177,28 @@ def boson(name):
     return Species(name, BOSON)
 
 
+def majorana(name):
+    """Declare a family of Majorana fermions ``name(j...)``: Hermitian
+    operators with :math:`\\{\\gamma_i, \\gamma_j\\} = \\delta_{ij}`, so that
+    :math:`\\gamma_i^2 = 1/2`."""
+    return Species(name, MAJORANA)
+
+
+def spinoperator(name, size=None):
+    """Declare a family of spin operators ``name(j..., t)`` with the
+    component ``t`` = ``SPININDEXx``, ``SPININDEXy``, ``SPININDEXz``,
+    ``SPININDEXp`` or ``SPININDEXm`` as the last index; ``name(j...)`` is the
+    site.
+
+    Without ``size`` the operators obey the su(2) algebra in an unspecified
+    representation. With the spin ``size`` s (a positive half-integer or a
+    symbol), products of operators on the same site are reduced to the
+    normal form :math:`\\sum p(S^z) (S^\\pm)^a` (Pauli algebra in x, y, z for
+    s = 1/2). Spin operators commute with all other operators.
+    """
+    return Species(name, SPIN, size=size)
+
+
 def _names(args):
     names = []
     for a in args:
@@ -668,6 +1222,39 @@ def snegspinlessfermionoperators(*names, ordering=EMPTY):
 
 def snegbosonoperators(*names):
     return _declare(names, boson)
+
+
+def snegmajoranaoperators(*names):
+    return _declare(names, majorana)
+
+
+def snegspinoperators(*names, size=None):
+    """``S, T = snegspinoperators("S T", size=1)`` declares spin operators;
+    see :func:`spinoperator`."""
+    return _declare(names, lambda n: spinoperator(n, size=size))
+
+
+_HUBBARDATOM = (("0", "UP", "DO", "2"), (0, 1, 1, 0))
+
+
+def snegxoperators(name, states="HubbardAtom", parities=None):
+    """Declare Hubbard X-operators ``X(j..., a, b)`` :math:`= |a\\rangle\\langle
+    b|` for the local states ``states`` with the fermion parities
+    ``parities`` (0 or 1). The default ``"HubbardAtom"`` has the states
+    ``"0"``, ``"UP"``, ``"DO"``, ``"2"`` of a spin-1/2 orbital.
+
+    On the same site :math:`X^{ab} X^{cd} = \\delta_{bc} X^{ad}`; operators
+    on different sites commute or, if both change the fermion parity,
+    anticommute. X-operators are independent of all other operators and
+    anticommute with fermions when they change the fermion parity.
+    """
+    if isinstance(states, str):
+        if states != "HubbardAtom":
+            raise ValueError("the states must be a list or \"HubbardAtom\"")
+        states, parities = _HUBBARDATOM
+    elif parities is None:
+        raise TypeError("the fermion parities of the states are required")
+    return Species(name, XOP, states=states, parities=parities)
 
 
 def snegrealconstants(*names):
@@ -805,11 +1392,11 @@ def _annihilates_reference(s):
     """
     seen = set()
     for o in reversed(s):
-        if o.sp.kind not in seen:
+        if o.std and o.sp.kind not in seen:
             seen.add(o.sp.kind)
             if o.role == 1:
                 return True
-            if len(seen) == len(_KINDRANK):
+            if len(seen) == len(_CANONICAL):
                 break
     return False
 

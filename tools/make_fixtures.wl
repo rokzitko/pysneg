@@ -24,8 +24,11 @@ Scan[ToExpression, data["preamble_wl"]];
 
 str[x_] := ToString[x, InputForm];
 
-opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]];
-opfactorQ[x_] := Head[x] === nc || opQ[x];
+opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket | _bra];
+(* A symbolic sum of operators, sum[body, {k, ...}], is stored with its
+   summation indexes and the terms of the summand. *)
+opsumQ[x_] := Head[x] === sum && !FreeQ[x, _?opQ];
+opfactorQ[x_] := Head[x] === nc || opQ[x] || opsumQ[x];
 serop[x_] := <|"name" -> SymbolName[Head[x]], "args" -> Map[str, List @@ x]|>;
 
 (* One term of an expanded expression: scalar * (operator string | vc | 1) *)
@@ -37,20 +40,24 @@ serterm[t_] := Module[{fs, o, v, sc, ops},
   If[Length[o] > 1 || Length[v] > 1 || (o =!= {} && v =!= {}), Throw["unsupported term: " <> str[t]]];
   If[v =!= {},
     Return[<|"coeff" -> str[sc], "occ" -> List @@ v[[1]]|>]];
+  If[o =!= {} && opsumQ[o[[1]]],
+    Return[<|"coeff" -> str[sc], "sum" -> Map[str, o[[1, 2]]],
+      "body" -> Map[serterm, terms[Expand[sumExpand[o[[1, 1]]]]]]|>]];
   ops = Which[o === {}, {}, Head[o[[1]]] === nc, List @@ o[[1]], True, o];
   If[!(And @@ Map[opQ, ops]), Throw["unsupported factor in: " <> str[t]]];
   If[!FreeQ[sc, _?opfactorQ], Throw["operator inside a scalar: " <> str[t]]];
   <|"coeff" -> str[sc], "ops" -> Map[serop, ops]|>
 ];
 
+terms[e_] := Which[e === 0, {}, Head[e] === Plus, List @@ e, True, {e}];
+
 ser[x_List] := <|"type" -> "list", "items" -> Map[ser, x]|>;
-ser[x_] := Module[{e = Expand[x], terms},
-  terms = Which[e === 0, {}, Head[e] === Plus, List @@ e, True, {e}];
+ser[x_] := Module[{e = Expand[x]},
   Which[
     !FreeQ[e, _vc],
-      <|"type" -> "state", "terms" -> Map[serterm, terms]|>,
+      <|"type" -> "state", "terms" -> Map[serterm, terms[e]]|>,
     !FreeQ[e, _?opfactorQ],
-      <|"type" -> "expr", "terms" -> Map[serterm, terms]|>,
+      <|"type" -> "expr", "terms" -> Map[serterm, terms[e]]|>,
     True,
       <|"type" -> "scalar", "value" -> str[x]|>
   ]

@@ -3,9 +3,11 @@ import pytest
 import sympy as sp
 
 import pysneg
-from pysneg import (SEA, fermion, snegbosonoperators, snegcomplexconstants,
+from pysneg import (SEA, fermion, majorana, snegbosonoperators, snegcomplexconstants,
                     snegfermionoperators, snegfreeindexes, snegrealconstants,
-                    snegspinlessfermionoperators, hop, hubbard, number)
+                    sneglatticeindexes, sneglatticevectors, snegmomentumindexes,
+                    snegspinlessfermionoperators, snegxoperators, spinoperator,
+                    hop, hubbard, number)
 
 
 def make_namespace():
@@ -27,6 +29,25 @@ def make_namespace():
           + eps * (number(c(1)) + number(c(2))))
     ns.update(c=c, d=d, g=g, f=f, a=a, b=b, cs=cs, t=t, U=U, eps=eps, x=x, y=y,
               z=z, w=w, k=k, q=q, k1=k1, k2=k2, k3=k3, k4=k4, HH=HH)
+    # Spin operators: G without a size, S, T, F of spin 1/2, 1, 3/2, and M of
+    # the symbolic size ss; Majorana fermions mj; X-operators X (Hubbard
+    # atom) and Y (three bosonic states).
+    J, ss = snegrealconstants("J ss")
+    ns.update(J=J, ss=ss, G=spinoperator("G"), S=spinoperator("S", size=sp.Rational(1, 2)),
+              T=spinoperator("T", size=1), F=spinoperator("F", size=sp.Rational(3, 2)),
+              M=spinoperator("M", size=ss), mj=majorana("mj"), X=snegxoperators("X"),
+              Y=snegxoperators("Y", [1, 2, 3], [0, 0, 0]))
+    ns.update(sx=pysneg.SPININDEXx, sy=pysneg.SPININDEXy, sz=pysneg.SPININDEXz,
+              sp_=pysneg.SPININDEXp, sm=pysneg.SPININDEXm)
+    # Lattices: site operators c, f, a and momentum operators ck, fk, bk; Ns
+    # unit cells R, R2; crystal momenta kk, pp, qq; lattice vectors a1, a2.
+    Ns = sp.Symbol("Ns", positive=True)
+    R, R2 = sneglatticeindexes("R R2", Ns)
+    kk, pp, qq = snegmomentumindexes("kk pp qq", Ns)
+    a1, a2 = sneglatticevectors("a1", "a2")
+    ns.update(ck=fermion("ck"), fk=snegspinlessfermionoperators("fk"),
+              bk=snegbosonoperators("bk"), Ns=Ns, R=R, R2=R2, kk=kk, pp=pp, qq=qq,
+              a1=a1, a2=a2)
     return ns
 
 

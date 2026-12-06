@@ -11,7 +11,8 @@ from __future__ import annotations
 import sympy as sp
 from sympy import I, Rational
 
-from .core import AN, CR, DO, UP, Expr, Orbital, Species, _orbital, as_expr
+from .core import (AN, CR, DO, SPININDEXm, SPININDEXp, SPININDEXx, SPININDEXy,
+                   SPININDEXz, UP, Expr, Orbital, Species, _orbital, as_expr)
 
 __all__ = [
     "number", "hubbard", "chargecharge", "isozsq",
@@ -298,8 +299,15 @@ def spinxyzgen(g, spin=_HALF):
     return tuple(VMV(cr, m, an) for m in mats)
 
 
+def _spinsite(x):
+    return isinstance(x, Orbital) and x.species.is_spin
+
+
 def spinxyz(x):
-    """Spin operators (S^x, S^y, S^z) of a fermionic orbital."""
+    """Spin operators (S^x, S^y, S^z) of a fermionic orbital or of a site
+    ``S(j...)`` of spin operators."""
+    if _spinsite(x):
+        return tuple(x(t) for t in (SPININDEXx, SPININDEXy, SPININDEXz))
     if callable(x) and not isinstance(x, (Species, Orbital)):
         # Abstract orbital: a function (type, sigma) -> operator expression.
         return spinxyzgen(lambda s: x(CR, s))
@@ -332,11 +340,15 @@ def spinz(x):
 
 
 def spinplus(x):
+    if _spinsite(x):
+        return x(SPININDEXp)
     s = spinxyz(x)
     return (s[0] + I * s[1]).expand()
 
 
 def spinminus(x):
+    if _spinsite(x):
+        return x(SPININDEXm)
     s = spinxyz(x)
     return (s[0] - I * s[1]).expand()
 

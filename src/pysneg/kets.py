@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Dirac bras and kets for degrees of freedom other than fermions: spins,
+phonons with a cutoff, and other local states.
+
+``ket(i, j, ...)`` is the ket :math:`|i, j, \\ldots\\rangle` and ``bra(...)``
+the corresponding bra. Each argument is a slot for one degree of freedom;
+``None`` leaves a slot unspecified, so that ``ket(1, None)`` and
+``ket(None, 2)`` refer to different factors of a product space. In operator
+products:
+
+* bras and kets commute with all other operators and are moved to the right;
+* :math:`\\langle b|k\\rangle` is evaluated as a product of Kronecker deltas
+  if the same slots are specified in both;
+* adjacent kets (or bras) that specify different slots are combined,
+  ``ket(1, None)*ket(None, 2) == ket(1, 2)``, and so are operators
+  :math:`|k_1\\rangle\\langle b_1|\\, |k_2\\rangle\\langle b_2|` that act on
+  different slots.
+
+States that contain kets are represented in the operator form, as products
+of creation operators and kets; their matrices are computed with
+``matrixrepresentationop`` and ``makematricesbzop``.
+"""
+
+from __future__ import annotations
+
+import sympy as sp
+from sympy import S
+
+from .core import KET, SPIN, Expr, Op, Orbital, Species, as_expr
+from .fock import mergebasis
+from .ops import (VMV, spinmatrixM, spinmatrixP, spinmatrixX, spinmatrixY, spinmatrixZ)
+
+__all__ = [
+    "ket", "bra", "spinket", "spinbra", "spinketbraX", "spinketbraY", "spinketbraZ",
+    "spinketbraP", "spinketbraM", "spinketbraI", "spinketbraOPS", "spinketbraXYZ",
+    "spinketbraspinspin", "spinbasis", "basistensorproduct", "directproductbasis",
+    "QSZaddspinket", "spinketbrarules", "ketbratensorproduct",
+    "phononbasis", "phononnumber", "phononplus", "phononminus", "phononx", "phononid",
+    "transformtoPH",
+]
+
+_KET = Species("ket", KET)
+
+
+def ket(*slots):
+    """The ket :math:`|i, j, \\ldots\\rangle`; ``None`` marks an unspecified slot."""
+    return Expr._raw({(Op(_KET, 0, slots),): S.One})
+
+
+def bra(*slots):
+    """The bra :math:`\\langle i, j, \\ldots|`."""
+    return Expr._raw({(Op(_KET, 1, slots),): S.One})
+
+
+def _build(fn, value, pos):
+    return fn(*[value if p else None for p in pos])
+
+
+def _spin(s):
+    s = sp.nsimplify(sp.sympify(s))
+    if not (s.is_number and s >= 0 and (2 * s).is_Integer):
+        raise ValueError(f"the spin {s} must be an integer or a half-integer")
+    return s
+
+
+def _projections(s):
+    return [s - k for k in range(int(2 * s) + 1)]
+
+
+def spinket(s, pos=(1,)):
+    """Kets :math:`|m\\rangle`, m = s, ..., -s, of a spin s. ``pos`` is a
+    list of 0 and 1 that selects the slot of the spin, e.g. ``(0, 1)`` for
+    the second of two slots."""
+    return [_build(ket, m, pos) for m in _projections(_spin(s))]
+
+
+def spinbra(s, pos=(1,)):
+    """Bras :math:`\\langle m|`, m = s, ..., -s, of a spin s."""
+    return [_build(bra, m, pos) for m in _projections(_spin(s))]
+
+
+def _spinketbra(matrix, s, pos):
+    s = _spin(s)
+    return VMV(spinket(s, pos), matrix(s).tolist(), spinbra(s, pos))
+
+
+def spinketbraX(s, pos=(1,)):
+    """:math:`S^x` of a spin s in the bra-ket representation."""
+    return _spinketbra(spinmatrixX, s, pos)
+
+
+def spinketbraY(s, pos=(1,)):
+    return _spinketbra(spinmatrixY, s, pos)
+
+
+def spinketbraZ(s, pos=(1,)):
+    return _spinketbra(spinmatrixZ, s, pos)
+
+
+def spinketbraP(s, pos=(1,)):
+    """:math:`S^+` of a spin s in the bra-ket representation."""
+    return _spinketbra(spinmatrixP, s, pos)
+
+
+def spinketbraM(s, pos=(1,)):
+    return _spinketbra(spinmatrixM, s, pos)
+
+
+def spinketbraI(s, pos=(1,)):
+    """Identity operator of a spin s in the bra-ket representation."""
+    return _spinketbra(lambda x: sp.eye(int(2 * x) + 1), s, pos)
+
+
+def spinketbraOPS(s, pos=(1,)):
+    """The operators :math:`(S^x, S^y, S^z, S^+, S^-)` of a spin s."""
+    return [f(s, pos) for f in (spinketbraX, spinketbraY, spinketbraZ, spinketbraP,
+                                spinketbraM)]
+
+
+def spinketbraXYZ(s, pos=(1,)):
+    return [f(s, pos) for f in (spinketbraX, spinketbraY, spinketbraZ)]
+
+
+def spinketbraspinspin(spins):
+    """:math:`\\mathbf{S}_1 \\cdot \\mathbf{S}_2` of two spins ``(s1, s2)`` in
+    the first and the second slot."""
+    s1, s2 = spins
+    a = spinketbraXYZ(s1, (1, 0))
+    b = spinketbraXYZ(s2, (0, 1))
+    return sum((x * y for x, y in zip(a, b)), Expr(0)).expand()
+
+
+def basistensorproduct(bz1, bz2, qnfn=None):
+    """Tensor product of two bases in operator form: all products of the
+    states, with the quantum numbers ``qnfn(qn1, qn2)`` (default: the
+    concatenation of the two tuples). Subspaces with equal quantum numbers
+    are merged."""
+    if qnfn is None:
+        def qnfn(q1, q2):
+            return tuple(q1) + tuple(q2)
+    return mergebasis([(tuple(qnfn(q1, q2)), [as_expr(a) * as_expr(b) for a in v1 for b in v2])
+                       for q1, v1 in bz1 for q2, v2 in bz2])
+
+
+def directproductbasis(bz1, bz2, qnfn=None):
+    """As :func:`basistensorproduct`, without merging the subspaces."""
+    if qnfn is None:
+        def qnfn(q1, q2):
+            return tuple(q1) + tuple(q2)
+    return [(tuple(qnfn(q1, q2)), [as_expr(a) * as_expr(b) for a in v1 for b in v2])
+            for q1, v1 in bz1 for q2, v2 in bz2]
+
+
+def spinbasis(s, pos=(1,)):
+    """Basis of one spin, ``[((m,), [ket(m)]), ...]`` with m = s, ..., -s, or
+    of several spins ``[s1, s2, ...]`` (one slot each), with the subspaces
+    labelled by the total :math:`S^z` in increasing order."""
+    if isinstance(s, (list, tuple)):
+        n = len(s)
+        if n == 1:
+            return spinbasis(s[0])
+        bases = [spinbasis(x, tuple(int(i == k) for i in range(n))) for k, x in enumerate(s)]
+        res = bases[0]
+        for b in bases[1:]:
+            res = basistensorproduct(res, b, lambda q1, q2: (q1[0] + q2[0],))
+        return res
+    s = _spin(s)
+    return [((m,), [_build(ket, m, pos)]) for m in _projections(s)]
+
+
+def QSZaddspinket(bz, spins):
+    """Add the kets of one or several spins to a basis with the quantum
+    numbers (Q, Sz) in operator form (e.g. from ``qszbasis``); the
+    projections of the spins are added to Sz."""
+    spinbz = spinbasis(list(spins) if isinstance(spins, (list, tuple)) else spins)
+    return basistensorproduct(spinbz, bz, lambda q1, q2: (q2[0], q2[-1] + q1[0]))
+
+
+def spinketbrarules(sites):
+    """Rules that replace the spin operators of the listed sites
+    ``[S(1), S(2), ...]`` by their bra-ket representation, for use with
+    ``replaceops``; site k corresponds to the k-th slot of the kets of
+    ``spinbasis([s1, s2, ...])`` and ``QSZaddspinket``. Each operator
+    includes the identity of the other slots."""
+    sites = list(sites)
+    for x in sites:
+        if not (isinstance(x, Orbital) and x.species.kind == SPIN):
+            raise TypeError(f"{x!r} is not a spin site such as S(1)")
+        if x.species.size is None or not x.species.size.is_number:
+            raise ValueError(f"the spin {x.species.name} needs a declared numerical size")
+    n = len(sites)
+    sizes = [x.species.size for x in sites]
+
+    def pos(k):
+        return tuple(int(i == k) for i in range(n))
+    rules = {}
+    for k, x in enumerate(sites):
+        ident = Expr(1)
+        for l in range(n):
+            if l != k:
+                ident = ident * spinketbraI(sizes[l], pos(l))
+        for t, op in enumerate(spinketbraOPS(sizes[k], pos(k)), start=1):
+            key = Expr._raw({(Op(x.species, 0, x.idx + (t,)),): S.One})
+            rules[key] = (op * ident).expand()
+    return rules
+
+
+def _width(x):
+    return max([0] + [len(o.idx) for s in as_expr(x).terms for o in s if o.sp.kind == KET])
+
+
+def _pad(x, left, right):
+    res = Expr(0)
+    for s, c in as_expr(x).terms.items():
+        ops = tuple(Op(o.sp, o.t, (None,) * left + o.idx + (None,) * right)
+                    if o.sp.kind == KET else o for o in s)
+        res = res + Expr._from_string(ops, c)
+    return res
+
+
+def ketbratensorproduct(*xs):
+    """Tensor product of operator expressions written with bras and kets:
+    the slots of each further factor are appended to those of the preceding
+    ones."""
+    res = as_expr(xs[0])
+    for x in xs[1:]:
+        w1, w2 = _width(res), _width(x)
+        res = _pad(res, 0, w2) * _pad(x, w1, 0)
+    return res
+
+
+# --- phonons with a cutoff -------------------------------------------------------------
+
+def _cutoffs(nph):
+    return [int(n) for n in nph] if isinstance(nph, (list, tuple)) else None
+
+
+def phononbasis(nph):
+    """Kets :math:`|n\\rangle`, n = 0, ..., nph, of an oscillator with at most
+    ``nph`` quanta, or :math:`|n_1, n_2, \\ldots\\rangle` for a list of cutoffs."""
+    cut = _cutoffs(nph)
+    if cut is None:
+        return [ket(i) for i in range(int(nph) + 1)]
+    res = [()]
+    for n in cut:
+        res = [r + (i,) for r in res for i in range(n + 1)]
+    return [ket(*r) for r in res]
+
+
+def _mode(single, i, cutoffs):
+    cut = _cutoffs(cutoffs)
+    if not (isinstance(i, int) and 1 <= i <= len(cut)):
+        raise ValueError(f"the mode index {i} must be an integer from 1 through {len(cut)}")
+    return ketbratensorproduct(*[single(n) if k == i else phononid(n)
+                                 for k, n in enumerate(cut, start=1)])
+
+
+def phononid(nph):
+    """Identity operator of an oscillator with the cutoff ``nph``."""
+    return sum((ket(i) * bra(i) for i in range(int(nph) + 1)), Expr(0))
+
+
+def phononnumber(*args):
+    """Number operator of an oscillator, ``phononnumber(nph)``, or of the
+    mode i of several, ``phononnumber(i, [nph1, nph2, ...])``."""
+    if len(args) == 2:
+        return _mode(phononnumber, *args)
+    return sum((i * ket(i) * bra(i) for i in range(int(args[0]) + 1)), Expr(0))
+
+
+def phononplus(*args):
+    """Raising operator :math:`a^\\dagger` within the cutoff."""
+    if len(args) == 2:
+        return _mode(phononplus, *args)
+    return sum((sp.sqrt(i + 1) * ket(i + 1) * bra(i) for i in range(int(args[0]))), Expr(0))
+
+
+def phononminus(*args):
+    """Lowering operator :math:`a` within the cutoff."""
+    if len(args) == 2:
+        return _mode(phononminus, *args)
+    return sum((sp.sqrt(i) * ket(i - 1) * bra(i) for i in range(1, int(args[0]) + 1)), Expr(0))
+
+
+def phononx(*args):
+    """Displacement operator :math:`a^\\dagger + a` within the cutoff."""
+    return phononplus(*args) + phononminus(*args)
+
+
+def transformtoPH(bz, cutoffs):
+    """Direct product of a basis in operator form with the phonon basis
+    ``phononbasis(cutoffs)``; the quantum numbers are kept."""
+    kets = phononbasis(cutoffs)
+    return mergebasis([(qn, [as_expr(v) * k for v in vecs]) for k in kets for qn, vecs in bz])
