@@ -131,7 +131,8 @@ electron on each site:
 ## Documentation
 
 The guide is in [`docs`](docs/index.md); every example in it is run by the
-test suite.
+test suite. The HTML version, with the API reference, is at
+<https://rokzitko.github.io/pysneg/>.
 
 | Page | Contents |
 |---|---|
@@ -160,8 +161,10 @@ finite temperature, BCS mean-field theory and tight-binding bands
 models, equations of motion and the Lindblad equation (advanced).
 
 All public functions have docstrings, the most frequently used ones with a
-short example; `help(hop)` shows one in an interactive session. The API reference is
-generated from them together with the HTML version of the guide:
+short example; `help(hop)` shows one in an interactive session. The
+[API reference](https://rokzitko.github.io/pysneg/api/) is generated from
+them together with the HTML version of the guide. To build the pages
+locally:
 
 ```
 pip install -e ".[docs]"
