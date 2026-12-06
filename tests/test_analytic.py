@@ -2426,3 +2426,323 @@ def test_exponentials_with_symbolic_sums(ns):
     assert sum(a(AN, k), k) * e == z * e + e * sum(a(AN, k), k)
     assert sum(a(AN, k), k) * e * VACUUM == z * e * VACUUM
     assert conj(exp(I * x * H)) == exp(-I * x * H)
+
+
+# --- recognition of named operators (SnegSimplify) ---------------------------------
+
+def _heldnames(r):
+    return {h.name: h for h in sp.sympify(r).atoms(HeldOperator)}
+
+
+def _sameheld(r, expected):
+    """Compare the result of SnegSimplify with a dict {name or product of
+    names: coefficient}."""
+    h = _heldnames(r)
+    ref = 0
+    for names, c in expected.items():
+        assert all(n in h for n in names.split("*")), f"{names} not in {r}"
+        ref = ref + c * sp.Mul(*[h[n] for n in names.split("*")])
+    return sp.expand(r - ref) == 0
+
+
+def test_snegsimplify_recognises_named_operators(ns):
+    c, d, f, a = ns["c"], ns["d"], ns["f"], ns["a"]
+    t, U, eps, J, x, y, z = (ns[n] for n in "t U eps J x y z".split())
+    HH = ns["HH"]
+    r = SnegSimplify(HH)
+    assert _sameheld(r, {"hop(c(1), c(2))": -t, "hubbard(c(1))": U, "hubbard(c(2))": U,
+                         "number(c(1))": eps, "number(c(2))": eps})
+    assert releasehold(r) == HH
+    cases = [
+        (J * spinspin(c(1), c(2)), {"spinspin(c(1), c(2))": J}),
+        (J * spinspin(c(1), c(2)) + x * chargecharge(c(1), c(2)),
+         {"spinspin(c(1), c(2))": J, "chargecharge(c(1), c(2))": x}),
+        # the exchange interaction of the t-J model
+        (J * (spinspin(c(1), c(2)) - chargecharge(c(1), c(2)) / 4),
+         {"spinspin(c(1), c(2))": J, "chargecharge(c(1), c(2))": -J / 4}),
+        (x * spinspin(c(1), d()), {"spinspin(c(1), d())": x}),
+        (y * spinz(c(1)) + x * spinx(c(1)), {"spinz(c(1))": y, "spinx(c(1))": x}),
+        (number(c(1), UP) - number(c(1), DO), {"spinz(c(1))": 2}),
+        (2 * I * spiny(c(1)), {"spiny(c(1))": 2 * I}),
+        (x * spinx(c(1)) + y * spiny(c(1)), {"spinx(c(1))": x, "spiny(c(1))": y}),
+        (spinplus(c(1)) + 3 * spinminus(c(1)), {"spinplus(c(1))": 1, "spinminus(c(1))": 3}),
+        (z * spinminus(c(1)), {"spinminus(c(1))": z}),
+        (2 * number(c(1), UP) + 3 * number(c(1), DO),
+         {"number(c(1), UP)": 2, "number(c(1), DO)": 3}),
+        # level energy and Zeeman term
+        (eps * number(c(1)) + x * spinz(c(1)), {"number(c(1))": eps, "spinz(c(1))": x}),
+        (eps * number(f(1)) + t * hop(f(1), f(2)) + x * number(a()),
+         {"number(f(1))": eps, "hop(f(1), f(2))": t, "number(a())": x}),
+        (z * hop(c(1), c(2), UP), {"hop(c(1), c(2), UP)": z}),
+        (x * hop(c(1), d()), {"hop(c(1), d())": x}),
+        (y * twohop(c(1), c(2)), {"twohop(c(1), c(2))": y}),
+        (spinz(c(1)) * spinz(c(2)), {"spinz(c(1))*spinz(c(2))": 1}),
+        (spinx(c(1)) * spinx(c(2)) + spiny(c(1)) * spiny(c(2)),
+         {"spinx(c(1))*spinx(c(2))": 1, "spiny(c(1))*spiny(c(2))": 1}),
+        (spinplus(c(1)) * spinminus(c(2)) + spinminus(c(1)) * spinplus(c(2)),
+         {"spinx(c(1))*spinx(c(2))": 2, "spiny(c(1))*spiny(c(2))": 2}),
+        # XXZ exchange
+        (J * (spinx(c(1)) * spinx(c(2)) + spiny(c(1)) * spiny(c(2))) + x * spinz(c(1)) * spinz(c(2)),
+         {"spinx(c(1))*spinx(c(2))": J, "spiny(c(1))*spiny(c(2))": J, "spinz(c(1))*spinz(c(2))": x}),
+        (number(c(1), UP) * number(c(2), DO) + number(c(1), DO) * number(c(2), UP),
+         {"chargecharge(c(1), c(2))": Rational(1, 2), "spinz(c(1))*spinz(c(2))": -2}),
+        # the forms with the fewest terms
+        (number(c(1), UP) * number(c(2), UP), {"number(c(1), UP)*number(c(2), UP)": 1}),
+        (x * number(c(1)) * number(c(2), DO), {"number(c(1))*number(c(2), DO)": x}),
+        (spinz(c(1)) * spinplus(c(2)), {"spinz(c(1))*spinplus(c(2))": 1}),
+        (spinplus(c(1)) * spinminus(c(2)), {"spinplus(c(1))*spinminus(c(2))": 1}),
+        (number(c(1)) * spinz(c(2)) + spinx(c(1)) * number(c(2)),
+         {"number(c(1))*spinz(c(2))": 1, "spinx(c(1))*number(c(2))": 1}),
+    ]
+    for e, expected in cases:
+        r = SnegSimplify(e)
+        assert _sameheld(r, expected), (e, r)
+        assert set(_heldnames(r)) == {n for names in expected for n in names.split("*")}, r
+        assert releasehold(r) == e
+    # a scalar part is kept; lists are mapped
+    assert SnegSimplify(3 + x + number(c(1))) - 3 - x == _heldnames(SnegSimplify(number(c(1))))["number(c(1))"]
+    assert SnegSimplify(Expr(5)) == 5 and SnegSimplify(Expr(0)) == 0 and SnegSimplify(x) == x
+    assert [str(u) for u in SnegSimplify([number(c(1)), hubbard(c(2))])] == ["number(c(1))", "hubbard(c(2))"]
+    assert str(SnegSimplify(HH)) == ("U*(hubbard(c(1)) + hubbard(c(2))) + eps*(number(c(1)) + number(c(2)))"
+                                     " - t*hop(c(1), c(2))")
+    assert sp.latex(SnegSimplify(-t * hop(c(1), c(2)) + x * number(c(1), UP))) == (
+        r"- t \mathrm{hop}\left(c_{1}, c_{2}\right) + x \mathrm{number}\left(c_{1}, \uparrow\right)")
+    assert str(SnegFullSimplify((sp.sin(x) ** 2 + sp.cos(x) ** 2) * hop(c(1), c(2)))) == "hop(c(1), c(2))"
+
+
+def test_snegsimplify_keeps_unrecognised_terms(ns):
+    c, cs, g, S, x, z = ns["c"], ns["cs"], ns["g"], ns["S"], ns["x"], ns["z"]
+    sz = ns["sz"]
+    cases = [
+        # hopping with different amplitudes in the two directions
+        (1 + 2 * I) * c(CR, 1, UP) * c(AN, 2, UP) + (1 - 2 * I) * c(CR, 2, UP) * c(AN, 1, UP),
+        c(CR, 1, UP) * c(AN, 2, DO) + c(CR, 2, DO) * c(AN, 1, UP),
+        # operators on three and four orbitals
+        c(CR, 1, UP) * c(CR, 2, UP) * c(AN, 3, UP) * c(AN, 4, UP),
+        number(c(1)) * number(c(2)) * number(c(3)),
+        # operators referred to the Fermi sea, spin operators, a vacuum state
+        number(cs(1)) + number(cs(-1)) + hop(cs(1), cs(2)),
+        x * S(1, sz) + c(CR, 1, UP) + c(AN, 1, UP),
+        c(CR, 1, UP) * c(CR, 2, DO) * VACUUM,
+        c(CR, 1, UP) * c(CR, 1, DO) + z * c(AN, 1, DO) * c(AN, 1, UP),
+    ]
+    for e in cases:
+        r = SnegSimplify(e)
+        assert releasehold(r) == e
+        assert all(h.value.terms.keys() <= e.terms.keys() for h in _heldnames(r).values()), r
+    # mixtures: the recognised part is named, the rest is kept
+    e = number(c(1)) + c(CR, 1, UP) * c(AN, 2, UP) + x * hubbard(c(2)) + x * number(cs(1))
+    r = SnegSimplify(e)
+    assert {"number(c(1))", "hubbard(c(2))", "c(CR, 1, UP)*c(AN, 2, UP)"} <= set(_heldnames(r))
+    assert releasehold(r) == e
+    # fermions with spin 3/2: occupation numbers and hopping
+    e = number(g(1)) + 2 * number(g(2), Rational(3, 2)) + x * hop(g(1), g(2))
+    r = SnegSimplify(e)
+    assert set(_heldnames(r)) == {"number(g(1))", "number(g(2), 3/2)", "hop(g(1), g(2))"}
+    assert releasehold(r) == e
+
+
+def test_snegsimplify_round_trip(ns):
+    c, d = ns["c"], ns["d"]
+    rng = random.Random(20261206)
+    orbs = [c(1), c(2), d(), d(3)]
+    one = [number, spinx, spiny, spinz, spinplus, spinminus, hubbard,
+           lambda o: number(o, UP), lambda o: number(o, DO)]
+    two = [hop, twohop, spinspin, chargecharge, lambda p, q: hop(p, q, UP),
+           lambda p, q: spinz(p) * spinz(q), lambda p, q: spinplus(p) * number(q, DO),
+           lambda p, q: p(CR, UP) * q(AN, DO), lambda p, q: number(p) * q(CR, UP) * q(CR, DO),
+           lambda p, q: spinx(p) * spiny(q), lambda p, q: p(CR, UP) * p(CR, DO) * q(AN, DO) * q(AN, UP)]
+    syms = [ns["x"], ns["y"], ns["z"], ns["t"]]
+    for trial in range(60):
+        e = Expr(rng.choice([0, 1, ns["U"]]))
+        for _ in range(rng.randint(1, 6)):
+            coeff = Rational(rng.randint(-6, 6), rng.randint(1, 4)) * rng.choice(syms + [1, I])
+            if rng.random() < 0.4:
+                e = e + coeff * rng.choice(one)(rng.choice(orbs))
+            else:
+                p, q = rng.sample(orbs, 2)
+                e = e + coeff * rng.choice(two)(p, q)
+        r = SnegSimplify(e)
+        assert releasehold(r).equals(e), (trial, e, r)
+        # products and powers of held expressions are evaluated in order
+        if trial < 10:
+            assert releasehold(r * r).equals(e * e)
+            assert releasehold(r ** 2 - 2 * r).equals(e * e - 2 * e)
+
+
+def test_snegsimplify_inexact_coefficients(ns):
+    c = ns["c"]
+    e = (-0.7 * hop(c(1), c(2)) + 1.3 * hubbard(c(1)) + 0.1 * spinspin(c(1), c(2))
+         + 0.37 * chargecharge(c(1), c(2)) + 0.3 * spinz(c(1)) - 0.123 * spinx(c(2)) + 0.7 * spiny(c(2)))
+    r = SnegSimplify(e)
+    assert set(_heldnames(r)) == {"hop(c(1), c(2))", "hubbard(c(1))", "spinspin(c(1), c(2))",
+                                  "chargecharge(c(1), c(2))", "spinz(c(1))", "spinx(c(2))", "spiny(c(2))"}
+    h = _heldnames(r)
+    assert abs(sp.expand(r).coeff(h["spinspin(c(1), c(2))"]) - 0.1) < 1e-12
+    assert abs(sp.expand(r).coeff(h["spiny(c(2))"]) - 0.7) < 1e-12
+    diff = releasehold(r) - e
+    assert all(abs(complex(v)) < 1e-12 for v in diff.terms.values())
+
+
+def test_snegsimplify_symbolic_sums(ns):
+    c, d, k, q, eps, U, J, x = (ns[n] for n in "c d k q eps U J x".split())
+    epsf, vf = ns["epsf"], ns["vf"]
+    sigma = sp.Symbol("sigma")
+    # single-impurity Anderson model
+    H = (eps * number(d()) + U * hubbard(d()) + sum(epsf(k) * number(c(k)), k)
+         + sum(vf(k) * hop(c(k), d()), k))
+    r = SnegSimplify(H)
+    assert str(r) == ("U*hubbard(d()) + eps*number(d())"
+                      " + sum(epsf(k)*number(c(k)) + vf(k)*hop(c(k), d()), [k])")
+    assert releasehold(r) == H
+    (s,) = r.atoms(HeldSum)
+    assert s.bound == (k,) and s.free_symbols == set()
+    # a factor that does not depend on the summation index is moved out
+    r = SnegSimplify(sum(eps * number(c(k)), k))
+    assert str(r) == "eps*sum(number(c(k)), [k])"
+    assert releasehold(r) == sum(eps * number(c(k)), k)
+    # Kondo exchange, sums over two momenta and over the spin projection
+    e = sum(J * spinspin(c(k), d()), k)
+    assert str(SnegSimplify(e)) == "J*sum(spinspin(c(k), d()), [k])"
+    e = sum(c(CR, k, sigma) * c(AN, k, sigma), k, sigma)
+    assert str(SnegSimplify(e)) == "sum(number(c(k), sigma), [k, sigma])"
+    assert releasehold(SnegSimplify(e)) == e
+    e = sum(x * spinz(c(k)) * spinz(c(q)), k, q) + sum(vf(k) * c(CR, k, UP) * d(AN, DO), k)
+    r = SnegSimplify(e)
+    assert releasehold(r) == e
+    assert len(r.atoms(HeldSum)) == 2
+    assert sp.latex(SnegSimplify(sum(epsf(k) * number(c(k)), k))) == (
+        r"\sum_{k} \operatorname{epsf}{\left(k \right)} \mathrm{number}\left(c_{k}\right)")
+    # a sum of scalars, and expressions that are not results of SnegSimplify
+    assert releasehold(sum(epsf(k), k) * SnegSimplify(number(c(1)))) == sum(epsf(k), k) * number(c(1))
+    assert releasehold(x) == x and releasehold(number(c(1))) == number(c(1))
+    with pytest.raises(TypeError):
+        releasehold(sp.exp(SnegSimplify(number(c(1)))))
+
+
+def test_snegsimplify_symbolic_orbital_indices(ns):
+    c, d, f, k, q, k1, t, U, J, x = (ns[n] for n in "c d f k q k1 t U J x".split())
+    R, a1 = ns["R"], ns["a1"]
+    Jf = sp.Function("Jf")
+    # Two orbitals of one family with symbolic indices: the products contain
+    # terms with delta(k, q), which belong to the named operators.
+    e = J * spinspin(c(k), c(q))
+    assert any(u.has(KroneckerDelta) for u in e.terms.values())
+    r = SnegSimplify(e)
+    assert str(r) == "J*spinspin(c(k), c(q))" and releasehold(r) == e
+    assert releasehold(r).subs({k: 1, q: 1}) == J * spinspin(c(1), c(1))
+    for e, text in [
+        (chargecharge(c(k), c(q)), "chargecharge(c(k), c(q))"),
+        (spinz(c(k)) * spinz(c(q)), "spinz(c(k))*spinz(c(q))"),
+        (J * spinspin(c(k), c(q)) + x * hop(c(k), c(q)), "J*spinspin(c(k), c(q)) + x*hop(c(k), c(q))"),
+        (twohop(c(k), c(q)) + U * hubbard(c(k)), "U*hubbard(c(k)) + twohop(c(k), c(q))"),
+        # lattice sums: Hubbard and Heisenberg models
+        (sum(-t * hop(c(R), c(R + a1)) + U * hubbard(c(R)), R),
+         "sum(U*hubbard(c(R)) - t*hop(c(R), c(R + a1)), [R])"),
+        (sum(J * spinspin(c(R), c(R + a1)), R), "J*sum(spinspin(c(R), c(R + a1)), [R])"),
+        # sums over two indices with different names
+        (sum(J * spinspin(c(k), c(q)), k, q), "J*sum(spinspin(c(k), c(q)), [k, q])"),
+        (sum(Jf(k, q) * spinspin(c(k), c(q)), k, q), "sum(Jf(k, q)*spinspin(c(k), c(q)), [k, q])"),
+        (sum(Jf(k - q) * spinz(c(k)) * spinz(c(q)), k, q), "sum(Jf(k - q)*spinz(c(k))*spinz(c(q)), [k, q])"),
+        (sum(t * hop(c(k), c(q)), k, q), "t*sum(hop(c(k), c(q)), [k, q])"),
+        (sum(Jf(k, q) * hop(f(k), f(q)), k, q), "sum(Jf(k, q)*hop(f(k), f(q)), [k, q])"),
+        (sum(x * number(c(k), UP) * number(c(q), DO), k, q), "x*sum(number(c(k), UP)*number(c(q), DO), [k, q])"),
+        (sum(x * spinplus(c(k)) * spinminus(c(q)), k, q), "x*sum(spinplus(c(k))*spinminus(c(q)), [k, q])"),
+        (sum(J * spinspin(c(k), d(q)), k, q), "J*sum(spinspin(c(k), d(q)), [k, q])"),
+        (sum(x * chargecharge(c(k), c(q)), k, q) + sum(number(c(k)), k),
+         "x*sum(chargecharge(c(k), c(q)), [k, q]) + sum(number(c(k)), [k])"),
+        # sums over two equivalent indices are symmetric in them
+        (sum(J * spinspin(c(k), c(k1)), k, k1), "J*sum(spinspin(c(k), c(k1)), [k, k1])"),
+        (sum(Jf(k, k1) * spinspin(c(k), c(k1)), k, k1),
+         "sum((Jf(k, k1)/2 + Jf(k1, k)/2)*spinspin(c(k), c(k1)), [k, k1])"),
+        (sum(t * hop(c(k), c(k1)), k, k1), "t*sum(hop(c(k), c(k1)), [k, k1])"),
+        (sum(x * twohop(c(k), c(k1)), k, k1), "x*sum(twohop(c(k), c(k1)), [k, k1])"),
+        (sum(x * number(c(k)) * number(c(k1)), k, k1) + sum(number(c(k)), k),
+         "x*sum(chargecharge(c(k), c(k1)), [k, k1]) + sum(number(c(k)), [k])"),
+    ]:
+        r = SnegSimplify(e)
+        assert str(r) == text
+        assert releasehold(r) == e
+    # the identity holds in all cases, whichever form is chosen
+    for e in [sum(x * spinplus(c(k)) * spinz(c(k1)), k, k1),
+              sum(x * spinplus(c(k)) * spinminus(c(k1)), k, k1),
+              sum(x * number(c(k), UP) * number(c(k1), DO), k, k1),
+              sum(Jf(k, k1) * c(CR, k, UP) * c(AN, k1, UP), k, k1),
+              sum(sum(J * spinspin(c(k), c(q)), k), q) - Rational(3, 4) * J * sum(number(c(k)), k),
+              sum(Jf(k, k1, q) * spinspin(c(k), c(k1)) * number(d(q)), k, k1, q)]:
+        assert releasehold(SnegSimplify(e)) == e
+
+
+# --- further tools for symbolic sums ---------------------------------------------------
+
+def test_sum_index_names_and_lists(ns):
+    c, k, q, k1, k2, x, t = (ns[n] for n in "c k q k1 k2 x t".split())
+    epsf, vf, kk, pp = ns["epsf"], ns["vf"], ns["kk"], ns["pp"]
+    i, i1 = snegfreeindexes("i i1")   # indices of the same kind as k and q
+    # standard names: sums that differ in the names of the indices become equal
+    A = sum(c(CR, k, UP) * c(AN, k, UP), k)
+    B = sum(c(CR, q, UP) * c(AN, q, UP), q)
+    assert A != B
+    assert sumAbstractIndex(A, "i") == sumAbstractIndex(B, "i") == sum(c(CR, i, UP) * c(AN, i, UP), i)
+    assert sumAbstractIndex(A - B, i) == 0
+    e = sum(epsf(k) * vf(q) * c(CR, k, UP) * c(AN, q, UP), k, q)
+    assert sumAbstractIndex(e, "i") == sum(epsf(i) * vf(i1) * c(CR, i, UP) * c(AN, i1, UP), i, i1)
+    # sums of scalars, also inside the coefficients
+    assert sumAbstractIndex(sum(epsf(k), k) - sum(epsf(q), q), "i") == 0
+    assert sumAbstractIndex(sum(epsf(k), k) * sum(vf(q) * number(c(q)), q)
+                            - sum(epsf(q), q) * sum(vf(k) * number(c(k)), k), "i") == 0
+    assert sumAbstractIndex(sum(epsf(k) * vf(q, x), k), "i") == sum(epsf(i) * vf(q, x), i)
+    # a free symbol with the standard name is not captured
+    assert sumAbstractIndex(sum(vf(k, i), k), "i") == sum(vf(i1, i), i1)
+    # the kind of an index is kept
+    r = sumAbstractIndex(sum(number(c(kk), UP), kk), "i")
+    (s,) = r.terms
+    assert momentumindexQ(s[0].idx[0]) and s[0].idx[0].name == "i"
+    assert sumAbstractIndex(x * number(c(1)), "i") == x * number(c(1))
+    assert sumAbstractIndex([A, 3], "i") == [sumAbstractIndex(A, "i"), 3]
+    with pytest.raises(TypeError):
+        sumAbstractIndex(A, "i1")
+    # naming the indices
+    assert sumNameIndex(sumAbstractIndex(A, "i"), "i", [q]) == B
+    assert sumNameIndex(sumAbstractIndex(e, "i"), "i", [q, k]) == sum(
+        epsf(q) * vf(k) * c(CR, q, UP) * c(AN, k, UP), k, q)
+    assert sumNameIndex(sumAbstractIndex(e, "i"), "i", ["k1", "k2"]) == sum(
+        epsf(k1) * vf(k2) * c(CR, k1, UP) * c(AN, k2, UP), k1, k2)
+    assert sumNameIndex(sumAbstractIndex(sum(epsf(k), k), "i"), "i", ["q"]) == sum(epsf(q), q)
+    assert sumNameIndex(A, "i", [q]) == A
+    with pytest.raises(ValueError):
+        sumNameIndex(sum(vf(i, q) * number(c(i)), i), "i", [q])
+    # lists
+    assert sumThread([c(CR, k, UP), x * c(AN, k, UP), epsf(k)], k) == [
+        sum(c(CR, k, UP), k), sum(x * c(AN, k, UP), k), sum(epsf(k), k)]
+    assert sumThread(([number(c(k))], epsf(k)), k) == ([sum(number(c(k)), k)], sum(epsf(k), k))
+    assert sumThread(sp.Matrix([[epsf(k), 1]]), k) == sp.Matrix([[sum(epsf(k), k), sum(1, k)]])
+    assert sumThread(number(c(k)), k) == sum(number(c(k)), k)
+    H = x * number(c(1)) + t * hop(c(1), c(2)) + A + 3 + t
+    parts = sum2list(H)
+    assert len(parts) == 8 and all(len(p.terms) == 1 for p in parts)
+    assert sum(parts, Expr(0)) == H
+    assert sum2list(x + t + 3) == list(sp.Add.make_args(x + t + 3)) and sum2list(x) == [x]
+    assert sum2list(Expr(0)) == [0]
+
+
+def test_separable_sums_and_kronecker_deltas(ns):
+    c, k, q, k1, k2, x, y = (ns[n] for n in "c k q k1 k2 x y".split())
+    epsf, vf = ns["epsf"], ns["vf"]
+    # sums of products of factors with separate indices are products of sums
+    e = sum(epsf(k) * vf(q), k, q)
+    assert e == sum(epsf(k), k) * sum(vf(q), q) == FactorSeparableSumCustom(e)
+    raw = ScalarSum._raw(epsf(k) * vf(q) * vf(k1, k2), (k, q, k1, k2))
+    assert raw != e * sum(vf(k1, k2), k1, k2)
+    assert FactorSeparableSumCustom(raw) == e * sum(vf(k1, k2), k1, k2)
+    assert FactorSeparableSumCustom(raw * number(c(1))) == e * sum(vf(k1, k2), k1, k2) * number(c(1))
+    assert FactorSeparableSumCustom([raw, x]) == [e * sum(vf(k1, k2), k1, k2), x]
+    assert FactorSeparableSumCustom(sum(epsf(k) * number(c(q)), k, q)) == sum(epsf(k), k) * sum(number(c(q)), q)
+    # Kronecker deltas
+    e = sum(KroneckerDelta(k, q) * c(CR, k, UP) * c(AN, q, UP)
+            + x * KroneckerDelta(k, q) * c(CR, q, DO) * c(AN, k, DO), k, q)
+    assert sumCollectSimplifyKD(e) == sum(number(c(k), UP) + x * number(c(k), DO), k)
+    th = sp.Heaviside
+    assert FullSimplifyKD(KroneckerDelta(k, q) * th(k) * th(-q) + th(k) + th(-k)) == 1
+    assert FullSimplifyKD(x * KroneckerDelta(k, q) ** 2 + y * KroneckerDelta(k, q)) == (x + y) * KroneckerDelta(k, q)
+    assert FullSimplifyKD(th(k) ** 2 * number(c(1))) == th(k) * number(c(1))

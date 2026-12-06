@@ -4426,6 +4426,58 @@
    "id": "no-33",
    "wl": "{vevwick[nc[cn[AN,1,UP], d[AN,1,UP], d[CR,1,UP], cn[CR,1,UP]]], vevwick[nc[d[AN,1,UP], cn[AN,1,UP], d[CR,1,UP], cn[CR,1,UP]]], vevwick[nc[cn[AN,1,UP], cs[CR,k,UP], cs[AN,k,UP], cn[CR,1,UP]]], vevwick[nc[cn[AN,1,UP], cs[AN,-1,UP], cn[CR,1,UP], cs[CR,-1,UP]]], vevwick[nc[cn[AN,1,UP], d[CR,1,UP]]]}",
    "py": "[vevwick(cn(AN,1,UP)*d(AN,1,UP)*d(CR,1,UP)*cn(CR,1,UP)), vevwick(d(AN,1,UP)*cn(AN,1,UP)*d(CR,1,UP)*cn(CR,1,UP)), vevwick(cn(AN,1,UP)*cs(CR,k,UP)*cs(AN,k,UP)*cn(CR,1,UP)), vevwick(cn(AN,1,UP)*cs(AN,-1,UP)*cn(CR,1,UP)*cs(CR,-1,UP)), vevwick(cn(AN,1,UP)*d(CR,1,UP))]"
+  },
+  {
+   "id": "ss-01",
+   "wl": "ReleaseHold[SnegSimplify[#]]& /@ {HH, J spinspin[c[1], c[2]] + x chargecharge[c[1], c[2]], twohop[c[1], c[2]] + x spinx[c[1]] + y spinz[c[2]] + 2 I spiny[c[2]], nc[spinz[c[1]], spinz[d[1]]] + 2 number[c[1], UP] + 3 number[c[1], DO] + z nc[c[CR,1,UP], c[AN,2,DO]], eps number[f[1]] + t hop[f[1], f[2]] + x number[a[]] + y nc[a[CR], a[CR]] + 5, nc[spinx[c[1]], spinx[c[2]]] + nc[spiny[c[1]], spiny[c[2]]] + x nc[number[c[1], UP], number[c[2], UP]] + z hop[c[1], c[2], UP]}",
+   "py": "[releasehold(SnegSimplify(e)) for e in [HH, J*spinspin(c(1), c(2)) + x*chargecharge(c(1), c(2)), twohop(c(1), c(2)) + x*spinx(c(1)) + y*spinz(c(2)) + 2*I*spiny(c(2)), spinz(c(1))*spinz(d(1)) + 2*number(c(1), UP) + 3*number(c(1), DO) + z*c(CR,1,UP)*c(AN,2,DO), eps*number(f(1)) + t*hop(f(1), f(2)) + x*number(a()) + y*a(CR)*a(CR) + 5, spinx(c(1))*spinx(c(2)) + spiny(c(1))*spiny(c(2)) + x*number(c(1), UP)*number(c(2), UP) + z*hop(c(1), c(2), UP)]]"
+  },
+  {
+   "id": "ss-02",
+   "wl": "With[{r = Expand[SnegSimplify[HH]]}, Coefficient[r, #]& /@ {HoldForm[hop[c[1], c[2]]], HoldForm[hubbard[c[1]]], HoldForm[hubbard[c[2]]], HoldForm[number[c[1]]], HoldForm[number[c[2]]]}]",
+   "py": "cf(HH, 'hop(c(1), c(2))', 'hubbard(c(1))', 'hubbard(c(2))', 'number(c(1))', 'number(c(2))')",
+   "py_setup": "def cf(e, *names):\n    r = sp.expand(SnegSimplify(e))\n    out = []\n    for n in names:\n        hs = [[u for u in r.atoms(HeldOperator) if u.name == m] for m in n.split('*')]\n        out.append(r.coeff(sp.Mul(*[h[0] for h in hs])) if all(hs) else 0)\n    return out\n"
+  },
+  {
+   "id": "ss-03",
+   "wl": "{With[{r = Expand[SnegSimplify[J spinspin[c[1], c[2]] - J/4 chargecharge[c[1], c[2]] + x hubbard[c[1]]]]}, Coefficient[r, #]& /@ {HoldForm[spinspin[c[1], c[2]]], HoldForm[chargecharge[c[1], c[2]]], HoldForm[hubbard[c[1]]]}], With[{r = Expand[SnegSimplify[nc[number[c[1], UP], number[c[2], DO]] + nc[number[c[1], DO], number[c[2], UP]]]]}, {Coefficient[r, HoldForm[chargecharge[c[1], c[2]]]], Coefficient[r, nc[HoldForm[spinz[c[1]]], HoldForm[spinz[c[2]]]]]}], With[{r = Expand[SnegSimplify[x spinspin[c[1], d[1]] + y twohop[c[1], c[2]] + z spinx[c[1]]]]}, Coefficient[r, #]& /@ {HoldForm[spinspin[c[1], d[1]]], HoldForm[twohop[c[1], c[2]]], HoldForm[spinx[c[1]]]}]}",
+   "py": "[cf(J*spinspin(c(1), c(2)) - J/4*chargecharge(c(1), c(2)) + x*hubbard(c(1)), 'spinspin(c(1), c(2))', 'chargecharge(c(1), c(2))', 'hubbard(c(1))'), cf(number(c(1), UP)*number(c(2), DO) + number(c(1), DO)*number(c(2), UP), 'chargecharge(c(1), c(2))', 'spinz(c(1))*spinz(c(2))'), cf(x*spinspin(c(1), d(1)) + y*twohop(c(1), c(2)) + z*spinx(c(1)), 'spinspin(c(1), d(1))', 'twohop(c(1), c(2))', 'spinx(c(1))')]",
+   "py_setup": "def cf(e, *names):\n    r = sp.expand(SnegSimplify(e))\n    out = []\n    for n in names:\n        hs = [[u for u in r.atoms(HeldOperator) if u.name == m] for m in n.split('*')]\n        out.append(r.coeff(sp.Mul(*[h[0] for h in hs])) if all(hs) else 0)\n    return out\n"
+  },
+  {
+   "id": "ss-04",
+   "wl": "{ReleaseHold[SnegSimplify[eps number[d[]] + U hubbard[d[]] + sum[epsf[k] number[c[k]], {k}] + sum[vf[k] hop[c[k], d[]], {k}]]], ReleaseHold[SnegSimplify[sum[eps number[c[k]], {k}]]], ReleaseHold[SnegSimplify[sum[J spinspin[c[k], d[]], {k}]]]}",
+   "py": "[releasehold(SnegSimplify(eps*number(d()) + U*hubbard(d()) + sum(epsf(k)*number(c(k)), k) + sum(vf(k)*hop(c(k), d()), k))), releasehold(SnegSimplify(sum(eps*number(c(k)), k))), releasehold(SnegSimplify(sum(J*spinspin(c(k), d()), k)))]"
+  },
+  {
+   "id": "su-01",
+   "wl": "{sumAbstractIndex[sum[number[c[k]], {k}] - sum[number[c[q]], {q}], idx], sumNameIndex[sumAbstractIndex[sum[x nc[c[CR,k,UP], c[AN,q,UP]], {k, q}], idx], idx, {k1, k2}], sumNameIndex[sumAbstractIndex[sum[epsf[k] number[c[k]], {k}], idx], idx, {q}]}",
+   "py": "[sumAbstractIndex(sum(number(c(k)), k) - sum(number(c(q)), q), 'idx'), sumNameIndex(sumAbstractIndex(sum(x*c(CR,k,UP)*c(AN,q,UP), k, q), 'idx'), 'idx', [k1, k2]), sumNameIndex(sumAbstractIndex(sum(epsf(k)*number(c(k)), k), 'idx'), 'idx', [q])]"
+  },
+  {
+   "id": "su-02",
+   "wl": "{FactorSeparableSumCustom[sum[epsf[k] vf[q], {k, q}]], FactorSeparableSumCustom[sum[epsf[k] vf[k] epsf[q], {k, q, k1}]], FactorSeparableSumCustom[sum[epsf[k] epsf[q] vf[k1, k2] vf[k2, q], {k, q, k1, k2}]]}",
+   "py": "[FactorSeparableSumCustom(sum(epsf(k)*vf(q), k, q)), FactorSeparableSumCustom(sum(epsf(k)*vf(k)*epsf(q), k, q, k1)), FactorSeparableSumCustom(sum(epsf(k)*epsf(q)*vf(k1, k2)*vf(k2, q), k, q, k1, k2))]"
+  },
+  {
+   "id": "su-03",
+   "wl": "{FactorSeparableSumCustom[sum[epsf[k] nc[c[CR,q,UP], c[AN,q,UP]], {k, q}]], sumCollectSimplifyKD[sum[KroneckerDelta[k, q] nc[c[CR,k,UP], c[AN,q,UP]] + x KroneckerDelta[k, q] nc[c[CR,q,DO], c[AN,k,DO]], {k, q}]]}",
+   "py": "[FactorSeparableSumCustom(sum(epsf(k)*c(CR,q,UP)*c(AN,q,UP), k, q)), sumCollectSimplifyKD(sum(sp.KroneckerDelta(k, q)*c(CR,k,UP)*c(AN,q,UP) + x*sp.KroneckerDelta(k, q)*c(CR,q,DO)*c(AN,k,DO), k, q))]"
+  },
+  {
+   "id": "su-04",
+   "wl": "sumThread[sum[{nc[c[CR,k,UP], c[AN,k,UP]], x c[CR,k,UP], epsf[k]}, {k}]]",
+   "py": "sumThread([c(CR,k,UP)*c(AN,k,UP), x*c(CR,k,UP), epsf(k)], k)"
+  },
+  {
+   "id": "su-05",
+   "wl": "{FullSimplifyKD[KroneckerDelta[k, q] UnitStep[k] UnitStep[-q] + UnitStep[k] + UnitStep[-k]], FullSimplifyKD[UnitStep[k]^2 UnitStep[q] + UnitStep[k] UnitStep[-k]], FullSimplifyKD[x KroneckerDelta[k, q]^2 + y KroneckerDelta[k, q]]}",
+   "py": "[FullSimplifyKD(sp.KroneckerDelta(k, q)*sp.Heaviside(k)*sp.Heaviside(-q) + sp.Heaviside(k) + sp.Heaviside(-k)), FullSimplifyKD(sp.Heaviside(k)**2*sp.Heaviside(q) + sp.Heaviside(k)*sp.Heaviside(-k)), FullSimplifyKD(x*sp.KroneckerDelta(k, q)**2 + y*sp.KroneckerDelta(k, q))]"
+  },
+  {
+   "id": "su-06",
+   "wl": "{Length[sum2list[Expand[HH]]], Total[sum2list[Expand[HH]]], Length[sum2list[x]], Length[sum2list[number[c[1], UP]]], Total[sum2list[sum[number[c[k]], {k}] + x number[c[1]]]]}",
+   "py": "[len(sum2list(HH)), sum(sum2list(HH), Expr(0)), len(sum2list(x)), len(sum2list(number(c(1), UP))), sum(sum2list(sum(number(c(k)), k) + x*number(c(1))), Expr(0))]"
   }
  ]
 }

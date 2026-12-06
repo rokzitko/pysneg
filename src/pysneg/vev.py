@@ -30,7 +30,7 @@ from .core import (DD, FERMION, GRASSMANN, SEA, SUM, Expr, Op, Species, _accumul
 __all__ = [
     "vev", "vevwick", "contraction", "normalorder", "normalorderwick",
     "wick", "dd", "ddreplace", "ddexpand",
-    "scalarproductop", "braketop", "expvop", "normop", "SimplifyKD",
+    "scalarproductop", "braketop", "expvop", "normop", "SimplifyKD", "FullSimplifyKD",
 ]
 
 _DD = Species("dd", DD)
@@ -447,3 +447,9 @@ def SimplifyKD(x):
     e2 = e2.replace(sp.Heaviside(a) ** n, sp.Heaviside(a))
     e2 = sp.simplify(e2)
     return e2 if sp.count_ops(e2) <= sp.count_ops(e) else sp.simplify(e)
+
+
+def FullSimplifyKD(x):
+    """The same as :func:`SimplifyKD`, which ends with a full simplification
+    of the result."""
+    return SimplifyKD(x)

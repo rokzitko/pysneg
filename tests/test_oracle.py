@@ -32,7 +32,8 @@ FIXTURES = json.loads((HERE / "fixtures.json").read_text())["results"]
 # Functions that parse_mathematica leaves as undefined functions.
 MATHEMATICA_FUNCTIONS = {
     "KroneckerDelta": sp.KroneckerDelta,
-    "UnitStep": sp.Heaviside,
+    # UnitStep[x, y, ...] is the product of the step functions
+    "UnitStep": lambda *args: sp.Mul(*[sp.Heaviside(i) for i in args]),
     "Conjugate": sp.conjugate,
     "Abs": sp.Abs,
     "blochphase": lambda k, x: sp.exp(sp.I * sp.expand(k * x)),

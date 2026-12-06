@@ -38,7 +38,8 @@ This version covers
   Majorana fermions, Hubbard X-operators, and Dirac bras and kets with spin
   and phonon bases;
 - symbolic sums over indices, Fourier transformation to momentum space,
-  Bloch and BdG Hamiltonians, and finite periodic clusters.
+  Bloch and BdG Hamiltonians, and finite periodic clusters;
+- rewriting of an expression in terms of named operators (`SnegSimplify`).
 
 Not included (see [Scope](#scope)): some auxiliary functions of SNEG.
 
@@ -1085,6 +1086,120 @@ objects (`ScalarSum`), returned for example by
 to the Fermi sea. For a list or a generator, `sum` is the built-in function
 of Python.
 
+Further tools: `sumAbstractIndex(expr, "i")` renames the summation indices
+of all sums to the standard names `i, i1, ...`, so that sums which differ
+only in the names of their indices become equal; `sumNameIndex(expr, "i",
+[q, k])` names these indices again. `sumThread([A, B], k)` sums each element
+of a list, and `sum2list(expr)` is the list of the terms of an expression.
+
+```python
+>>> D = sum(number(c(k)), k) - sum(number(c(q)), q)
+>>> D == 0, sumAbstractIndex(D, "i") == 0
+(False, True)
+>>> X = sum(eps(k) * c(CR, k, UP) * c(AN, q, UP), k, q)
+>>> sumAbstractIndex(X, "i")
+sum(epsilon(i)*c(CR, i, UP)*c(AN, i1, UP), [i, i1])
+>>> sumNameIndex(sumAbstractIndex(X, "i"), "i", [q, k])
+sum(epsilon(q)*c(CR, q, UP)*c(AN, k, UP), [k, q])
+>>> sumThread([number(c(k), UP), eps(k)], k)
+[sum(c(CR, k, UP)*c(AN, k, UP), [k]), sum(epsilon(k), [k])]
+```
+
+## Named operators in an expression
+
+`SnegSimplify(expr)` rewrites an operator expression in terms of the
+operators of the library: `number`, `hubbard`, `hop`, `twohop`,
+`chargecharge`, `spinspin`, the spin operators `spinx`, `spiny`, `spinz`,
+`spinplus`, `spinminus` of an orbital of spin-1/2 fermions, and products of
+two of the one-orbital operators on different orbitals. The result is meant
+for reading and for output. It is a SymPy expression in which each
+recognised operator is a non-commutative symbol that keeps its value;
+`releasehold` evaluates it back to an operator expression.
+
+```python
+>>> t, U, J, B = snegrealconstants("t U J B")
+>>> H = (-t * hop(c(1), c(2)) + U * (hubbard(c(1)) + hubbard(c(2))) + B * (spinz(c(1)) + spinz(c(2)))).expand()
+>>> len(H.terms)
+10
+>>> SnegSimplify(H)
+B*(spinz(c(1)) + spinz(c(2))) + U*(hubbard(c(1)) + hubbard(c(2))) - t*hop(c(1), c(2))
+>>> releasehold(SnegSimplify(H)) == H
+True
+```
+
+The operator
+$P^\dagger = c^\dagger_{1\uparrow} c^\dagger_{2\downarrow} - c^\dagger_{1\downarrow} c^\dagger_{2\uparrow}$
+creates a singlet pair on two sites, and $-(J/2) P^\dagger P$ is the
+exchange term of the *t*-*J* model,
+$J (\mathbf{S}_1 \cdot \mathbf{S}_2 - n_1 n_2/4)$:
+
+```python
+>>> Pdag = c(CR, 1, UP) * c(CR, 2, DO) - c(CR, 1, DO) * c(CR, 2, UP)
+>>> -J / 2 * Pdag * conj(Pdag)
+J/2*c(CR, 1, DO)*c(CR, 2, UP)*c(AN, 1, DO)*c(AN, 2, UP) - J/2*c(CR, 1, DO)*c(CR, 2, UP)*c(AN, 1, UP)*c(AN, 2, DO) - J/2*c(CR, 1, UP)*c(CR, 2, DO)*c(AN, 1, DO)*c(AN, 2, UP) + J/2*c(CR, 1, UP)*c(CR, 2, DO)*c(AN, 1, UP)*c(AN, 2, DO)
+>>> SnegSimplify(-J / 2 * Pdag * conj(Pdag))
+-J*chargecharge(c(1), c(2))/4 + J*spinspin(c(1), c(2))
+```
+
+Symbolic sums are kept as sums of the recognised operators, here for the
+Anderson impurity model with the band energies $\epsilon(k)$ and the
+hybridisation $V(k)$:
+
+```python
+>>> V = sp.Function("V")
+>>> HA = U * hubbard(d()) + sum(eps(k) * number(c(k)) + V(k) * hop(c(k), d()), k)
+>>> SnegSimplify(HA)
+U*hubbard(d()) + sum(V(k)*hop(c(k), d()) + epsilon(k)*number(c(k)), [k])
+>>> print(sp.latex(SnegSimplify(HA)))
+U \mathrm{hubbard}\left(d\right) + \sum_{k} \left(V{\left(k \right)} \mathrm{hop}\left(c_{k}, d\right) + \epsilon{\left(k \right)} \mathrm{number}\left(c_{k}\right)\right)
+```
+
+The recognition is a change of basis within small sets of operator
+strings, and the identity `releasehold(SnegSimplify(x)) == x` is verified
+before the result is returned:
+
+- one orbital: $a n_\uparrow + b n_\downarrow$ is written with `number`
+  ($a = b$), `spinz` ($a = -b$), with both if their coefficients are
+  simpler than $a$ and $b$, and otherwise with `number(c(1), UP)` and
+  `number(c(1), DO)`; $a S^+ + b S^-$ is treated in the same way with
+  `spinx` and `spiny`;
+- two orbitals, one-body: `hop` for equal amplitudes in both directions, for
+  both spin projections or for one (`hop(c(1), c(2), UP)`);
+- two orbitals, two-body: the products of
+  $(n_\uparrow, n_\downarrow, S^+, S^-)$ of the first orbital with those
+  of the second are also expressed with $(n, S^x, S^y, S^z)$ of one or of
+  both orbitals, and the form with the fewest terms is returned. The
+  products $n_1 n_2$ and $\mathbf{S}_1 \cdot \mathbf{S}_2$ appear as
+  `chargecharge` and `spinspin`.
+
+Terms that are not recognised are kept as operator strings. Only fermion
+and boson operators referred to the empty state (`ordering=EMPTY`) are
+examined. `SnegFullSimplify` simplifies the coefficients first.
+
+```python
+>>> SnegSimplify(c(CR, 1, UP) * c(AN, 2, DO) + number(c(1), UP) * number(c(2), UP))
+c(CR, 1, UP)*c(AN, 2, DO) + number(c(1), UP)*number(c(2), UP)
+```
+
+The orbital indices can be symbolic. For two orbitals of one family the
+product then contains terms with $\delta_{kq}$ and fewer operators, as in
+$\mathbf{S}_k \cdot \mathbf{S}_q$ for $k = q$. These terms are part of the
+named operator: the two-body operators are identified by their strings with
+four operators, and their complete values are subtracted before the
+one-body operators are looked for.
+
+```python
+>>> len(spinspin(c(k), c(q)).terms)
+8
+>>> SnegSimplify(J * spinspin(c(k), c(q)) + B * spinz(c(k)))
+B*spinz(c(k)) + J*spinspin(c(k), c(q))
+>>> HJ = sum(J * spinspin(c(k), c(q)), k, q)
+>>> SnegSimplify(HJ)
+J*sum(spinspin(c(k), c(q)), [k, q])
+>>> releasehold(SnegSimplify(HJ)) == HJ
+True
+```
+
 ## Momentum space and lattices
 
 Unit cells and crystal momenta of a periodic lattice with $N_s$ cells are
@@ -1279,6 +1394,9 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `DownValues[braketrule] = Prepend[DownValues[braketrule], rule]` | `addbraketrule(rule)`; `clearbraketrules()` |
 | `snegspincomponentindexes[a, b]`, `S[1, a]` | `a, b = snegspincomponentindexes("a b")`, `S(1, a)` |
 | `sum[expr, {k, sigma}]` | `sum(expr, k, sigma)` |
+| `sumThread[sum[{A, B}, {k}]]` | `sumThread([A, B], k)` |
+| `sumAbstractIndex[expr, idx]`, `sumNameIndex[expr, idx, {k, q}]` | `sumAbstractIndex(expr, "idx")`, `sumNameIndex(expr, "idx", [k, q])` |
+| `SnegSimplify[expr]`, `ReleaseHold[%]` | `SnegSimplify(expr)`, `releasehold(_)` |
 | `sneglatticeindexes[{R}, Ns]` | `R = sneglatticeindexes("R", Ns)` |
 | `fourier[H, c -> ck, R -> k, "Inverse" -> True]` | `fourier(H, c, ck, R, k, inverse=True)` |
 | `blochphase[k, R]` | `exp(I*k*R)`, also written `blochphase(k, R)` |
@@ -1342,6 +1460,29 @@ Differences in behaviour:
   and Kronecker deltas of summation indices are summed at once, so
   `sumExpand` and `sumSimplifyKD` are needed less often; `sumSimplifyKD`
   applies the lattice sums $\sum_R e^{iK\cdot R} = N_s \delta_{K,0}$.
+- `FactorSeparableSumCustom` and `sumCollectSimplifyKD` are provided for
+  compatibility: sums formed with `sum` are factorised and collected
+  already. The standard names of `sumAbstractIndex` are `idx, idx1, ...`
+  (SNEG: `idx[1], idx[2], ...`), numbered in the standard order of the
+  summand instead of the order of the list of indices; the names given
+  with `sumNameIndex` are subject to the standard renaming, so that `k1,
+  k2` become `k, k1`. The renaming of clashing summation indices cannot be
+  switched off (`sumAutoRename`). `sum2list` returns one element for each
+  operator string, with the collected coefficient. `FullSimplifyKD` is the
+  same as `SimplifyKD`.
+- `SnegSimplify` returns a SymPy expression of held operators (SNEG:
+  `HoldForm`), which `releasehold` evaluates. It finds the named operators
+  by a change of basis instead of pattern rules. In addition to the forms
+  that SNEG recognises it gives `spinz`, `spinplus`, `spinminus`, `hop` for
+  one spin projection and for spinless fermions, and products of an
+  occupation number and a spin component. For two orbitals of one family
+  with symbolic indices, such as `spinspin[c[k], c[q]]`, SNEG 2.2.2 returns
+  the held operator together with the terms in $\delta_{kq}$ of the product,
+  so that `ReleaseHold` of its result counts these terms twice; pysneg
+  returns the held operator, whose value contains them. The steps
+  `SnegSimplifyNumber`,
+  `SnegSimplifySpin`, `SnegSimplifyHop`, `SnegSimplifyHubbard` and
+  `SnegSimplifyMisc` are not separate functions.
 - `from pysneg import *` replaces the built-in `sum` by a function that
   forms a symbolic sum when it is given summation indices and otherwise
   calls the built-in `sum`.
@@ -1371,8 +1512,7 @@ Differences in behaviour:
 
 The following parts of SNEG are not implemented:
 
-- `SnegSimplify`, `asciitosneg`, `snegtoascii`, `showbzmat`,
-  `FactorSeparableSumCustom`, `sumAbstractIndex`, `sumNameIndex`;
+- `asciitosneg`, `snegtoascii`, `showbzmat`;
 - functions that only make sense in Mathematica: the predicates
   (`fermionQ`, ...; use the attributes of the families, e.g.
   `c.is_fermion`), the lists of declared symbols, the rule objects
@@ -1397,7 +1537,7 @@ results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2 with
 the corrections made after that release (the section "Unreleased" of its
 `CHANGELOG.md`). Of
-the 872 cases, 300 are products, conjugates, commutators and expectation
+the 882 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

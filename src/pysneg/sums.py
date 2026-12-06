@@ -43,6 +43,8 @@ from .core import (SUM, Expr, Op, SpinComponentIndex, Species, _accumulate, _ind
 __all__ = [
     "sum", "ScalarSum", "sumSimplifyKD", "sumShift", "sumMomentumCanonical", "sumExpand", "sumCollect",
     "sumSimplify", "sumFullSimplify",
+    "sumThread", "sum2list", "sumAbstractIndex", "sumNameIndex",
+    "FactorSeparableSumCustom", "sumCollectSimplifyKD",
     "LatticeIndex", "LatticeVector", "sneglatticeindexes", "snegmomentumindexes",
     "sneglatticevectors", "latticeindexQ", "momentumindexQ", "latticesize",
 ]
@@ -829,3 +831,136 @@ def sumSimplify(x):
 
 
 sumFullSimplify = sumSimplify
+
+# Sums are collected by their Kronecker deltas when they are formed.
+sumCollectSimplifyKD = sumSimplifyKD
+
+
+# --- further tools ---------------------------------------------------------------------
+
+def sumThread(x, *indices):
+    """Sum each element of a list (or of a nested list, or of a matrix of
+    scalars) over the indices: ``sumThread([A, B], k)`` is ``[sum(A, k),
+    sum(B, k)]``."""
+    if isinstance(x, sp.MatrixBase):
+        return x.applyfunc(lambda e: sum(e, *indices))
+    if isinstance(x, (list, tuple)):
+        return type(x)(sumThread(e, *indices) for e in x)
+    return sum(x, *indices)
+
+
+def sum2list(x):
+    """List of the terms of an expression: one element for each operator
+    string of an operator expression (the scalar part is one element), the
+    addends of a scalar. The sum of the elements is the expression."""
+    if isinstance(x, Expr):
+        if not x.terms:
+            return [x]
+        return [Expr._raw({s: c}) for s, c in x.items()]
+    return list(sp.Add.make_args(sp.sympify(x)))
+
+
+def _map_sums(x, term, scalar):
+    """Apply ``term(res, bound, ops, coeff)`` to the terms of an operator
+    expression and ``scalar`` to the coefficients and to scalars."""
+    if isinstance(x, (list, tuple)):
+        return type(x)(_map_sums(i, term, scalar) for i in x)
+    if not isinstance(x, Expr):
+        return scalar(sp.sympify(x))
+    res = {}
+    for s, c in x.terms.items():
+        bound, ops = _split(s)
+        term(res, bound, ops, scalar(c))
+    return Expr._raw(res)
+
+
+def _map_scalar_sums(c, f):
+    """Replace every scalar sum u in c by ``f(summand, bound)``."""
+    if not c.has(ScalarSum):
+        return c
+    return c.replace(lambda u: isinstance(u, ScalarSum),
+                     lambda u: f(u.summand, list(u.bound)))
+
+
+def FactorSeparableSumCustom(x):
+    """Write sums of products of factors with separate summation indices as
+    products of sums, :math:`\\sum_{kq} f(k) g(q) = \\sum_k f(k) \\sum_q
+    g(q)`. Sums formed with :func:`sum` have this form already; the function
+    brings sums that were built in another way (``ScalarSum._raw``) to it."""
+    return _map_sums(x, _add_sum_term, lambda c: _map_scalar_sums(c, _scalar_sum))
+
+
+def _index_name(ndx):
+    name = getattr(ndx, "name", ndx)
+    if not isinstance(name, str) or not name or name[-1].isdigit():
+        raise TypeError("the name of the indices must be a string or a symbol "
+                        "whose name does not end with a digit")
+    return name
+
+
+def _abstract(bound, name, taken):
+    """Rename the indices to name1, name2, ..., skipping the names in ``taken``."""
+    taken = set(taken)
+    ren, n = {}, 0
+    for b in bound:
+        n += 1
+        while f"{name}{n}" in taken:
+            n += 1
+        ren[b] = _like(b, f"{name}{n}")
+    return ren
+
+
+def sumAbstractIndex(x, ndx):
+    """Rename the summation indices of all sums to the standard names
+    ``ndx, ndx1, ndx2, ...`` (``ndx`` is a string or a symbol). Sums that
+    differ only in the names of their summation indices then become equal,
+    e.g. ``sumAbstractIndex(sum(number(c(k)), k) - sum(number(c(q)), q),
+    "i")`` is 0. Indices of different kinds (plain symbols with different
+    assumptions, lattice indices, momentum indices, spin components) keep
+    their kind and get different names."""
+    name = _index_name(ndx)
+
+    def scalar_sum(summand, bound):
+        ren = _abstract(bound, name, {s.name for s in summand.atoms(sp.Symbol)})
+        return _scalar_sum(summand.xreplace(ren), [ren[b] for b in bound])
+
+    def term(res, bound, ops, coeff):
+        ren = _abstract(bound, name, {s.name for s in _symbols(ops, coeff)})
+        for s, d in _normal_order(_rename(ops, ren)).items():
+            _add_sum_term(res, [ren[b] for b in bound], s, coeff.xreplace(ren) * d)
+    return _map_sums(x, term, lambda c: _map_scalar_sums(c, scalar_sum))
+
+
+def sumNameIndex(x, ndx, names):
+    """Rename the summation indices ``ndx, ndx1, ndx2, ...`` (as produced by
+    :func:`sumAbstractIndex`) to the given names, a list of strings or
+    symbols. A string gives an index of the same kind as the one it
+    replaces. The new indices are subject to the standard renaming of
+    summation indices: the names ``k1, k2`` become ``k, k1``."""
+    name = _index_name(ndx)
+    names = list(names)
+    old = [name] + [f"{name}{i}" for i in range(1, len(names))]
+
+    def mapping(bound, used):
+        ren = {}
+        for b in bound:
+            if b.name in old:
+                new = names[old.index(b.name)]
+                new = _like(b, new) if isinstance(new, str) else sp.sympify(new)
+                if not isinstance(new, sp.Symbol):
+                    raise TypeError(f"the summation index {new!r} must be a symbol")
+                ren[b] = new
+        clash = {n.name for n in ren.values()} & ({s.name for s in used} - {b.name for b in ren})
+        if clash:
+            raise ValueError(f"the names {sorted(clash)} occur in the summand")
+        return ren
+
+    def scalar_sum(summand, bound):
+        ren = mapping(bound, summand.atoms(sp.Symbol))
+        return _scalar_sum(summand.xreplace(ren), [ren.get(b, b) for b in bound])
+
+    def term(res, bound, ops, coeff):
+        ren = mapping(bound, _symbols(ops, coeff) | set(bound))
+        for s, d in _normal_order(_rename(ops, ren)).items():
+            _add_sum_term(res, [ren.get(b, b) for b in bound], s, coeff.xreplace(ren) * d)
+    return _map_sums(x, term, lambda c: _map_scalar_sums(c, scalar_sum))
