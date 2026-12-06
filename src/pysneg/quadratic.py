@@ -886,15 +886,19 @@ def meanfield(H, channel="All"):
             return avg(Expr._from_string((o1, o2)))
         return 0
 
-    res = Expr(0)
+    # The coefficients of each operator string are collected and added at
+    # the end: adding them one by one to a growing sum takes a time
+    # quadratic in the number of terms (the constant term of a pairing
+    # interaction between n levels has n^2 products of averages).
+    parts = {}
     for s, c in _nosums(H, "meanfield").expand().terms.items():
         if len(s) <= 2:
-            res = res + Expr._raw({s: c})
+            parts.setdefault(s, []).append(c)
             continue
         if len(s) % 2:
             warnings.warn(f"terms with an odd number of operators are not decoupled: {Expr._raw({s: c})}",
                           stacklevel=2)
-            res = res + Expr._raw({s: c})
+            parts.setdefault(s, []).append(c)
             continue
         m = len(s) // 2
         term = Expr(-(m - 1) * _wick(s, con))
@@ -908,8 +912,14 @@ def meanfield(H, channel="All"):
                 pj = sum(_parity(o) for o in s[:i] + s[i + 1:j])
                 sign = (-1) ** (_parity(s[i]) * pi + _parity(s[j]) * pj)
                 term = term + Expr._from_string((s[i], s[j]), sp.sympify(sign * w))
-        res = res + term * c
-    return res.expand()
+        for s2, c2 in (term * c).terms.items():
+            parts.setdefault(s2, []).append(c2)
+    res = {}
+    for s, cs in parts.items():
+        v = sp.Add(*cs)
+        if v != 0:
+            res[s] = v
+    return Expr._raw(res).expand()
 
 
 # --- self-consistent solution -----------------------------------------------------

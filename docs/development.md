@@ -60,7 +60,9 @@ pip install -e ".[docs]"
 python -m sphinx -b html docs docs/_build/html
 ```
 
-The start page is then `docs/_build/html/index.html`.
+The start page is then `docs/_build/html/index.html`. The pages of the
+`main` branch are built by the continuous integration, where warnings are
+errors, and published at <https://rokzitko.github.io/pysneg/>.
 
 GitHub's Markdown renderer is stricter with formulas than MyST: an inline
 formula must be on one line, must not be enclosed in parentheses if it ends
@@ -91,4 +93,4 @@ operator strings itself is not optimised for long strings.
 `examples/06_bcs_mean_field.py` takes 0.4 s with 20 levels (40 modes) and
 1.9 s with 40 levels, for 70 iterations. Most of this time is the
 construction of the matrix of the quadratic form (`quadraticform`); the
-decoupling of the interaction with `meanfield` takes 0.6 s and 8 s.
+decoupling of the interaction with `meanfield` takes 0.2 s and 0.7 s.
