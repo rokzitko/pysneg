@@ -28,7 +28,13 @@ str[x_] := ToString[x, InputForm];
    strings, with the name of the generator and a flag for the conjugate. *)
 gQ[x_] := MatchQ[x, s_Symbol /; TrueQ[grassmanQ[s]]] ||
   MatchQ[x, HoldPattern[conj[s_Symbol]] /; TrueQ[grassmanQ[s]]];
-opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket | _bra] || gQ[x];
+baseopQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket | _bra] || gQ[x];
+(* The placeholder of the reference state, VACUUM and conj[VACUUM], and
+   exponentials of operator expressions, E^X, are factors of the operator
+   strings. The exponent is stored as an expression. *)
+vacQ[x_] := x === VACUUM || MatchQ[x, HoldPattern[conj[VACUUM]]];
+expQ[x_] := MatchQ[x, HoldPattern[Power[E, y_]] /; !FreeQ[y, _?baseopQ]];
+opQ[x_] := baseopQ[x] || vacQ[x] || expQ[x];
 (* A symbolic sum of operators, sum[body, {k, ...}], is stored with its
    summation indexes and the terms of the summand. *)
 opsumQ[x_] := Head[x] === sum && !FreeQ[x, _?opQ];
@@ -40,6 +46,8 @@ ddops[HoldPattern[dd[x_]]] := {x};
 serop[x_?gQ] := If[Head[x] === conj,
   <|"name" -> SymbolName[x[[1]]], "args" -> {}, "conj" -> 1|>,
   <|"name" -> SymbolName[x], "args" -> {}, "conj" -> 0|>];
+serop[x_?vacQ] := <|"name" -> "VACUUM", "args" -> {}, "conj" -> If[x === VACUUM, 0, 1]|>;
+serop[x_?expQ] := <|"name" -> "Exp", "args" -> {}, "exp" -> ser[x[[2]]]|>;
 serop[x_] := <|"name" -> SymbolName[Head[x]], "args" -> Map[str, List @@ x]|>;
 
 (* One term of an expanded expression: scalar * (operator string | vc | 1) *)

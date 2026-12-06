@@ -42,6 +42,12 @@ same statistics is moved past them. The reference state is the empty band.
 Grassmann numbers (``sneggrassmanconstants``) are anticommuting constants.
 They are stored as factors of the operator strings, to the left of all
 operators.
+
+``exp(X)`` is the exponential of an operator expression. It is evaluated if
+:math:`X^2` is a scalar or X is nilpotent; otherwise it is an inert factor
+of the operator strings, which is combined with other exponentials and
+moved past operators by the Baker-Hausdorff relations where these give a
+closed form. ``VACUUM`` stands for the reference state in a product.
 """
 
 from __future__ import annotations
@@ -63,6 +69,7 @@ __all__ = [
     "snegrealconstants", "snegpositiveconstants", "snegintegerconstants",
     "snegcomplexconstants", "snegfreeindexes",
     "sneggrassmanconstants", "grassmanQ", "withordering",
+    "exp", "snegSeries", "VACUUM",
     "SpinComponentIndex", "snegspincomponentindexes", "levicivita",
     "nc", "conj", "pow", "komutator", "commutator", "antikomutator",
     "anticommutator", "superkomutator", "supercommutator",
@@ -127,12 +134,18 @@ KET = "ket"
 SUM = "sum"
 DD = "dd"
 GRASSMANN = "grassmann"
+EXP = "exp"
+VAC = "vacuum"
 #: Order of the kinds in a canonically ordered string. The marker of a
 #: symbolic sum (SUM) is the first element of the strings of a summed term.
 #: A normal-ordered product (DD) is not moved past other operators.
 #: Grassmann numbers stand to the left of all operators.
 _KINDRANK = {SUM: -2, GRASSMANN: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4,
-             KET: 5, DD: 6}
+             KET: 5, DD: 6, EXP: 7, VAC: 8}
+#: Kinds of factors that other operators are not moved past: normal-ordered
+#: products, exponentials of operators and the placeholder of the reference
+#: state.
+_BARRIER = (DD, EXP, VAC)
 _CANONICAL = (FERMION, BOSON)
 
 
@@ -279,8 +292,8 @@ def _norm_index(x):
     """Normalise an operator index: integers to int, anything else to SymPy.
     None (an unspecified slot of a bra or ket) is kept, and so are the
     operators inside a normal-ordered product."""
-    if x is None or isinstance(x, Op):
-        return x
+    if x is None or isinstance(x, (Op, Expr)):
+        return x  # Expr: the exponent of an operator exponential
     if isinstance(x, (list, tuple, sp.Tuple)):
         # vector label, e.g. the site (n1, n2) of a two-dimensional cluster
         return sp.Tuple(*[sp.sympify(i) for i in x])
@@ -310,6 +323,8 @@ def _index_key(x):
         return (0, x)
     if isinstance(x, Op):
         return (2, x.key)
+    if isinstance(x, Expr):
+        return (3, repr(x))
     if x.is_Rational:
         return (0, Fraction(int(x.p), int(x.q)))
     if x.is_Float:
@@ -551,8 +566,10 @@ class Op:
 
     def dagger(self):
         kind = self.sp.kind
-        if self.std or kind == KET or kind == GRASSMANN:
+        if self.std or kind == KET or kind == GRASSMANN or kind == VAC:
             return Op(self.sp, 1 - self.t, self.idx)
+        if kind == EXP:
+            return Op(self.sp, 0, (self.idx[0].conj(),))
         if kind == SPIN:
             c = self.idx[-1]
             if c == 4 or c == 5:
@@ -621,8 +638,10 @@ class Op:
             return f"{self.sp.name}({', '.join(map(str, self.idx))})"
         if kind == DD:
             return f"dd({'*'.join(map(repr, self.idx))})"
-        if kind == GRASSMANN:
+        if kind == GRASSMANN or kind == VAC:
             return f"conj({self.sp.name})" if self.t else self.sp.name
+        if kind == EXP:
+            return f"exp({self.idx[0]!r})"
         idx = list(map(str, self.idx))
         if (self.sp.kind == FERMION and not self.sp.spinless and idx
                 and self.sp.spin == sp.Rational(1, 2) and self.idx[-1] in (0, 1)):
@@ -679,6 +698,8 @@ def _insert(s, op):
     if not s:
         if not op.std and op.sp.kind == DD:
             return _insert_dd(s, op)
+        if not op.std and op.sp.kind == EXP:
+            return _insert_exp(s, op)
         return {(op,): S.One}
     last = s[-1]
     if not (last.auto and op.auto):
@@ -975,7 +996,14 @@ def _insert_general(s, op):
     kl, ko = last.sp.kind, op.sp.kind
     if ko == DD:
         return _insert_dd(s, op)
-    if kl == DD and ko != SUM and ko != GRASSMANN:
+    if ko == EXP:
+        return _insert_exp(s, op)
+    if ko == VAC:
+        return _insert_vac(s, op)
+    if kl in _BARRIER and ko != SUM and not (
+            ko == GRASSMANN and (kl != EXP or _even(last.idx[0]))):
+        if kl == VAC and last.t == 1 and op.std and op.role == 0:
+            return {}  # <0| c^dag = 0
         return {s + (op,): S.One}
     if kl == ko and kl in _CANONICAL:
         # One of the two operators belongs to a family without automatic
@@ -1038,6 +1066,237 @@ def _insert_dd(s, op):
     if not out:
         return {s: S.One}
     return {s + (Op(op.sp, 0, out),): sp.Integer(sign)}
+
+
+def _even(x):
+    """True if every term of the expression conserves the fermion parity."""
+    return all(sum(o.parity for o in s) % 2 == 0 for s in x.terms)
+
+
+def _iszero(x):
+    return x.is_zero or x.simplify().is_zero
+
+
+def _ratio(a, b):
+    """The scalar kappa with a = kappa*b, or None."""
+    if a.is_zero or b.is_zero or set(a.terms) != set(b.terms):
+        return None
+    key = next(iter(b.terms))
+    kappa = sp.simplify(a.terms[key] / b.terms[key])
+    if all(sp.simplify(a.terms[k] - kappa * b.terms[k]) == 0 for k in b.terms):
+        return kappa
+    return None
+
+
+def _sqrt(t):
+    """A square root of t. It is used in even functions of the root, so
+    that the choice of the branch does not matter."""
+    return sp.powdenest(sp.sqrt(sp.factor(t)), force=True)
+
+
+def _split_reference(x, bra=False):
+    """x = C + A, where A holds the terms that annihilate the reference
+    state |0>. With ``bra``, C holds the terms with <0|C = 0 instead."""
+    part = {}
+    for s, c in x.terms.items():
+        if bra:
+            hit = all(_annihilates_reference(u)
+                      for u in _normal_order(tuple(o.dagger() for o in reversed(s))))
+        else:
+            hit = _annihilates_reference(s)
+        if hit:
+            part[s] = c
+    part = Expr._raw(part)
+    rest = x - part
+    return (part, rest) if bra else (rest, part)
+
+
+def _mul_string(head, x):
+    """Canonical form of (operator string) * (expression): {string: coefficient}."""
+    res = {}
+    for t, c in x.terms.items():
+        for u, d in _product(head, t).items():
+            _accumulate(res, u, c * d)
+    return res
+
+
+def _mul_string_after(head, op, x):
+    """Canonical form of head * op * x."""
+    res = {}
+    for t, c in _insert(head, op).items():
+        for u, d in _mul_string(t, x).items():
+            _accumulate(res, u, c * d)
+    return res
+
+
+@functools.lru_cache(maxsize=1 << 12)
+def _exp_expr(x):
+    """The exponential of an operator expression: evaluated if x is a scalar,
+    nilpotent (products of Grassmann numbers) or has a scalar square, else
+    an inert factor."""
+    x = x.expand()
+    a = x.terms.get((), S.Zero)
+    if a != 0:
+        return _exp_expr(x - a) * sp.exp(a)
+    if x.is_zero:
+        return Expr(1)
+    if all(any(o.sp.kind == GRASSMANN for o in s) for s in x.terms):
+        res = term = Expr(1)
+        n = 0
+        while not term.is_zero:
+            n += 1
+            term = term * x / n
+            res = res + term
+        return res
+    x2 = x * x
+    if not x2.is_scalar:
+        x2 = x2.simplify()
+    if x2.is_scalar:
+        t = sp.simplify(x2.scalar_part())
+        if t == 0:
+            return 1 + x
+        r = _sqrt(t)
+        return sp.cosh(r) + x * (sp.sinh(r) / r)
+    return Expr._raw({(Op(_EXP, 0, (x,)),): S.One})
+
+
+def _exp_merge(y, x):
+    """e^y e^x as one exponential, if [y, x] vanishes or commutes with x and y."""
+    k = (y * x - x * y).simplify()
+    if k.is_zero:
+        return _exp_expr(y + x)
+    if _iszero(y * k - k * y) and _iszero(x * k - k * x):
+        return _exp_expr(y + x + k / 2)
+    return None
+
+
+def _exp_sandwich(y, b, maxorder=12):
+    """e^y b e^(-y) = sum_k ad_y^k(b)/k!, if the series ends or if
+    ad_y(b) or ad_y^2(b) is proportional to b; else None."""
+    k1 = (y * b - b * y).simplify()
+    if k1.is_zero:
+        return b
+    kappa = _ratio(k1, b)
+    if kappa is not None:
+        return b * sp.exp(kappa)
+    k2 = (y * k1 - k1 * y).simplify()
+    if k2.is_zero:
+        return b + k1
+    kappa = _ratio(k2, b)
+    if kappa is not None:
+        r = _sqrt(kappa)
+        return b * sp.cosh(r) + k1 * (sp.sinh(r) / r)
+    total, term = b + k1 + k2 / 2, k2 / 2
+    for n in range(3, maxorder + 1):
+        term = ((y * term - term * y) / n).simplify()
+        if term.is_zero:
+            return total
+        total = total + term
+    return None
+
+
+def _insert_exp(s, op):
+    """Append an operator exponential e^X to a string.
+
+    Rules, in this order: e^Y e^X is combined if [Y, X] vanishes or is
+    central; e^Y B e^(-Y) is evaluated if the commutator series closes; the
+    exponential is moved to the left of the operators B with which it
+    commutes, or for which [X, [X, B]] = 0, B e^X = e^X (B - [X, B]);
+    e^Y B e^(-Y) = B e^(-2Y) if B anticommutes with Y, and
+    (B + {Y, B}) e^(-2Y) if {Y, {Y, B}} = 0.
+
+    Next to the reference state, <0| B e^(C+A) =
+    e^([A,C]/2) <0| (e^(-C) B e^C) e^A if <0|C = 0, [A, C] is a scalar and
+    the commutator series of e^(-C) B e^C closes.
+    """
+    x = op.idx[0]
+    e = _exp_expr(x)
+    if e.terms != {(op,): S.One}:
+        return _mul_string(s, e)  # evaluated, or the exponent is brought to a normal form
+    if not s:
+        return {(op,): S.One}
+    n0 = 0
+    while n0 < len(s) and s[n0].sp.kind in (SUM, GRASSMANN):
+        n0 += 1
+    i = len(s) - 1
+    while i >= n0 and s[i].sp.kind not in _BARRIER:
+        i -= 1
+    j0 = i + 1
+    run = s[j0:]
+    if i >= n0 and s[i].sp.kind == VAC and s[i].t == 1:
+        cpart, apart = _split_reference(x, bra=True)
+        if not cpart.is_zero:
+            k = (apart * cpart - cpart * apart).simplify()
+            if k.is_scalar:
+                sw = _exp_sandwich(-cpart, Expr._raw({run: S.One})) if run else Expr(1)
+                if sw is not None:
+                    return _mul_string(
+                        s[:j0], sw * _exp_expr(apart) * sp.exp(k.scalar_part() / 2))
+    y = s[i].idx[0] if i >= n0 and s[i].sp.kind == EXP else None
+    sandwich = y is not None and bool(run) and (x + y).is_zero
+    if y is not None and not run:
+        r = _exp_merge(y, x)
+        if r is not None:
+            return _mul_string(s[:i], r)
+    elif sandwich:
+        r = _exp_sandwich(y, Expr._raw({run: S.One}))
+        if r is not None:
+            return _mul_string(s[:i], r)
+    # move the exponential to the left
+    coms = {}
+    for j in range(j0, len(s)):
+        b = Expr._raw({s[j:]: S.One})
+        coms[j] = k = (x * b - b * x).simplify()
+        if k.is_zero:
+            return _mul_string_after(s[:j], op, b)
+    for j in range(j0, len(s)):
+        k = coms[j]
+        if _iszero(x * k - k * x):
+            return _mul_string_after(s[:j], op, Expr._raw({s[j:]: S.One}) - k)
+    if sandwich:
+        b = Expr._raw({run: S.One})
+        a = (y * b + b * y).simplify()
+        if a.is_zero:
+            return _mul_string(s[:i], b * _exp_expr(-2 * y))
+        if _iszero(y * a + a * y):
+            return _mul_string(s[:i], (b + a) * _exp_expr(-2 * y))
+    return {s + (op,): S.One}
+
+
+def _insert_vac(s, op):
+    """Append the placeholder of the reference state, |0> or <0|.
+
+    X|0> vanishes if the operator string X annihilates the reference state,
+    <0|X|0> is the expectation value, and e^(C+A) B|0> =
+    e^([A,C]/2) e^C (e^A B e^(-A))|0> if A annihilates the reference state,
+    [A, C] is a scalar and the commutator series of e^A B e^(-A) closes.
+    """
+    if op.t == 1 or not s:
+        return {s + (op,): S.One}
+    i = len(s) - 1
+    while i >= 0 and s[i].std:
+        i -= 1
+    run = s[i + 1:]
+    if i >= 0 and s[i].sp.kind == VAC and s[i].t == 1:
+        from .vev import _vev_string
+        v = _vev_string(run)
+        return {} if v == 0 else {s[:i]: v}
+    if run and _annihilates_reference(run):
+        return {}
+    if i >= 0 and s[i].sp.kind == EXP:
+        cpart, apart = _split_reference(s[i].idx[0])
+        if not apart.is_zero:
+            k = (apart * cpart - cpart * apart).simplify()
+            if k.is_scalar:
+                sw = _exp_sandwich(apart, Expr._raw({run: S.One})) if run else Expr(1)
+                if sw is not None:
+                    res = {}
+                    for t, c in _mul_string(
+                            s[:i], _exp_expr(cpart) * sw * sp.exp(k.scalar_part() / 2)).items():
+                        for u, d in _insert(t, op).items():
+                            _accumulate(res, u, c * d)
+                    return res
+    return {s + (op,): S.One}
 
 
 @functools.lru_cache(maxsize=1 << 18)
@@ -1194,6 +1453,19 @@ class Expr:
                                     else i.subs(*args, **kwargs) for i in o.idx))
                 for o in s)
             res = res + Expr._from_string(ops, c2)
+        return res
+
+    def xreplace(self, rule):
+        """Replace symbols in coefficients and in operator indices. The
+        summation indices of symbolic sums are not replaced."""
+        res = Expr._raw({})
+        for s, c in self.terms.items():
+            if s and s[0].sp.kind == SUM:
+                free = {k: v for k, v in rule.items() if k not in s[0].idx}
+                res = res + Expr._raw({s: c}).subs(free, simultaneous=True)
+                continue
+            res = res + Expr._from_string(tuple(o.xreplace(rule) for o in s),
+                                          sp.sympify(c).xreplace(rule))
         return res
 
     def equals(self, other):
@@ -1458,11 +1730,96 @@ def grassmanQ(x):
     return len(s) == 1 and c == 1 and s[0].sp.kind == GRASSMANN
 
 
+_EXP = Species("exp", EXP)
+_VAC = Species("VACUUM", VAC)
+
+#: Placeholder for the reference state |0> in operator products;
+#: ``conj(VACUUM)`` is <0|.
+VACUUM = Expr._raw({(Op(_VAC, 0, ()),): S.One})
+
+
+def exp(x):
+    """Exponential function of a scalar or of an operator expression.
+
+    For an operator expression X the result is evaluated if X is nilpotent
+    (products of Grassmann numbers) or if :math:`X^2 = t` is a scalar,
+    :math:`e^X = \\cosh\\sqrt t + X \\sinh\\sqrt t/\\sqrt t`, as for the
+    operators of a spin 1/2. Otherwise ``exp(X)`` is an inert factor of the
+    operator products, with these rules (Baker-Hausdorff relations):
+
+    * :math:`e^Y e^X = e^{Y+X}` if :math:`[Y, X] = 0`, and
+      :math:`e^{Y+X+[Y,X]/2}` if :math:`[Y, X]` commutes with X and Y;
+    * :math:`e^Y B e^{-Y} = \\sum_k \\mathrm{ad}_Y^k B/k!` if the series
+      ends, or if :math:`[Y, B]` or :math:`[Y, [Y, B]]` is proportional to
+      B; B is the product of the operators between the exponentials;
+    * the exponential is moved to the left of operators B with
+      :math:`[X, B] = 0`, and :math:`B e^X = e^X (B - [X, B])` if
+      :math:`[X, [X, B]] = 0`;
+    * :math:`e^Y B e^{-Y} = B e^{-2Y}` if :math:`\\{Y, B\\} = 0`, and
+      :math:`(B + \\{Y, B\\}) e^{-2Y}` if :math:`\\{Y, \\{Y, B\\}\\} = 0`.
+
+    Other operators are not moved past an exponential. Use
+    :func:`snegSeries` for the power series. Exponentials have no matrix
+    representation and no expectation value in this package.
+    """
+    if isinstance(x, (list, tuple)):
+        return type(x)(exp(i) for i in x)
+    if isinstance(x, Expr):
+        return _exp_expr(x)
+    return sp.exp(x)
+
+
+def _replace_exp(x, f):
+    """Replace every inert exponential exp(X) in x by f(X)."""
+    res = Expr(0)
+    for s, c in as_expr(x).terms.items():
+        if not any(o.sp.kind == EXP for o in s):
+            res = res + Expr._raw({s: c})
+            continue
+        marker, ops = (s[:1], s[1:]) if s[0].sp.kind == SUM else ((), s)
+        term = Expr(1)
+        for o in ops:
+            term = term * (as_expr(f(o.idx[0])) if o.sp.kind == EXP else Expr._raw({(o,): S.One}))
+        term = term * c
+        if marker:
+            from .sums import sum as symsum
+            term = symsum(term, *marker[0].idx)
+        res = res + term
+    return res
+
+
+def snegSeries(f, x=None, n=5):
+    """Power series of a function of an operator expression.
+
+    ``snegSeries(f, X, n)`` is the Taylor series of the scalar function f
+    around 0 to order n (default 5), with the powers of the operator
+    expression X, e.g. ``snegSeries(sympy.cos, X, 4)``.
+    ``snegSeries(expr, n)`` replaces the exponentials ``exp(X)`` in an
+    operator expression by their series to order n.
+    """
+    if isinstance(f, Expr):
+        order = n if x is None else x
+        return _replace_exp(f, lambda X: snegSeries(exp, X, order))
+    u = sp.Dummy("u")
+    ser = sp.series(f(u), u, 0, n + 1).removeO()
+    x = as_expr(x)
+    res, power = Expr(0), Expr(1)
+    for k in range(n + 1):
+        ck = ser.coeff(u, k)
+        if ck != 0:
+            res = res + ck * power
+        if k < n:
+            power = power * x
+    return res
+
+
 def _reorder_op(o, ordering):
     """The operator o with the families of ordering NONE replaced by
     families of the same name with the given ordering."""
     if o.sp.kind == DD:
         return Op(o.sp, 0, tuple(_reorder_op(i, ordering) for i in o.idx))
+    if o.sp.kind == EXP:
+        return Op(o.sp, 0, (withordering(o.idx[0], ordering),))
     if not o.std or o.sp.ordering != NONE:
         return o
     spc = Species(o.sp.name, o.sp.kind, spin=o.sp.spin if o.sp.kind == FERMION else 0,
@@ -1489,7 +1846,7 @@ def withordering(x, ordering=EMPTY):
     x = as_expr(x)
     res = Expr(0)
     for s, c in x.terms.items():
-        if not any(o.sp.kind == DD or (o.std and o.sp.ordering == NONE) for o in s):
+        if not any(o.sp.kind in (DD, EXP) or (o.std and o.sp.ordering == NONE) for o in s):
             res = res + Expr._raw({s: c})
             continue
         marker, ops = (s[:1], s[1:]) if s[0].sp.kind == SUM else ((), s)
@@ -1756,6 +2113,11 @@ def _annihilates_reference(s):
     """
     seen = set()
     for o in reversed(s):
+        if o.sp.kind in _BARRIER:
+            # The operators to its left do not act on the reference state.
+            # A normal-ordered product ends with its annihilation operators.
+            return o.sp.kind == DD and any(
+                i.role == 1 and i.sp.kind not in seen for i in o.idx)
         if o.std and o.sp.kind not in seen:
             seen.add(o.sp.kind)
             if o.role == 1:

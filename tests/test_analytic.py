@@ -1996,3 +1996,433 @@ def test_user_defined_braket_rules(ns):
     assert bra(3) * ket(2) == Rational(5, 4) and bra(2) * ket(3) == 0
     P = ket("L") * bra("L")
     assert (P * ket("R")) == s * ket("L") and P * P == P
+
+
+# --- exponentials of operators and the reference-state placeholder ------------
+
+def _order_series(x, lam, n):
+    """Power series of x in the bookkeeping parameter lam to order n; the
+    exponents of all exponentials in x are proportional to lam."""
+    x = snegSeries(Expr(x), n)
+    return x.map_coeffs(lambda c: sp.expand(sp.series(sp.expand(c), lam, 0, n + 1).removeO()))
+
+
+def _same_series(lhs, rhs, lam, n=5):
+    return (_order_series(lhs, lam, n) - _order_series(rhs, lam, n)).expand().is_zero
+
+
+def _exp_series(x, n=5):
+    """Truncated power series of the exponential, computed with operator products."""
+    return snegSeries(sp.exp, x, n)
+
+
+def test_operator_exponentials_closed_forms(ns):
+    c, f, a, S, mj = ns["c"], ns["f"], ns["a"], ns["S"], ns["mj"]
+    x, y, z, gz = ns["x"], ns["y"], ns["z"], ns["gz"]
+    lam = sp.Symbol("lam", real=True)
+    # scalars and trivial cases
+    assert exp(x) == sp.exp(x) and exp(Expr(0)) == 1 and exp(Expr(x)) == sp.exp(x)
+    assert exp([x, c(CR, 1, UP)]) == [sp.exp(x), 1 + c(CR, 1, UP)]
+    # nilpotent exponents
+    assert exp(z * c(CR, 1, UP)) == 1 + z * c(CR, 1, UP)
+    assert exp(z * c(CR, 1, UP) * c(CR, 1, DO)) == 1 + z * c(CR, 1, UP) * c(CR, 1, DO)
+    # X^2 = t: cosh(sqrt t) + X sinh(sqrt t)/sqrt t
+    X = c(CR, 1, UP) + c(AN, 1, UP)
+    assert exp(x * X) == sp.cosh(x) + sp.sinh(x) * X
+    assert exp(I * x * X) == sp.cos(x) + I * sp.sin(x) * X
+    assert exp(I * x * S(1, SPININDEXz)) == sp.cos(x / 2) + 2 * I * sp.sin(x / 2) * S(1, SPININDEXz)
+    assert _same_series(exp(lam * (x * S(1, SPININDEXx) + y * S(1, SPININDEXy))),
+                        _exp_series(lam * (x * S(1, SPININDEXx) + y * S(1, SPININDEXy))), lam)
+    assert _same_series(exp(lam * mj(1) * mj(2)), _exp_series(lam * mj(1) * mj(2)), lam)
+    # a scalar part of the exponent is a factor
+    assert exp(x + z * a(CR)) == sp.exp(x) * exp(z * a(CR))
+    # Grassmann numbers: finite series
+    assert exp(-conj(gz) * gz / 2) == grassmanexp(-conj(gz) * gz / 2) == 1 + gz * conj(gz) / 2
+    assert exp(-gz * f(CR, 1)) == 1 - gz * f(CR, 1)
+    assert coh(gz, f(1)) == exp(-conj(gz) * gz / 2) * exp(-gz * f(CR, 1))
+    # inert exponentials: equal exponents give equal objects
+    e = exp(z * a(CR))
+    assert e == exp(sp.expand(z * 1) * a(CR)) and e != exp(z * a(AN)) and not e.is_scalar
+    assert exp((x + y) ** 2 * a(CR)) == exp((x ** 2 + 2 * x * y + y ** 2) * a(CR))
+    assert repr(e) == "exp(z*a(CR))" and snegtex(e) == "e^{z a^\\dagger}"
+    assert conj(e) == exp(sp.conjugate(z) * a(AN)) and e.free_symbols == {z}
+    assert e.subs(z, 0) == 1 and e.subs(z, x) == exp(x * a(CR))
+    assert e.xreplace({z: x}) == exp(x * a(CR))
+    assert (e * a(AN)).subs(z, y) == exp(y * a(CR)) * a(AN)
+    assert exp(z * c(CR, 1, UP) * c(AN, 2, UP) + x * number(c(2))).subs(x, 0) \
+        == 1 + z * c(CR, 1, UP) * c(AN, 2, UP)
+
+
+def test_baker_hausdorff_relations(ns):
+    c, f, a, b = ns["c"], ns["f"], ns["a"], ns["b"]
+    x, y, z, w = ns["x"], ns["y"], ns["z"], ns["w"]
+    lam = sp.Symbol("lam", real=True)
+
+    def check(*factors, n=5):
+        """The product of the factors, with the exponentials exp(X) given as
+        ("exp", X), agrees with the product of the power series."""
+        lhs, rhs = Expr(1), Expr(1)
+        for fac in factors:
+            if isinstance(fac, tuple):
+                lhs, rhs = lhs * exp(fac[1]), rhs * _exp_series(fac[1], n)
+            else:
+                lhs, rhs = lhs * fac, rhs * fac
+        assert _same_series(lhs, rhs, lam, n), (factors, lhs)
+        return lhs
+
+    # e^Y e^X: commuting exponents, central commutator
+    r = check(("exp", lam * x * number(c(), UP)), ("exp", lam * y * number(c(), DO)))
+    assert r == exp(lam * x * number(c(), UP) + lam * y * number(c(), DO))
+    r = check(("exp", lam * z * a(CR)), ("exp", lam * w * a(AN)))
+    assert r == sp.exp(-lam ** 2 * z * w / 2) * exp(lam * z * a(CR) + lam * w * a(AN))
+    check(("exp", lam * w * a(AN)), ("exp", lam * z * a(CR)), ("exp", lam * x * a(AN) + lam * b(CR)))
+    X = z * a(CR) - sp.conjugate(z) * a(AN)
+    assert exp(X) * exp(-X) == 1 and exp(X) * exp(X) == exp(2 * X)
+    # no closed form: the exponentials stay
+    r = exp(lam * a(CR) * a(CR)) * exp(lam * a(AN))
+    assert len(r.terms) == 1 and len(next(iter(r.terms))) == 2
+
+    # e^Y B e^-Y: displacement, [Y, B] = kappa B, [Y, [Y, B]] = kappa B, finite series
+    Y = lam * X
+    assert exp(-X) * a(AN) * exp(X) == a(AN) + z
+    assert exp(-X) * a(CR) * exp(X) == a(CR) + sp.conjugate(z)
+    assert exp(-X) * a(CR) * a(AN) * exp(X) == (a(CR) + sp.conjugate(z)) * (a(AN) + z)
+    check(("exp", Y), b(CR) * a(AN) * a(AN), ("exp", -Y))
+    n = a(CR) * a(AN)
+    assert exp(I * x * n) * a(CR) * exp(-I * x * n) == sp.exp(I * x) * a(CR)
+    assert exp(I * x * n) * a(AN) * a(AN) * exp(-I * x * n) == sp.exp(-2 * I * x) * a(AN) * a(AN)
+    check(("exp", lam * n), a(CR) * a(CR) * a(AN), ("exp", -lam * n))
+    R = f(CR, 1) * f(AN, 2) - f(CR, 2) * f(AN, 1)
+    assert exp(x * R) * f(CR, 1) * exp(-x * R) == sp.cos(x) * f(CR, 1) - sp.sin(x) * f(CR, 2)
+    check(("exp", lam * R), f(CR, 1), ("exp", -lam * R))
+    check(("exp", lam * R), f(AN, 2), ("exp", -lam * R))
+    sx, sy, sz = spinxyz(c())
+    assert (exp(x * sz) * sx * exp(-x * sz)).equals(sp.cosh(x) * sx + I * sp.sinh(x) * sy)
+    r = check(("exp", lam * a(AN) * a(AN)), a(CR) ** 4, ("exp", -lam * a(AN) * a(AN)), n=4)
+    assert not any(o.sp.kind == "exp" for s in r.terms for o in s)      # series ends at order 2
+    # the Bogoliubov transformation has no closed form here: left as written
+    K = a(CR) * a(CR) - a(AN) * a(AN)
+    r = exp(x * K) * a(AN) * exp(-x * K)
+    assert (r - sp.cosh(2 * x) * a(AN) + sp.sinh(2 * x) * a(CR)).simplify().is_zero
+
+    # B e^X: commuting operators and [X, [X, B]] = 0
+    e = exp(lam * z * a(CR))
+    assert a(AN) * e == e * a(AN) + lam * z * e and a(CR) * e == e * a(CR)
+    assert b(AN) * e == e * b(AN) and c(CR, 1, UP) * e == e * c(CR, 1, UP)
+    assert a(AN) * b(AN) * e == e * a(AN) * b(AN) + lam * z * e * b(AN)
+    check(a(CR) * a(AN) * a(AN), ("exp", lam * z * a(CR)))
+    check(a(AN), ("exp", lam * a(CR) * a(AN)))                            # not moved
+    r = a(AN) * exp(x * n)
+    assert next(iter(r.terms))[-1].sp.kind == "exp"
+
+    # Mendas-Milutinovic relations
+    Y = lam * (2 * number(f(1)) - 1) * number(f(2))
+    r = check(("exp", Y), f(CR, 1), ("exp", -Y), n=4)
+    assert r == f(CR, 1) * exp(-2 * Y)
+    Y = lam * (f(AN, 1) * f(AN, 5) + (2 * number(f(1)) - 1) * (2 * number(f(5)) - 1) * number(f(2)))
+    A = antikomutator(Y, f(CR, 1))
+    assert not A.is_zero and antikomutator(Y, A).is_zero
+    r = check(("exp", Y), f(CR, 1), ("exp", -Y), n=4)
+    assert r == (f(CR, 1) + A) * exp(-2 * Y)
+
+    # Grassmann numbers pass exponentials of even operators
+    gz = ns["gz"]
+    assert e * gz == gz * e and e * gz * a(AN) == gz * e * a(AN)
+    # operators without automatic ordering in the exponent
+    bn = ns["bn"]
+    assert withordering(exp(z * bn(AN) * bn(CR))) == sp.exp(z) * exp(z * boson("bn")(CR) * boson("bn")(AN))
+
+
+def test_vacuum_placeholder_and_coherent_states(ns):
+    c, d, cs, a, b = ns["c"], ns["d"], ns["cs"], ns["a"], ns["b"]
+    x, z, w, gz, gw = ns["x"], ns["z"], ns["w"], ns["gz"], ns["gw"]
+    lam = sp.Symbol("lam", real=True)
+    bra0 = conj(VACUUM)
+    assert repr(VACUUM) == "VACUUM" and repr(bra0) == "conj(VACUUM)" and conj(bra0) == VACUUM
+    assert snegtex(bra0 * a(AN)) == "\\langle 0| a" and snegtex(VACUUM) == "|0\\rangle"
+    # annihilation and creation operators next to the reference state
+    assert c(AN, 1, UP) * VACUUM == 0 and bra0 * c(CR, 1, UP) == 0 and bra0 * VACUUM == 1
+    assert a(AN) * VACUUM == 0 and bra0 * a(CR) == 0
+    assert (c(CR, 1, UP) * VACUUM).terms and (bra0 * c(AN, 1, UP)).terms
+    assert c(CR, 1, UP) * a(AN) * VACUUM == 0
+    assert (x * c(CR, 1, UP) + c(CR, 1, UP) * c(AN, 2, DO)) * VACUUM == x * c(CR, 1, UP) * VACUUM
+    assert conj(c(CR, 1, UP) * VACUUM) == bra0 * c(AN, 1, UP)
+    # Fermi sea
+    assert cs(CR, -1, UP) * VACUUM == 0 and cs(AN, 1, UP) * VACUUM == 0
+    assert bra0 * cs(AN, -1, UP) == 0 and (cs(AN, -1, UP) * VACUUM).terms
+    assert bra0 * cs(CR, -1, UP) * cs(AN, -1, UP) * VACUUM == 1
+    # <0|X|0> = vev(X)
+    rng = random.Random(11)
+    ops = [c(CR, 1, UP), c(AN, 1, UP), c(CR, 2, DO), c(AN, 2, DO), a(CR), a(AN),
+           cs(CR, -1, UP), cs(AN, -1, UP), cs(CR, 1, UP), cs(AN, 1, UP)]
+    for _ in range(40):
+        X = Expr(1)
+        for o in rng.choices(ops, k=rng.randint(1, 6)):
+            X = X * o
+        assert bra0 * X * VACUUM == vev(X)
+        assert (X * VACUUM).is_zero == zeroonvac(X).is_zero or zeroonvac(X).is_zero is False
+    # the placeholder is a barrier for operators; Grassmann numbers pass it
+    P = VACUUM * bra0
+    assert P * P == P and c(AN, 1, UP) * P == 0 and (c(CR, 1, UP) * P * c(AN, 1, UP)).terms
+    assert gz * bra0 * gw * c(AN, 1, UP) == gz * gw * bra0 * c(AN, 1, UP)
+    # occupation-number vectors
+    makebasis([c(1), c(2)])
+    assert ap(c(CR, 1, UP) * c(CR, 2, DO), VACUUM) == vc(1, 0, 0, 1) and ap(1, VACUUM) == vacuum()
+    with pytest.raises(ValueError):
+        ap(VACUUM, vacuum())
+    with pytest.raises(ValueError):
+        ap(exp(z * a(CR)), vacuum())
+    with pytest.raises(ValueError):
+        vev(exp(z * a(CR)))
+
+    # exponentials next to the reference state
+    e = exp(z * a(CR))
+    assert exp(z * a(AN)) * VACUUM == VACUUM and bra0 * e == bra0
+    assert (e * VACUUM).terms and a(AN) * e * VACUUM == z * e * VACUUM
+    assert a(AN) * a(AN) * e * VACUUM == z ** 2 * e * VACUUM
+    X = z * a(CR) - sp.conjugate(z) * a(AN)
+    norm = sp.exp(-z * sp.conjugate(z) / 2)
+    assert exp(X) * VACUUM == norm * e * VACUUM                       # displaced vacuum
+    assert bra0 * exp(X) * VACUUM == norm
+    assert _same_series(norm.subs(z, lam * z), vev(_exp_series(lam * X, 6)), lam, 6)
+    # coherent states of a bosonic mode
+    assert coh(z, a()) == norm * e and coh(2, a(1)) == sp.exp(-2) * exp(2 * a(CR, 1))
+    kz, kw = coh(z, a()) * VACUUM, coh(w, a()) * VACUUM
+    assert exp(X) * VACUUM == kz
+    assert a(AN) * kz == z * kz and (a(CR) * a(AN) * kz - z * a(CR) * kz).is_zero
+    assert (conj(kz) * kz).simplify() == 1
+    zc, wc = sp.conjugate(z), sp.conjugate(w)
+    assert sp.simplify((conj(kw) * kz).as_scalar() - sp.exp(-z * zc / 2 - w * wc / 2 + wc * z)) == 0
+    assert sp.simplify((conj(kz) * a(CR) * a(AN) * kz).as_scalar() - z * zc) == 0
+    assert b(AN) * kz == 0 and (b(CR) * kz).terms
+    with pytest.raises(ValueError):
+        coh(a(CR), a())
+    # coherent states of a fermionic mode, with the placeholder
+    kf = coh(gz, c(1, UP)) * VACUUM
+    assert c(AN, 1, UP) * kf == gz * kf and conj(kf) * kf == 1
+    # zeroonvac: operators to the left of a normal-ordered product or of an
+    # exponential do not act on the reference state
+    assert zeroonvac(c(AN, 1, UP) * dd(c(CR, 1, UP), c(CR, 2, UP))) \
+        == c(AN, 1, UP) * dd(c(CR, 1, UP), c(CR, 2, UP))
+    assert zeroonvac(dd(c(CR, 1, UP), c(AN, 2, UP))) == 0
+    assert zeroonvac(dd(c(CR, 1, UP), c(AN, 2, UP)) * c(CR, 2, UP)) != 0
+    assert zeroonvac(dd(c(CR, 1, UP), c(AN, 2, UP)) * a(CR)) == 0
+    assert zeroonvac(a(AN) * e) == z * e and zeroonvac(e * a(AN)) == 0
+    n = a(CR) * a(AN)
+    assert zeroonvac(a(AN) * exp(x * n)) == a(AN) * exp(x * n)       # kept, although it vanishes
+
+
+def test_snegseries(ns):
+    c, a, z, x = ns["c"], ns["a"], ns["z"], ns["x"]
+    A = z * a(CR) + a(AN)
+    assert snegSeries(sp.exp, A, 2) == 1 + A + A * A / 2
+    assert snegSeries(sp.sin, A, 3) == A - A ** 3 / 6
+    assert snegSeries(sp.cos, A, 4) == 1 - A ** 2 / 2 + A ** 4 / 24
+    assert snegSeries(lambda u: 1 / (1 - u), A, 3) == 1 + A + A ** 2 + A ** 3
+    assert snegSeries(exp, A) == snegSeries(sp.exp, A, 5)
+    e = exp(x * a(CR) * a(AN))
+    assert snegSeries(e) == snegSeries(sp.exp, x * a(CR) * a(AN), 5)
+    assert snegSeries(a(AN) * e + 2, 2) == a(AN) * snegSeries(sp.exp, x * a(CR) * a(AN), 2) + 2
+    assert snegSeries(c(CR, 1, UP), 3) == c(CR, 1, UP)
+    # exact for nilpotent exponents
+    X = z * c(CR, 1, UP) * c(AN, 2, UP) + x * c(CR, 2, UP) * c(AN, 3, UP)
+    assert not exp(X).is_scalar and (snegSeries(exp(X), 4) - snegSeries(exp(X), 2)).is_zero
+
+
+def test_vacuum_matrix_elements_of_exponentials(ns):
+    """<0| B1 exp(X) B2 |0> agrees with the power series of the exponential."""
+    c, a, b, z, w = ns["c"], ns["a"], ns["b"], ns["z"], ns["w"]
+    lam = sp.Symbol("lam", real=True)
+    bra0 = conj(VACUUM)
+    assert bra0 * a(AN) * exp(z * a(CR)) == bra0 * a(AN) + z * bra0
+    assert bra0 * a(AN) * a(AN) * exp(z * a(CR)) * a(CR) * VACUUM == 2 * z
+    assert bra0 * exp(sp.conjugate(z) * a(AN)) * a(CR) * VACUUM == sp.conjugate(z)
+    n = 5
+
+    def ser(v):
+        return sp.expand(sp.series(sp.expand(v), lam, 0, n + 1).removeO())
+
+    rng = random.Random(5)
+    ops = [a(CR), a(AN), b(CR), b(AN), c(CR, 1, UP), c(AN, 1, UP)]
+    exps = [lam * (z * a(CR) - sp.conjugate(z) * a(AN)), lam * z * a(CR), lam * w * a(AN),
+            lam * (z * a(CR) + w * b(AN) + 2 * a(AN)), lam * a(CR) * a(AN),
+            lam * (z * a(CR) * b(AN) + a(AN)), lam * (a(CR) * a(CR) + a(AN))]
+    evaluated = 0
+    for _ in range(40):
+        X = rng.choice(exps)
+        B1, B2 = Expr(1), Expr(1)
+        for o in rng.choices(ops, k=rng.randint(0, 3)):
+            B1 = B1 * o
+        for o in rng.choices(ops, k=rng.randint(0, 3)):
+            B2 = B2 * o
+        lhs = bra0 * B1 * exp(X) * B2 * VACUUM
+        evaluated += lhs.is_scalar
+        ref = ser(vev(B1 * snegSeries(sp.exp, X, n) * B2))
+        assert sp.simplify(ser(snegSeries(lhs, n).as_scalar()) - ref) == 0, (B1, X, B2, lhs)
+    assert evaluated >= 35
+
+
+# --- hopping with phases, currents, projectors; basis helpers ------------------
+
+def test_phase_hopping_currents_and_projectors(ns):
+    c, f, x, y, z = ns["c"], ns["f"], ns["x"], ns["y"], ns["z"]
+    H = hopphi(c(1), c(2), x)
+    assert hopphi(c(1), c(2), 0) == hop(c(1), c(2)) and conj(H) == H
+    assert hopphi(c(1), c(2), x, UP) + hopphi(c(1), c(2), x, DO) == H
+    assert hopphi(c(2), c(1), -x) == H
+    assert hopphi(f(1), f(2), x) == sp.exp(I * x) * f(CR, 1) * f(AN, 2) + sp.exp(-I * x) * f(CR, 2) * f(AN, 1)
+    # the current is the rate of change of the occupancy, j = i[H, N1]
+    j = currentphi(c(1), c(2), x)
+    assert j == I * komutator(H, number(c(1))) and conj(j) == j
+    assert current(c(1), c(2)) == I * komutator(hop(c(1), c(2)), number(c(1)))
+    assert current(c(1), c(2), UP) == I * komutator(hop(c(1), c(2)), number(c(1), UP))
+    assert (j + currentphi(c(2), c(1), -x)).is_zero                 # particle conservation
+    assert currentphi(f(1), f(2), x) == I * komutator(hopphi(f(1), f(2), x), number(f(1)))
+    assert (j - hopphi(c(1), c(2), x - sp.pi / 2)).simplify().is_zero
+    # spin-flip hopping
+    sf = spinfliphopphi(c(1), c(2), x)
+    assert conj(sf) == sf and spinfliphopphi(c(1), c(2), 0) == spinfliphop(c(1), c(2))
+    # anomalous hopping with a complex amplitude
+    g = genanhop(z, c(1), c(2))
+    assert conj(g) == g and genanhop(1, c(1), c(2)) == anhop(c(1), c(2))
+    assert genanhop(z, c(1), c(2), UP) - genanhop(z, c(1), c(2), DO) == g
+    assert genanhop(z, c(1), c(2), UP) == z * c(CR, 1, UP) * c(CR, 2, DO) \
+        + sp.conjugate(z) * c(AN, 2, DO) * c(AN, 1, UP)
+    # projectors on (|0> +- e^(-i phi)|2>)/sqrt(2)
+    PE, PO = projectorEphi(c(), x), projectorOphi(c(), x)
+    assert (PE * PE - PE).simplify().is_zero and (PO * PO - PO).simplify().is_zero
+    assert (PE * PO).simplify().is_zero and PE + PO == projector(c(), PROJ02)
+    assert conj(PE) == PE and projectorE(c()) == projectorEphi(c(), 0)
+    assert projectorO(c()) == projectorOphi(c(), 0)
+    pair = c(CR, UP) * c(CR, DO)
+    even, odd = 1 + sp.exp(-I * x) * pair, 1 - sp.exp(-I * x) * pair
+    assert (zeroonvac(PE * even) - even).simplify().is_zero and zeroonvac(PE * odd).simplify().is_zero
+    assert (zeroonvac(PO * odd) - odd).simplify().is_zero and zeroonvac(PO * even).simplify().is_zero
+    assert zeroonvac(PE * c(CR, UP)).is_zero
+    with pytest.raises((TypeError, ValueError)):
+        projectorE(f(1))
+
+
+def test_spin_multiplets_and_coupled_bases(ns):
+    c, J = ns["c"], ns["J"]
+    h = Rational(1, 2)
+    up2 = c(CR, 1, UP) * c(CR, 2, UP)
+    t0 = (c(CR, 1, DO) * c(CR, 2, UP) + c(CR, 1, UP) * c(CR, 2, DO)) / sqrt(2)
+    assert spindown(up2) == t0 and spindown(t0) == c(CR, 1, DO) * c(CR, 2, DO)
+    assert spindown(spindown(spindown(up2))) == 0
+    assert spindown(c(CR, 1, UP) * c(CR, 2, DO) - c(CR, 1, DO) * c(CR, 2, UP)) == 0   # singlet
+    assert fixspin(up2, 1, 1) == up2 and fixspin(up2, 1, 0) == t0
+    assert fixspin(up2, 1, -1) == c(CR, 1, DO) * c(CR, 2, DO)
+    with pytest.raises(ValueError):
+        fixspin(up2, 1, 2)
+    assert fixspinket(ket(1), 1, 0) == ket(0) and fixspinket(ket(h), h, -h) == ket(-h)
+    assert fixspinket(2 * c(CR, 1, UP) * ket(1), 1, -1) == 2 * c(CR, 1, UP) * ket(-1)
+    assert qscombinefnc(1, (2, h), (-1, h)) == (1, 1) and qsspincombinefnc(0, (2, h), (h,)) == (2, 0)
+
+    # two orbitals: the coupled states are highest-weight states of the total spin
+    bz = SU2basistensorproduct(qsbasis([c(1)]), qsbasis([c(2)]), lambda q: q[-1], lambda q: q[-1],
+                               qscombinefnc, fixspin, fixspin)
+    ref = dict(qsbasis([c(1), c(2)]))
+    assert {q: len(v) for q, v in bz} == {q: len(v) for q, v in ref.items()}
+    S2 = spinspin(c(1), c(1)) + spinspin(c(2), c(2)) + 2 * spinspin(c(1), c(2))
+    for (q, s), vecs in bz:
+        for v in vecs:
+            assert normop(v) == 1
+            assert (zeroonvac(S2 * v) - s * (s + 1) * v).simplify().is_zero
+            assert zeroonvac((spinplus(c(1)) + spinplus(c(2))) * v).is_zero
+            assert zeroonvac((number(c(1)) + number(c(2))) * v) == (q + 2) * v
+    # an orbital coupled to a spin 1/2: the Kondo exchange is diagonal
+    bz = SU2basistensorproduct(qsbasis([c()]), [spinbasis(h)[0]], lambda q: q[-1], lambda q: q[0],
+                               qsspincombinefnc, fixspin, fixspinket)
+    assert [q for q, _ in bz] == [(-1, h), (0, 0), (0, 1), (1, h)]
+    makebasis([c()])
+    mats = dict(makematricesbzvc(J * inner(spinxyz(c()), spinketbraXYZ(h)), bzop2bzvc(bz)))
+    assert mats[(0, 0)] == sp.Matrix([[-3 * J / 4]]) and mats[(0, 1)] == sp.Matrix([[J / 4]])
+    assert mats[(-1, h)] == sp.zeros(1, 1) and mats[(1, h)] == sp.zeros(1, 1)
+
+    # product bases of two subsystems
+    bz = quickDBL([c(1)], [c(2)], qbasis)
+    assert sorted(q for q, _ in bz) == sorted((q1, q2) for q1 in (-1, 0, 1) for q2 in (-1, 0, 1))
+    assert sum(len(v) for _, v in bz) == 16
+    bz = quickDBLSZ([c(1)], [c(2)], qszbasis)
+    assert sum(len(v) for _, v in bz) == 16
+    for (q1, q2, m), vecs in bz:
+        for v in vecs:
+            assert zeroonvac(number(c(1)) * v) == (q1 + 1) * v
+            assert zeroonvac(number(c(2)) * v) == (q2 + 1) * v
+            assert zeroonvac((spinz(c(1)) + spinz(c(2))) * v) == m * v
+    bz = quickDBL([c(1)], [c(2)], quickSU2basis)
+    assert sum(len(v) for _, v in bz) == 9                           # 3 x 3 multiplets
+
+
+def test_basis_tools_for_states_and_levels(ns):
+    c, d, x = ns["c"], ns["d"], ns["x"]
+    bz = qszbasis([c(1), c(2)])
+    # states without spin-down electrons
+    sl = spinlessbasis(bz)
+    assert sorted(len(v) for _, v in sl) == [1, 1, 2]
+    assert all(o.idx[-1] == UP for _, vecs in sl for v in vecs for s in v.terms for o in s)
+    assert sum(len(v) for _, v in spinlessbasis(qbasis([c(1), c(2)]))) == 4
+    # quantum numbers
+    assert appendquantumnumber(qbasis([c(1)]), -1) == [(q + (-1,), v) for q, v in qbasis([c(1)])]
+    # combination of two bases with equal quantum numbers
+    swapped = [(q, maporbitals(v, lrmap([c(1), c(2)]))) for q, v in bz]
+    avg = mapbasis(bz, swapped)
+    assert [q for q, _ in avg] == [q for q, _ in bz]
+    for (q, v1), (_, v2), (_, v) in zip(bz, swapped, avg):
+        assert v == [(a + b) / 2 for a, b in zip(v1, v2)]
+    diff = mapbasis(bz, swapped, lambda v1, v2: [a - b for a, b in zip(v1, v2)])
+    assert all(v == [a - b for a, b in zip(v1, v2)] for (_, v1), (_, v2), (_, v) in zip(bz, swapped, diff))
+    with pytest.raises(ValueError):
+        mapbasis(bz, [(q, v[:-1]) for q, v in swapped])
+    # orthogonal complement in the occupation-number representation
+    makebasis([d()])
+    vecs = [vc(0, 0), vc(1, 0), vc(0, 1)]
+    s = (vc(1, 0) + vc(0, 1)) / sqrt(2)
+    rest = remove1state(vecs, s)
+    assert len(rest) == 2 and all(scalarproductvc(s, v) == 0 and normvc(v) == 1 for v in rest)
+    rest = removestates(vecs, [s, vc(0, 0)])
+    assert len(rest) == 1 and scalarproductvc(s, rest[0]) == 0 and scalarproductvc(vc(0, 0), rest[0]) == 0
+    assert remove1state([], s) == [] and removestates(vecs, []) == vecs
+
+    # change of the single-particle levels: even and odd combinations
+    M = sp.Matrix([[1, 1], [1, -1]]) / sqrt(2)
+    rules = snegold2newrules([c(1), c(2)], [d(1), d(2)], M)
+    assert replaceops(hop(c(1), c(2)), rules) == number(d(1)) - number(d(2))
+    assert replaceops(number(c(1)) + number(c(2)), rules) == number(d(1)) + number(d(2))
+    assert replaceops(c(CR, 1, UP), rules) == (d(CR, 1, UP) + d(CR, 2, UP)) / sqrt(2)
+    # complex unitary matrix: the new operators are canonical, and the
+    # inverse rules restore the expression
+    U = sp.Matrix([[sp.cos(x), I * sp.sin(x)], [I * sp.sin(x), sp.cos(x)]])
+    rules = snegold2newrules([c(1), c(2)], [d(1), d(2)], U)
+    back = snegold2newrules([d(1), d(2)], [c(1), c(2)], U.H)
+    H = hop(c(1), c(2)) + x * hubbard(c(1)) + c(CR, 1, UP) * c(AN, 2, DO)
+    assert (replaceops(replaceops(H, rules), back) - H).simplify().is_zero
+    c1, c1d = replaceops(c(AN, 1, UP), rules), replaceops(c(CR, 1, UP), rules)
+    assert conj(c1) == c1d and antikomutator(c1, c1d).simplify() == 1
+    assert antikomutator(c1, replaceops(c(CR, 2, UP), rules)).simplify().is_zero
+    # d_1 = cos(x) c_1 + i sin(x) c_2
+    assert (replaceops(d(AN, 1, UP), back) - (sp.cos(x) * c(AN, 1, UP) + I * sp.sin(x) * c(AN, 2, UP))
+            ).simplify().is_zero
+    with pytest.raises(ValueError):
+        snegold2newrules([c(1), c(2)], [d(1), d(2)], sp.Matrix([[1, 1], [0, 1]]))
+    with pytest.raises(ValueError):
+        snegold2newrules([c(1), c(2)], [d(1)], M)
+
+
+def test_exponentials_with_symbolic_sums(ns):
+    a, k, q, z, x = ns["a"], ns["k"], ns["q"], ns["z"], ns["x"]
+    epsf = ns["epsf"]
+    H = sum(epsf(k) * a(CR, k) * a(AN, k), k)
+    # Heisenberg operators of free bosons
+    assert exp(I * x * H) * a(AN, q) * exp(-I * x * H) == sp.exp(-I * x * epsf(q)) * a(AN, q)
+    assert exp(I * x * H) * a(CR, q) * exp(-I * x * H) == sp.exp(I * x * epsf(q)) * a(CR, q)
+    assert exp(I * x * H) * exp(-I * x * H) == 1
+    # displacement of all modes
+    X = sum(z * a(CR, k) - sp.conjugate(z) * a(AN, k), k)
+    assert exp(-X) * a(AN, q) * exp(X) == a(AN, q) + z
+    # sums next to an exponential
+    e = exp(z * a(CR, q))
+    assert sum(a(AN, k), k) * e == z * e + e * sum(a(AN, k), k)
+    assert sum(a(AN, k), k) * e * VACUUM == z * e * VACUUM
+    assert conj(exp(I * x * H)) == exp(-I * x * H)

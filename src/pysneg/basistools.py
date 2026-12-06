@@ -13,12 +13,13 @@ import itertools
 
 import sympy as sp
 
-from .core import Expr, Op, _single_op, as_expr
+from .core import (AN, CR, DO, FERMION, Expr, Op, Orbital, _orbital, _single_op, as_expr,
+                   zeroonvac)
 from .fock import (State, ap, bzop2bzvc, bzvc2bzop, current_space,
-                   dropemptysubspaces, mbfunc, normvc, qbasisvc, qsbasisvc,
+                   dropemptysubspaces, mbfunc, mergebasis, normvc, qbasisvc, qsbasisvc,
                    qszbasisvc, scalarproductvc)
-from .ops import isospinminus
-from .vev import scalarproductop
+from .ops import _spins, isospinminus, spinminus
+from .vev import normop, scalarproductop
 
 __all__ = [
     "basis", "direct", "interleave", "keyselect", "keymerge",
@@ -27,6 +28,8 @@ __all__ = [
     "orthogbasisvc", "orthogbasisop", "transformfunc", "transformbasis",
     "transformQStoIS", "quickISObasis", "quickISOSZbasis", "quickSU2basis",
     "lrmap", "maporbitals", "transformtoLR", "transformtoLRvc",
+    "mapbasis", "appendquantumnumber", "spinlessbasis", "remove1state", "removestates",
+    "spindown", "fixspin", "snegold2newrules",
 ]
 
 
@@ -178,6 +181,129 @@ def _mapbasis(bz1, bz2, fn):
     if [qn for qn, _ in bz1] != [qn for qn, _ in bz2]:
         raise ValueError("the two bases have different subspaces")
     return [(qn, fn(v1, v2)) for (qn, v1), (_, v2) in zip(bz1, bz2)]
+
+
+def mapbasis(bz1, bz2, f=None):
+    """Basis with the quantum numbers of ``bz1`` and the states
+    ``f(states1, states2)`` of the corresponding subspaces of the two
+    bases, which must have the same quantum numbers in the same order.
+    Default: the averages ``(states1[i] + states2[i])/2``."""
+    if f is None:
+        def f(v1, v2):
+            if len(v1) != len(v2):
+                raise ValueError("the subspaces have different numbers of states")
+            return [(a + b) / 2 for a, b in zip(v1, v2)]
+    return _mapbasis(bz1, bz2, f)
+
+
+def appendquantumnumber(bz, qn):
+    """Append the quantum number ``qn`` to the quantum numbers of every subspace."""
+    return [(tuple(q) + (qn,), vecs) for q, vecs in bz]
+
+
+def spinlessbasis(bz):
+    """Project a basis in creation-operator form onto the states without
+    spin-down electrons: the terms with a creation operator of spin ``DO``
+    are dropped, states that vanish are removed, subspaces with equal
+    quantum numbers are merged and empty subspaces dropped. The quantum
+    numbers are not changed."""
+    def keep(s):
+        return not any(o.sp.kind == FERMION and not o.sp.spinless and o.t == CR
+                       and o.sp.spin == sp.Rational(1, 2) and o.idx and o.idx[-1] == DO
+                       for o in s)
+    out = []
+    for qn, vecs in bz:
+        new = [Expr._raw({s: c for s, c in as_expr(v).terms.items() if keep(s)}) for v in vecs]
+        out.append((qn, [v for v in new if not v.is_zero]))
+    return dropemptysubspaces(mergebasis(out))
+
+
+def remove1state(vecs, state):
+    """Orthonormal basis of the orthogonal complement of the normalised
+    vector ``state`` in the span of the orthonormal vectors ``vecs``
+    (occupation-number representation)."""
+    vecs = list(vecs)
+    if not vecs:
+        return []
+    return orthogvc([v - scalarproductvc(state, v) * state for v in vecs], vecs)
+
+
+def removestates(vecs, states):
+    """Apply :func:`remove1state` for each of the ``states``, which must be
+    normalised and mutually orthogonal."""
+    vecs = list(vecs)
+    for s in states:
+        vecs = remove1state(vecs, s)
+    return vecs
+
+
+def spindown(v):
+    """Normalised :math:`S^- v` for a state in creation-operator form, where
+    :math:`S^-` is the total spin-lowering operator of the spin-1/2 levels
+    that appear in v (0 if the result vanishes). Repeated application to
+    the highest-weight state of a multiplet gives its other members with
+    the standard phases. See also ``spindownvc``."""
+    v = as_expr(v)
+    levels = []
+    for s in v.terms:
+        for o in s:
+            if o.sp.kind != FERMION:
+                continue
+            if o.sp.spinless or o.sp.spin != sp.Rational(1, 2):
+                raise TypeError("spindown requires spin-1/2 fermion operators")
+            orb = Orbital(o.sp, o.idx[:-1])
+            if orb not in levels:
+                levels.append(orb)
+    sminus = sum((spinminus(orb) for orb in levels), Expr(0))
+    b = zeroonvac(sminus * v)
+    return b if b.is_zero else (b / normop(b)).simplify()
+
+
+def fixspin(v, s, sz):
+    """The member with the spin projection ``sz`` of the multiplet of spin
+    ``s`` whose highest-weight state (:math:`S_z = s`) is v, a state in
+    creation-operator form: :func:`spindown` applied s - sz times."""
+    n = sp.nsimplify(sp.sympify(s) - sp.sympify(sz))
+    if not (n.is_Integer and n >= 0):
+        raise ValueError(f"fixspin: s - sz = {n} must be a non-negative integer")
+    for _ in range(int(n)):
+        v = spindown(v)
+    return v
+
+
+def snegold2newrules(old, new, M):
+    """Rules that express the operators of the old levels by those of new
+    levels defined by the unitary matrix M, :math:`n_i = \\sum_j M_{ij}
+    o_j`, for the annihilation operators: a dict for ``replaceops`` with
+
+    .. math:: o_j \\to \\sum_i (M^{-1})_{ji}\\, n_i , \\qquad
+              o_j^\\dagger \\to \\sum_i (M^{-1})^*_{ji}\\, n_i^\\dagger .
+
+    ``old`` and ``new`` are lists of levels of equal length, e.g.
+    ``[c(1), c(2)]`` and ``[e(), o()]``. For fermions with spin the
+    transformation is applied to each spin projection.
+    """
+    old, new = [_orbital(o) for o in old], [_orbital(o) for o in new]
+    M = sp.Matrix(M)
+    n = len(old)
+    if len(new) != n or M.shape != (n, n):
+        raise ValueError("mismatching lengths of the lists of levels and of the matrix")
+    dev = (M * M.H - sp.eye(n)).applyfunc(sp.simplify)
+    if any(e.is_zero is False for e in dev):
+        raise ValueError("the transformation is not unitary")
+    Minv = M.inv().applyfunc(sp.simplify)
+    spins = _spins(old[0].species)
+    if any(_spins(o.species) != spins for o in old + new):
+        raise ValueError("all levels must have the same spin")
+    rules = {}
+    for j, o in enumerate(old):
+        for sg in spins:
+            def opr(orb, t):
+                return orb(t) if sg is None else orb(t, sg)
+            rules[opr(o, AN)] = sum((Minv[j, i] * opr(new[i], AN) for i in range(n)), Expr(0))
+            rules[opr(o, CR)] = sum((sp.conjugate(Minv[j, i]) * opr(new[i], CR)
+                                     for i in range(n)), Expr(0))
+    return rules
 
 
 def orthogbasisvc(bz1, bz0):

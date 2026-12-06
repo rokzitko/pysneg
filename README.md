@@ -30,15 +30,17 @@ This version covers
   and mean-field decoupling with a self-consistent solver;
 - Wick's theorem for operators, with normal-ordered products as objects;
 - operators without automatic ordering, Grassmann numbers with Berezin
-  integration, and coherent states of fermionic modes;
+  integration, and coherent states of fermionic and bosonic modes;
+- exponentials of operators with the Baker-Hausdorff relations, power
+  series of functions of operators, and the placeholder `VACUUM` for the
+  reference state in products;
 - spin operators of any size, also with symbolic Cartesian components,
   Majorana fermions, Hubbard X-operators, and Dirac bras and kets with spin
   and phonon bases;
 - symbolic sums over indices, Fourier transformation to momentum space,
   Bloch and BdG Hamiltonians, and finite periodic clusters.
 
-Not included (see [Scope](#scope)): exponentials of operators and some
-auxiliary functions of SNEG.
+Not included (see [Scope](#scope)): some auxiliary functions of SNEG.
 
 ## Installation
 
@@ -329,6 +331,64 @@ Related tools: `orthogvc`, `orthogop` (Gram-Schmidt orthonormalisation of
 states), `decomposevc`, `decomposeop`, `transformbasis`, `lrmap` and
 `maporbitals` (exchange of orbitals in expressions), and
 `makeallmatricesbzvc` for operators that change the quantum numbers.
+
+A change of the single-particle levels, $n_i = \sum_j M_{ij} o_j$ with a
+unitary matrix M, is applied with `snegold2newrules`; for the even and odd
+orbitals of a dimer the hopping becomes diagonal:
+
+```python
+>>> even, odd = snegfermionoperators("e o")
+>>> M = sp.Matrix([[1, 1], [1, -1]]) / sp.sqrt(2)
+>>> replaceops(hop(c(1), c(2)), snegold2newrules([c(1), c(2)], [even(), odd()], M))
+e(CR, DO)*e(AN, DO) + e(CR, UP)*e(AN, UP) - o(CR, DO)*o(AN, DO) - o(CR, UP)*o(AN, UP)
+```
+
+`spindown(v)` applies the total spin-lowering operator to a state in
+creation-operator form and normalises the result, and `fixspin(v, S, m)`
+gives the member with $S_z = m$ of the multiplet whose highest-weight state
+is v. `SU2basistensorproduct` couples the multiplets of two bases with
+Clebsch-Gordan coefficients; its arguments are the two bases, functions
+that give the spin of a subspace from its quantum numbers, the function for
+the quantum numbers of the coupled states (`qscombinefnc`: $(Q_1 + Q_2,
+S)$, `qsspincombinefnc`: $(Q_1, S)$) and the functions that lower the
+states (`fixspin`, or `fixspinket` for spin kets). An orbital coupled to a
+spin 1/2 gives the singlet and the triplet of the Kondo problem:
+
+```python
+>>> fixspin(c(CR, 1, UP) * c(CR, 2, UP), 1, 0)
+sqrt(2)/2*c(CR, 1, DO)*c(CR, 2, UP) + sqrt(2)/2*c(CR, 1, UP)*c(CR, 2, DO)
+>>> bz = SU2basistensorproduct(qsbasis([c()]), [spinbasis(sp.Rational(1, 2))[0]],
+...                            lambda q: q[-1], lambda q: q[0],
+...                            qsspincombinefnc, fixspin, fixspinket)
+>>> bz[1], bz[2]
+(((0, 0), [-sqrt(2)/2*c(CR, DO)*ket(1/2) + sqrt(2)/2*c(CR, UP)*ket(-1/2)]), ((0, 1), [c(CR, UP)*ket(1/2)]))
+```
+
+Further tools: `quickDBL` and `quickDBLSZ` (product bases of two
+subsystems with separate charge or isospin quantum numbers), `mapbasis`,
+`appendquantumnumber`, `spinlessbasis` (states without spin-down
+electrons), and `remove1state`, `removestates` (orthogonal complement of
+given vectors).
+
+Operators with a phase: `hopphi(c(1), c(2), phi)` is the hopping
+$\sum_\sigma (e^{i\phi} c^\dagger_{1\sigma} c_{2\sigma} + \mathrm{h.c.})$,
+and `currentphi(c(1), c(2), phi)` the particle current into orbital 1,
+$j = dN_1/dt = i[H, N_1]$; `current` is the case $\phi = 0$. Both take
+the spin projection as an optional last argument. `spinfliphopphi` is the
+hopping with a spin flip, `genanhop(t, c(1), c(2))` the pairing
+$t\,(c^\dagger_{1\uparrow} c^\dagger_{2\downarrow} - c^\dagger_{1\downarrow}
+c^\dagger_{2\uparrow}) + \mathrm{h.c.}$ with a complex amplitude, and
+`projectorEphi(c(), phi)`, `projectorOphi(c(), phi)` project on the states
+$(|0\rangle \pm e^{-i\phi}|2\rangle)/\sqrt2$ of an orbital
+(`projectorE`, `projectorO` for $\phi = 0$).
+
+```python
+>>> phi = snegrealconstants("phi")
+>>> hopphi(c(1), c(2), phi, UP)
+exp(I*phi)*c(CR, 1, UP)*c(AN, 2, UP) + exp(-I*phi)*c(CR, 2, UP)*c(AN, 1, UP)
+>>> currentphi(c(1), c(2), phi) == sp.I * komutator(hopphi(c(1), c(2), phi), number(c(1)))
+True
+```
 
 ## Schrieffer-Wolff transformation
 
@@ -778,6 +838,144 @@ True
 Grassmann numbers have no matrix representation; `ap` and the matrix
 functions raise an error for them.
 
+## Exponentials of operators and the reference state
+
+`exp(X)` is the exponential of an operator expression (for a scalar it is
+`sympy.exp`). It is evaluated if X is nilpotent or if $X^2 = t$ is a
+number, $e^X = \cosh\sqrt t + X \sinh\sqrt t/\sqrt t$, as for the
+operators of a spin 1/2 or of a single fermionic mode:
+
+```python
+>>> a = snegbosonoperators("a")
+>>> alpha, beta = snegcomplexconstants("alpha beta")
+>>> th, eps, t = snegrealconstants("theta epsilon t")
+>>> exp(alpha * c(CR, 1, UP)), exp(th * (f(CR) + f(AN)))
+(1 + alpha*c(CR, 1, UP), cosh(theta) + sinh(theta)*f(CR) + sinh(theta)*f(AN))
+>>> exp(sp.I * th * S(1, SPININDEXz))
+cos(theta/2) + 2*I*sin(theta/2)*S(1, SPININDEXz)
+```
+
+Otherwise the exponential is a factor of the operator products. Other
+operators are not moved past it, except by the following relations, which
+are applied when a product is formed (B stands for the operators between
+or next to the exponentials):
+
+- $e^Y e^X = e^{Y+X}$ if $[Y, X] = 0$, and $e^Y e^X = e^{Y+X+[Y,X]/2}$ if
+  $[Y, X]$ commutes with X and Y;
+- $e^Y B e^{-Y} = B + [Y, B] + \tfrac{1}{2!}[Y, [Y, B]] + \ldots$ if the
+  series ends, $e^Y B e^{-Y} = e^\kappa B$ if $[Y, B] = \kappa B$, and
+  $e^Y B e^{-Y} = \cosh\sqrt\kappa\, B + (\sinh\sqrt\kappa/\sqrt\kappa)\,
+  [Y, B]$ if $[Y, [Y, B]] = \kappa B$;
+- $B e^X = e^X B$ if $[X, B] = 0$, and $B e^X = e^X (B - [X, B])$ if
+  $[X, [X, B]] = 0$;
+- $e^Y B e^{-Y} = B e^{-2Y}$ if $\{Y, B\} = 0$, and
+  $e^Y B e^{-Y} = (B + \{Y, B\}) e^{-2Y}$ if $\{Y, \{Y, B\}\} = 0$.
+
+```python
+>>> exp(alpha * a(CR)) * exp(beta * a(CR))
+exp((alpha + beta)*a(CR))
+>>> exp(alpha * a(CR)) * exp(beta * a(AN))
+exp(-alpha*beta/2)*exp(alpha*a(CR) + beta*a(AN))
+>>> a(AN) * exp(alpha * a(CR))
+alpha*exp(alpha*a(CR)) + exp(alpha*a(CR))*a(AN)
+>>> a(AN) * exp(th * a(CR) * a(AN))
+a(AN)*exp(theta*a(CR)*a(AN))
+```
+
+The displacement operator of a harmonic oscillator,
+$D(\alpha) = e^{\alpha a^\dagger - \bar\alpha a}$, shifts the operators,
+$D^\dagger a D = a + \alpha$; the time evolution with
+$H = \epsilon a^\dagger a$ gives a phase; the rotation generated by
+$A = \theta (f_1^\dagger f_2 - f_2^\dagger f_1)$ mixes two levels:
+
+```python
+>>> X = alpha * a(CR) - conj(alpha) * a(AN)
+>>> exp(-X) * a(AN) * exp(X), exp(-X) * a(CR) * a(AN) * exp(X)
+(alpha + a(AN), alpha*conjugate(alpha) + alpha*a(CR) + conjugate(alpha)*a(AN) + a(CR)*a(AN))
+>>> H = eps * a(CR) * a(AN)
+>>> exp(sp.I * t * H) * a(AN) * exp(-sp.I * t * H)
+exp(-I*epsilon*t)*a(AN)
+>>> A = th * (f(CR, 1) * f(AN, 2) - f(CR, 2) * f(AN, 1))
+>>> exp(A) * f(CR, 1) * exp(-A)
+cos(theta)*f(CR, 1) - sin(theta)*f(CR, 2)
+```
+
+The exponent can contain symbolic sums. For free bosons,
+$H = \sum_k \epsilon_k a^\dagger_k a_k$, the Heisenberg operator is
+$e^{iHt} a_q e^{-iHt} = e^{-i\epsilon_q t} a_q$:
+
+```python
+>>> Hs = sum(sp.Function("epsilon")(k) * a(CR, k) * a(AN, k), k)
+>>> exp(sp.I * t * Hs) * a(AN, q) * exp(-sp.I * t * Hs)
+exp(-I*t*epsilon(q))*a(AN, q)
+```
+
+A product for which none of the relations applies is kept as written.
+`snegSeries(f, X, n)` is the Taylor series of the function f to order n
+(default 5) with the powers of the operator expression X, and
+`snegSeries(expr, n)` replaces the exponentials in an expression by their
+series:
+
+```python
+>>> snegSeries(exp(th * a(CR) * a(AN)), 2)
+1 + (theta**2/2 + theta)*a(CR)*a(AN) + theta**2/2*a(CR)*a(CR)*a(AN)*a(AN)
+>>> snegSeries(sp.sin, f(CR) + f(AN), 3)
+5/6*f(CR) + 5/6*f(AN)
+```
+
+`VACUUM` stands for the reference state $|0\rangle$ in a product and
+`conj(VACUUM)` for $\langle 0|$. A product vanishes if an operator that
+annihilates the reference state stands to the left of `VACUUM`, or an
+operator that creates an excitation to the right of `conj(VACUUM)`, and
+`conj(VACUUM) * X * VACUUM` is the expectation value of a product X of
+fermion and boson operators. Operators are not moved past the placeholders
+(Grassmann numbers are).
+
+```python
+>>> c(AN, 1, UP) * VACUUM, conj(VACUUM) * c(CR, 1, UP), conj(VACUUM) * VACUUM
+(0, 0, 1)
+>>> conj(VACUUM) * a(AN) * a(AN) * a(CR) * a(CR) * VACUUM
+2
+```
+
+For an exponential next to the reference state, the exponent is split as
+$X = C + A$ with $A|0\rangle = 0$. If $[A, C]$ is a number,
+$e^{C+A} B|0\rangle = e^{[A,C]/2}\, e^C (e^A B e^{-A})|0\rangle$, and
+correspondingly for $\langle 0|$. The displaced vacuum is the coherent
+state:
+
+```python
+>>> exp(X) * VACUUM
+exp(-alpha*conjugate(alpha)/2)*exp(alpha*a(CR))*VACUUM
+>>> conj(VACUUM) * exp(X) * VACUUM
+exp(-alpha*conjugate(alpha)/2)
+```
+
+For a bosonic mode, `coh(alpha, a())` is the operator
+$e^{-|\alpha|^2/2} e^{\alpha a^\dagger}$ that creates the coherent state
+$|\alpha\rangle$ from the reference state, with
+$a|\alpha\rangle = \alpha|\alpha\rangle$,
+$\langle\alpha|a^\dagger a|\alpha\rangle = |\alpha|^2$ and
+$\langle\beta|\alpha\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 +
+\bar\beta\alpha)$:
+
+```python
+>>> ka, kb = coh(alpha, a()) * VACUUM, coh(beta, a()) * VACUUM
+>>> a(AN) * ka == alpha * ka
+True
+>>> conj(ka) * a(CR) * a(AN) * ka
+alpha*conjugate(alpha)
+>>> (conj(kb) * ka).simplify()
+exp(-alpha*conjugate(alpha)/2 + alpha*conjugate(beta) - beta*conjugate(beta)/2)
+>>> kf = coh(xi, f()) * VACUUM
+>>> f(AN) * kf == xi * kf, conj(kf) * kf
+(True, 1)
+```
+
+Exponentials have no matrix representation, and `vev` does not accept
+them; use `VACUUM` or `snegSeries`. `ap(X, VACUUM)` applies X to the
+vector `vacuum()` of the current Fock space.
+
 ## Bras, kets and phonons
 
 `ket(i, j, ...)` and `bra(i, j, ...)` are Dirac kets and bras with one slot
@@ -1070,7 +1268,14 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `wick[x] /. dd[_] -> 0`, `wick[x] /. dd -> f` | `ddreplace(wick(x), lambda X: 0)`, `ddreplace(wick(x), f)` |
 | `sneggrassmanconstants[z, w]` | `z, w = sneggrassmanconstants("z w")` |
 | `nc[int[z], x]`, `nc[int[z], nc[int[w], x]]` | `berezin(x, z)`, `berezin(x, z, w)` |
-| `coh[z, c[]]` (a state, with `VACUUM`) | `coh(z, c())` (an operator, acting on the reference state) |
+| `coh[z, c[]]` (a state, with `VACUUM`) | `coh(z, c())` (an operator); `coh(z, c()) * VACUUM` |
+| `nc[Exp[X], B, Exp[-X]]` | `exp(X) * B * exp(-X)` |
+| `snegSeries[Sin, X, 3]`, `snegSeries[Exp[X], 3]` | `snegSeries(sp.sin, X, 3)`, `snegSeries(exp(X), 3)` |
+| `nc[conj[VACUUM], X, VACUUM]`, `ap[X, VACUUM]` | `conj(VACUUM) * X * VACUUM`, `ap(X, VACUUM)` |
+| `hopphi[c[1], c[2], UP, phi]`, `currentphi[c[1], c[2], UP, phi]` | `hopphi(c(1), c(2), phi, UP)`, `currentphi(c(1), c(2), phi, UP)` |
+| `current[c[1], c[2], UP]`, `genanhop[t, c[1], c[2], UP]` | `current(c(1), c(2), UP)`, `genanhop(t, c(1), c(2), UP)` |
+| `expr /. snegold2newrules[{c[1], c[2]}, {e[], o[]}, {(c[1] + c[2])/Sqrt[2], (c[1] - c[2])/Sqrt[2]}]` and a rule for the operators | `replaceops(expr, snegold2newrules([c(1), c(2)], [e(), o()], M))` with the unitary matrix M, $n_i = \sum_j M_{ij} o_j$ |
+| `SU2basistensorproduct[bz1, bz2, Last, First, qsspincombinefnc, fixspin, fixspinket]` | `SU2basistensorproduct(bz1, bz2, lambda q: q[-1], lambda q: q[0], qsspincombinefnc, fixspin, fixspinket)` |
 | `DownValues[braketrule] = Prepend[DownValues[braketrule], rule]` | `addbraketrule(rule)`; `clearbraketrules()` |
 | `snegspincomponentindexes[a, b]`, `S[1, a]` | `a, b = snegspincomponentindexes("a b")`, `S(1, a)` |
 | `sum[expr, {k, sigma}]` | `sum(expr, k, sigma)` |
@@ -1095,7 +1300,8 @@ Differences in behaviour:
 - Operators without automatic ordering (`ordering=NONE`) follow SNEG:
   products are kept as written. In addition, `vev` evaluates their products
   (SNEG: `vevwick` only), `vevwick` evaluates products that mix them with
-  ordered families (SNEG 2.2.2 returns some of these partly unevaluated),
+  ordered families (SNEG up to 2.2.2 returns some of these partly
+  unevaluated),
   and inside `dd` their operators are sorted like all others. `zeroonvac`
   drops the terms whose rightmost fermion or rightmost boson operator
   annihilates the reference state. `withordering` has no counterpart in
@@ -1107,11 +1313,25 @@ Differences in behaviour:
   `nc[int[v1], nc[int[v2], x]]`. The flattened SNEG product
   `nc[int[v1], int[v2], x]` does not count the measures as anticommuting
   factors and can differ from it in sign (the Gaussian integral over two
-  pairs gives $-\det A$ there). `grassmanexp` evaluates the exponential
-  (SNEG keeps `Exp` unevaluated). `coh` returns an operator instead of a
-  state with the placeholder `VACUUM`, is defined for fermionic modes only,
-  and accepts any odd element of the algebra as the label. `wick` and `dd`
-  move Grassmann numbers out of the normal-ordered products.
+  pairs gives $-\det A$ there). `exp` and `grassmanexp` evaluate the
+  exponential of an expression that is nilpotent because of its Grassmann
+  numbers. `coh` returns an operator instead of a state with the
+  placeholder `VACUUM`; for a fermionic mode it accepts any odd element of
+  the algebra as the label. `wick` and `dd` move Grassmann numbers out of
+  the normal-ordered products.
+- Exponentials of operators follow the rules of SNEG, with these
+  additions: $e^Y B e^{-Y}$ is also evaluated if the commutator series
+  ends after more than two terms; `exp(X)` is evaluated wherever it
+  appears if $X^2$ is a number (SNEG: inside `nc`); a scalar part of the
+  exponent is taken out as a factor; exponentials next to `VACUUM` and
+  `conj(VACUUM)` are simplified, and `conj(VACUUM) * X * VACUUM` is
+  evaluated for any product X of fermion and boson operators (SNEG: if the
+  placeholders become adjacent). `zeroonvac` does not look to the left of
+  an exponential or of a normal-ordered product.
+- Argument order: the phase of `hopphi` and `currentphi` precedes the
+  optional spin projection. `snegold2newrules` takes the unitary matrix of
+  the transformation and returns rules for `replaceops`. The functions
+  passed to `SU2basistensorproduct` are Python callables.
 - Scalar products of bras and kets are customised with functions
   (`addbraketrule`) instead of pattern rules for `braketrule`. The function
   that was added last is tried first.
@@ -1151,15 +1371,6 @@ Differences in behaviour:
 
 The following parts of SNEG are not implemented:
 
-- exponentials of operators (`Exp` in products, `snegSeries`), and with
-  them coherent states of bosonic modes; the placeholder `VACUUM` for the
-  reference state;
-- the operators `hopphi`, `spinfliphopphi`, `current`, `currentphi`,
-  `genanhop`, `projectorE`, `projectorO`, `projectorEphi`, `projectorOphi`;
-- the basis functions `quickDBL`, `quickDBLSZ`, `SU2basistensorproduct`,
-  `mapbasis`, `appendquantumnumber`, `spinlessbasis`, `removestates`,
-  `remove1state`, `fixspin`, `fixspinket`, `spindown` (operator form;
-  `spindownvc` is available) and `snegold2newrules`;
 - `SnegSimplify`, `asciitosneg`, `snegtoascii`, `showbzmat`,
   `FactorSeparableSumCustom`, `sumAbstractIndex`, `sumNameIndex`;
 - functions that only make sense in Mathematica: the predicates
@@ -1169,7 +1380,8 @@ The following parts of SNEG are not implemented:
   `scalar`, and the output formatting.
 
 Normal-ordered products are defined for fermion and boson
-operators. The functions for equations of motion, quadratic forms
+operators. Exponentials of operators have no matrix representation and no
+expectation value other than through `VACUUM`. The functions for equations of motion, quadratic forms
 and mean-field theory work with explicit, finite sets of modes; symbolic
 sums are not accepted there (use `bdghamiltonian` or `sumCluster`).
 
@@ -1185,7 +1397,7 @@ results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2 with
 the corrections made after that release (the section "Unreleased" of its
 `CHANGELOG.md`). Of
-the 827 cases, 300 are products, conjugates, commutators and expectation
+the 872 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

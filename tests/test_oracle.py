@@ -18,7 +18,7 @@ from sympy.parsing.mathematica import parse_mathematica
 
 from conftest import make_namespace
 from pysneg import (Expr, OpType, ScalarSum, SimplifyKD, SpinComponentIndex, SpinIndex, bra,
-                    conj, dd, ket, levicivita, sumSimplify, vc)
+                    conj, dd, exp, ket, levicivita, sumSimplify, vc)
 from pysneg import sum as symsum
 from pysneg.core import Species
 from pysneg.sums import LatticeIndex, _like, _root
@@ -95,8 +95,11 @@ def build_op(o, ns):
     if name in ("ket", "bra"):
         slots = [None if a == "Null" else scalar(a, ns) for a in o["args"]]
         return (ket if name == "ket" else bra)(*slots)
+    if "exp" in o:
+        # exponential of an operator expression
+        return exp(build_expr(o["exp"], ns))
     if "conj" in o:
-        # Grassmann number
+        # Grassmann number, or the placeholder VACUUM of the reference state
         return conj(ns[name]) if o["conj"] else ns[name]
     species = ns[name]
     assert isinstance(species, Species)

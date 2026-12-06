@@ -50,6 +50,10 @@ def _op(o):
         # a number: typeset as a symbol, xi as \\xi
         n = sp.latex(sp.Symbol(o.sp.name))
         return "\\bar{" + n + "}" if o.t else n
+    if kind == "exp":
+        return "e^{" + snegtex(o.idx[0]) + "}"
+    if kind == "vacuum":
+        return "\\langle 0|" if o.t else "|0\\rangle"
     if kind == "dd":
         # normal-ordered product
         return "{:}" + " ".join(_op(i) for i in o.idx) + "{:}"

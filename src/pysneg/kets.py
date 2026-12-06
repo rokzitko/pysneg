@@ -38,6 +38,8 @@ __all__ = [
     "spinketbraP", "spinketbraM", "spinketbraI", "spinketbraOPS", "spinketbraXYZ",
     "spinketbraspinspin", "spinbasis", "basistensorproduct", "directproductbasis",
     "QSZaddspinket", "spinketbrarules", "ketbratensorproduct",
+    "fixspinket", "SU2basistensorproduct", "qscombinefnc", "qsspincombinefnc",
+    "quickDBL", "quickDBLSZ",
     "phononbasis", "phononnumber", "phononplus", "phononminus", "phononx", "phononid",
     "transformtoPH",
 ]
@@ -210,6 +212,100 @@ def directproductbasis(bz1, bz2, qnfn=None):
             return tuple(q1) + tuple(q2)
     return [(tuple(qnfn(q1, q2)), [_tensor(a, b) for a in v1 for b in v2])
             for q1, v1 in bz1 for q2, v2 in bz2]
+
+
+def fixspinket(k, s, sz):
+    """The spin ket ``ket(sz)`` of the multiplet of spin s, obtained from
+    the highest-weight ket ``ket(s)``: the entry of kets with a single slot
+    is lowered by s - sz. Kets with several slots are not changed."""
+    n = sp.nsimplify(sp.sympify(s) - sp.sympify(sz))
+    if not (n.is_Integer and n >= 0):
+        raise ValueError(f"fixspinket: s - sz = {n} must be a non-negative integer")
+    res = Expr(0)
+    for string, c in as_expr(k).terms.items():
+        ops = tuple(Op(o.sp, 0, (o.idx[0] - n,))
+                    if o.sp.kind == KET and o.t == 0 and len(o.idx) == 1 else o for o in string)
+        res = res + Expr._from_string(ops, c)
+    return res
+
+
+def qscombinefnc(s, qn1, qn2):
+    """Quantum numbers (Q1 + Q2, S) of coupled multiplets; see
+    :func:`SU2basistensorproduct`."""
+    return (qn1[0] + qn2[0], s)
+
+
+def qsspincombinefnc(s, qn1, qn2):
+    """Quantum numbers (Q1, S) for a basis coupled to a spin."""
+    return (qn1[0], s)
+
+
+def SU2basistensorproduct(bz1, bz2, spin1, spin2, qnfn, fix1, fix2):
+    """Couple the SU(2) multiplets of two bases to multiplets of the total
+    spin with Clebsch-Gordan coefficients; the result is the basis of the
+    highest-weight states of the coupled multiplets.
+
+    The states of ``bz1`` and ``bz2`` are highest-weight states
+    :math:`|S, S_z = S\\rangle` in operator form, e.g. from ``qsbasis`` or
+    ``[spinbasis(S)[0]]`` (spin kets). ``spin1(qn)`` and ``spin2(qn)`` give
+    the spin of a subspace from its quantum numbers, ``qnfn(S, qn1, qn2)``
+    the quantum numbers of the coupled states (:func:`qscombinefnc`:
+    (Q1 + Q2, S); :func:`qsspincombinefnc`: (Q1, S)), and ``fix(state, s,
+    m)`` the member with :math:`S_z = m` of the multiplet of a
+    highest-weight state (``fixspin`` for fermions, :func:`fixspinket` for
+    spin kets). For each pair of states,
+
+    .. math:: |S, S\\rangle = \\sum_{m_1 + m_2 = S} \\langle S_1 m_1; S_2 m_2
+              | S\\, S\\rangle\\, |S_1 m_1\\rangle |S_2 m_2\\rangle, \\qquad
+              S = |S_1 - S_2|, \\ldots, S_1 + S_2 .
+    """
+    from sympy.physics.quantum.cg import CG
+    pairs = []
+    for qn1, v1 in bz1:
+        s1 = sp.nsimplify(sp.sympify(spin1(qn1)))
+        for qn2, v2 in bz2:
+            s2 = sp.nsimplify(sp.sympify(spin2(qn2)))
+            for a in v1:
+                for b in v2:
+                    s = abs(s1 - s2)
+                    while s <= s1 + s2:
+                        state = Expr(0)
+                        for m1 in _projections(s1):
+                            m2 = s - m1
+                            if abs(m2) > s2:
+                                continue
+                            cg = CG(s1, m1, s2, m2, s, s).doit()
+                            if cg != 0:
+                                state = state + cg * (as_expr(fix1(a, s1, m1))
+                                                      * as_expr(fix2(b, s2, m2)))
+                        pairs.append((tuple(qnfn(s, qn1, qn2)), [state.expand()]))
+                        s += 1
+    return mergebasis(pairs)
+
+
+def quickDBL(orbitals1, orbitals2, generator):
+    """Product basis of two subsystems with the quantum numbers (X1, X2),
+    the first quantum numbers of the bases ``generator(orbitals1)`` and
+    ``generator(orbitals2)`` in creation-operator form (``qbasis``,
+    ``quickSU2basis``, ...). The current Fock space is set to that of all
+    orbitals."""
+    from .fock import makebasis
+    bz1, bz2 = generator(list(orbitals1)), generator(list(orbitals2))
+    makebasis(list(orbitals1) + list(orbitals2))
+    bz1 = mergebasis([((qn[0],), v) for qn, v in bz1])
+    bz2 = mergebasis([((qn[0],), v) for qn, v in bz2])
+    return directproductbasis(bz1, bz2)
+
+
+def quickDBLSZ(orbitals1, orbitals2, generator):
+    """Product basis of two subsystems with the quantum numbers
+    (X1, X2, Sz) from bases with the quantum numbers (X, Sz), e.g.
+    ``qszbasis`` or ``quickISOSZbasis``; Sz is the sum of the two
+    projections."""
+    from .fock import makebasis
+    bz1, bz2 = generator(list(orbitals1)), generator(list(orbitals2))
+    makebasis(list(orbitals1) + list(orbitals2))
+    return mergebasis(directproductbasis(bz1, bz2, lambda q1, q2: (q1[0], q2[0], q1[1] + q2[1])))
 
 
 def spinbasis(s, pos=(1,)):

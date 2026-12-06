@@ -26,6 +26,8 @@ __all__ = [
     "isospinplus", "isospinminus", "manyisospin",
     "projector", "projector0", "projectorUP", "projectorDO", "projector1",
     "projector2", "projector02",
+    "projectorE", "projectorO", "projectorEphi", "projectorOphi",
+    "genanhop", "hopphi", "spinfliphopphi", "currentphi", "current",
     "PROJ0", "PROJUP", "PROJDO", "PROJ2", "PROJ1", "PROJ02",
     "inner", "outer", "VMV", "hamiltonian_hubbard",
     "matrixhop", "invertspin", "spinspinsymmetric", "mcross",
@@ -217,6 +219,67 @@ def anhop(x1, x2, sigma=None):
     if sigma is not None:
         return _anomalous(o1, o2, sigma)
     return _anomalous(o1, o2, UP) - _anomalous(o1, o2, DO)
+
+
+def genanhop(t, x1, x2, sigma=None):
+    """Anomalous hopping with a complex amplitude,
+    :math:`t\\, c^\\dagger_{1\\sigma} c^\\dagger_{2\\bar\\sigma} + t^*
+    c_{2\\bar\\sigma} c_{1\\sigma}`; without ``sigma`` the singlet combination
+    ``genanhop(.., UP) - genanhop(.., DO)``."""
+    o1, o2 = _pair(x1, x2, "genanhop")
+    _require_half(o1, "genanhop")
+    t = sp.sympify(t)
+
+    def term(s):
+        return t * (o1(CR, s) * o2(CR, 1 - s)) + sp.conjugate(t) * (o2(AN, 1 - s) * o1(AN, s))
+    if sigma is not None:
+        return term(sigma)
+    return term(UP) - term(DO)
+
+
+def hopphi(x1, x2, phi, sigma=None):
+    """Hopping with a phase,
+    :math:`\\sum_\\sigma (e^{i\\phi} c^\\dagger_{1\\sigma} c_{2\\sigma} +
+    e^{-i\\phi} c^\\dagger_{2\\sigma} c_{1\\sigma})`; with ``sigma`` only that
+    spin projection."""
+    o1, o2 = _pair(x1, x2, "hopphi")
+    phi = sp.sympify(phi)
+    spins = _spins(o1.species) if sigma is None else [sigma]
+    return sum((sp.exp(I * phi) * (_op(o1, CR, s) * _op(o2, AN, s))
+                + sp.exp(-I * phi) * (_op(o2, CR, s) * _op(o1, AN, s))
+                for s in spins), Expr(0))
+
+
+def spinfliphopphi(x1, x2, phi):
+    """Hopping with a spin flip and a phase,
+    :math:`\\sum_\\sigma (e^{i\\phi} c^\\dagger_{1\\sigma} c_{2\\bar\\sigma} +
+    e^{-i\\phi} c^\\dagger_{2\\sigma} c_{1\\bar\\sigma})`."""
+    o1, o2 = _pair(x1, x2, "spinfliphopphi")
+    _require_half(o1, "spinfliphopphi")
+    phi = sp.sympify(phi)
+    return sum((sp.exp(I * phi) * (o1(CR, s) * o2(AN, 1 - s))
+                + sp.exp(-I * phi) * (o2(CR, s) * o1(AN, 1 - s))
+                for s in (DO, UP)), Expr(0))
+
+
+def currentphi(x1, x2, phi, sigma=None):
+    """Particle current into orbital 1 for the hopping ``hopphi(x1, x2, phi)``,
+    :math:`j = dN_1/dt = i[H, N_1] = \\sum_\\sigma (-i e^{i\\phi}
+    c^\\dagger_{1\\sigma} c_{2\\sigma} + i e^{-i\\phi} c^\\dagger_{2\\sigma}
+    c_{1\\sigma})`, equal to ``hopphi(x1, x2, phi - pi/2)``."""
+    o1, o2 = _pair(x1, x2, "currentphi")
+    phi = sp.sympify(phi)
+    spins = _spins(o1.species) if sigma is None else [sigma]
+    return sum((-I * sp.exp(I * phi) * (_op(o1, CR, s) * _op(o2, AN, s))
+                + I * sp.exp(-I * phi) * (_op(o2, CR, s) * _op(o1, AN, s))
+                for s in spins), Expr(0))
+
+
+def current(x1, x2, sigma=None):
+    """Particle current :math:`\\sum_\\sigma (-i c^\\dagger_{1\\sigma}
+    c_{2\\sigma} + i c^\\dagger_{2\\sigma} c_{1\\sigma})` from orbital 2 to
+    orbital 1; see :func:`currentphi`."""
+    return currentphi(x1, x2, 0, sigma)
 
 
 def bcs(x, phi=0):
@@ -486,6 +549,35 @@ def projector2(x):
 
 def projector02(x):
     return projector(x, PROJ02)
+
+
+def projectorEphi(x, phi):
+    """Projector on the state :math:`(|0\\rangle + e^{-i\\phi}|2\\rangle)/\\sqrt2`
+    of a spin-1/2 orbital, with :math:`|2\\rangle = c^\\dagger_\\uparrow
+    c^\\dagger_\\downarrow |0\\rangle`."""
+    orb = _fermion_orbital(x, "projectorEphi")
+    _require_half(orb, "projectorEphi")
+    phi = sp.sympify(phi)
+    return (projector(orb, PROJ0) + projector(orb, PROJ2)
+            + sp.exp(I * phi) * (orb(AN, DO) * orb(AN, UP))
+            + sp.exp(-I * phi) * (orb(CR, UP) * orb(CR, DO))) / 2
+
+
+def projectorOphi(x, phi):
+    """Projector on the state :math:`(|0\\rangle - e^{-i\\phi}|2\\rangle)/\\sqrt2`."""
+    orb = _fermion_orbital(x, "projectorOphi")
+    return projector(orb, PROJ02) - projectorEphi(orb, phi)
+
+
+def projectorE(x):
+    """Projector on the state :math:`(|0\\rangle + |2\\rangle)/\\sqrt2` of a
+    spin-1/2 orbital."""
+    return projectorEphi(x, 0)
+
+
+def projectorO(x):
+    """Projector on the state :math:`(|0\\rangle - |2\\rangle)/\\sqrt2`."""
+    return projectorOphi(x, 0)
 
 
 # --- further constructors and transformations ---------------------------------

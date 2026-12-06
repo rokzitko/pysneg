@@ -13,8 +13,8 @@ from __future__ import annotations
 import sympy as sp
 from sympy import S
 
-from .core import (CR, FERMION, GRASSMANN, SUM, Expr, _accumulate, _orbital, as_expr, conj,
-                   grassmanQ)
+from .core import (BOSON, CR, FERMION, GRASSMANN, SUM, Expr, _accumulate, _orbital, as_expr,
+                   conj, exp, grassmanQ)
 
 __all__ = ["berezin", "grassmanexp", "coh"]
 
@@ -92,7 +92,15 @@ def grassmanexp(x):
 
 
 def coh(z, mode):
-    """Operator that creates the coherent state of a fermionic mode,
+    """Operator that creates the coherent state of a mode from the
+    reference state. For a bosonic mode and a number z,
+
+    .. math:: |z\\rangle = e^{-|z|^2/2}\\, e^{z a^\\dagger} |0\\rangle ,
+              \\qquad a|z\\rangle = z|z\\rangle ,
+
+    ``coh(z, a())`` is :math:`e^{-|z|^2/2} e^{z a^\\dagger}`, with the
+    exponential of the operator (see :func:`exp`); multiply by ``VACUUM``
+    for the state. For a fermionic mode,
 
     .. math:: |z\\rangle = e^{-\\bar z z/2}\\, e^{-z c^\\dagger} |0\\rangle
               = \\Big(1 + \\tfrac12 z \\bar z - z c^\\dagger\\Big) |0\\rangle ,
@@ -107,11 +115,17 @@ def coh(z, mode):
     use ``zeroonvac`` and ``vev`` for the action on the reference state and
     for the overlaps.
     """
+    orb = _orbital(mode)
+    if orb.species.kind == BOSON:
+        z = as_expr(z)
+        if not z.is_scalar:
+            raise ValueError("the argument of a bosonic coherent state is a number; "
+                             f"got {z!r}")
+        z = z.scalar_part()
+        return sp.exp(-z * sp.conjugate(z) / 2) * exp(z * orb(CR))
+    if orb.species.kind != FERMION:
+        raise ValueError("coh is defined for fermionic and bosonic modes")
     if not isinstance(z, Expr) or not z.terms or any(
             len(s) % 2 == 0 or any(o.sp.kind != GRASSMANN for o in s) for s in z.terms):
         raise ValueError(f"{z!r} is not an odd expression in Grassmann numbers")
-    orb = _orbital(mode)
-    if orb.species.kind != FERMION:
-        raise ValueError("coh is implemented for fermionic modes; coherent states of "
-                         "bosonic modes need exponentials of operators")
     return grassmanexp(-conj(z) * z / 2) * (1 - z * orb(CR))

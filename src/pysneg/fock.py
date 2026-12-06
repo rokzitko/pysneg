@@ -26,7 +26,7 @@ from __future__ import annotations
 import sympy as sp
 from sympy import Rational, S
 
-from .core import (CR, DO, GRASSMANN, KET, UP, Expr, Op, _orbital, _sympify_scalar,
+from .core import (CR, DO, EXP, GRASSMANN, KET, UP, VAC, VACUUM, Expr, Op, _orbital, _sympify_scalar,
                    as_expr)
 
 __all__ = [
@@ -393,6 +393,12 @@ def _compile(expr, space):
             if o.sp.kind == GRASSMANN:
                 raise ValueError("Grassmann numbers cannot be applied to "
                                  "occupation-number vectors")
+            if o.sp.kind == EXP:
+                raise ValueError("exponentials of operators cannot be applied to "
+                                 "occupation-number vectors; use snegSeries, which is "
+                                 "exact for nilpotent exponents")
+            if o.sp.kind == VAC:
+                raise ValueError("VACUUM cannot be applied to occupation-number vectors")
             p = space.position(o)
             steps.append((1 << (n - 1 - p), o.t, n - p))
         out.append((c, steps, kets))
@@ -426,7 +432,10 @@ def _apply_compiled(compiled, terms):
 
 
 def ap(op, state):
-    """Apply an operator expression to a vector."""
+    """Apply an operator expression to a vector. ``ap(op, VACUUM)`` applies
+    it to the zero-particle state ``vacuum()``."""
+    if isinstance(state, Expr) and state == VACUUM:
+        state = vacuum()
     if not isinstance(state, State):
         raise TypeError("ap(op, v): v must be a Fock-space vector")
     return State(state.space, _apply_compiled(_compile(op, state.space), state.terms))
