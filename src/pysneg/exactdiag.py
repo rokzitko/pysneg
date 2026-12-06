@@ -8,7 +8,7 @@ import math
 
 import sympy as sp
 
-from .core import as_expr
+from .core import Expr, as_expr
 from .fock import FockSpace, _all_vectors
 from .matrices import matrixrepresentationvcsparse
 
@@ -49,15 +49,28 @@ def thermalaverage(x, h, orbitals, temperature, subs=None, tol=1e-10):
     The trace runs over all particle numbers, so the chemical potential is
     part of ``h``. For ``temperature = 0`` the result is the ground-state
     expectation value; degenerate ground states (within ``tol``) enter with
-    equal weights. All parameters must be numbers; ``subs`` is an optional
-    dict of substitutions. The Boltzmann constant is 1.
+    equal weights. All parameters of ``h`` must be numbers; ``subs`` is an
+    optional dict of substitutions. The Boltzmann constant is 1.
+
+    The average is linear in ``x``: if the coefficients of ``x`` are not
+    numbers, the result is the corresponding combination of the averages of
+    its operator strings, a SymPy expression.
     """
     import numpy as np
     vals, vecs = _eigen(h, orbitals, subs)
     w = _weights(vals, temperature, tol)
-    xm = fockmatrix(x, orbitals, subs)
-    res = complex(np.sum(w * np.einsum("in,ij,jn->n", vecs.conj(), xm, vecs)))
-    return res.real if abs(res.imag) <= tol * max(1.0, abs(res.real)) else res
+
+    def average(op):
+        xm = fockmatrix(op, orbitals, subs)
+        res = complex(np.sum(w * np.einsum("in,ij,jn->n", vecs.conj(), xm, vecs)))
+        return res.real if abs(res.imag) <= tol * max(1.0, abs(res.real)) else res
+
+    x = as_expr(x)
+    if subs:
+        x = x.subs(subs)
+    if all(c.is_number for c in x.terms.values()):
+        return average(x)
+    return sum((c * average(Expr._raw({s: sp.S.One})) for s, c in x.items()), sp.S.Zero)
 
 
 def _fermion_parity(x):

@@ -19,12 +19,18 @@ This version covers
   spin, isospin, projectors);
 - occupation-number vectors, bases with good charge and spin quantum
   numbers, and matrix representations of operators (symbolic or sparse
-  numerical).
+  numerical);
+- bases with isospin and parity quantum numbers, the Schrieffer-Wolff
+  transformation for matrices, thermal averages and the Lehmann
+  representation by exact diagonalisation;
+- equations of motion, Green's functions and spectral moments, and the
+  Lindblad master equation;
+- quadratic forms, Bogoliubov transformations, averages in Gaussian states,
+  and mean-field decoupling with a self-consistent solver.
 
 Not included (see [Scope](#scope)): symbolic sums over indices, Majorana,
-spin and Hubbard X operators, Dirac bra-kets, Schrieffer-Wolff
-transformation, mean-field and Bogoliubov tools, momentum-space tools,
-equations of motion, Green's functions, Lindblad equations.
+spin and Hubbard X operators, Dirac bra-kets, the operator form of the
+Schrieffer-Wolff transformation, and momentum-space tools.
 
 ## Installation
 
@@ -272,6 +278,134 @@ $1 - \langle n_\downarrow \rangle$ and $\langle n_\downarrow \rangle$:
 [(-0.5, 0.5657849979615658), (1.5, 0.4342150020384342)]
 ```
 
+## Equations of motion and Green's functions
+
+The retarded Green's function in the notation of Zubarev,
+$G_{AB}(z) = \langle\langle A; B \rangle\rangle_z$, obeys
+$z \langle\langle A; B \rangle\rangle = \langle [A, B]_\eta \rangle +
+\langle\langle [A, H]; B \rangle\rangle$, with the anticommutator
+($\eta = +1$) if $A$ is odd in the fermion operators and the commutator
+otherwise. `eomclosure(A, H)` generates the operators $O_i$ that appear
+when $A$ is commuted repeatedly with $H$, and the matrix $M$ with
+$[O_i, H] = \sum_j M_{ij} O_j$; `greensfunction(A, B, H, z)` solves the
+resulting linear equations, $G_{AB}(z) = a \cdot (z - M)^{-1} \cdot N$ with
+$N_i = \langle [O_i, B]_\eta \rangle$. For the Hubbard atom
+$H = \epsilon n + U n_\uparrow n_\downarrow$ two operators suffice:
+
+```python
+>>> import sympy
+>>> z = snegcomplexconstants("z")
+>>> H = eps * number(d()) + U * hubbard(d())
+>>> eomclosure(d(AN, UP), H)[0]
+[d(AN, UP), d(CR, DO)*d(AN, DO)*d(AN, UP)]
+>>> G = greensfunction(d(AN, UP), d(CR, UP), H, z)
+>>> n = avg(number(d(), DO))
+>>> sympy.simplify(G - (1 - n) / (z - eps) - n / (z - eps - U))
+0
+>>> spectralmoments(d(AN, UP), d(CR, UP), H, 1)
+[1, <d(CR, DO)*d(AN, DO)>*U + epsilon]
+```
+
+Expectation values that the equations do not determine are left as
+symbols: `avg(x)` is linear in `x`, and `<d(CR, DO)*d(AN, DO)>` stands for
+$\langle d^\dagger_\downarrow d_\downarrow \rangle$. The argument
+`average` supplies their values, e.g. `average=vev` for the reference
+state or thermal averages by exact diagonalisation:
+
+```python
+>>> Hn = H.subs({eps: -0.5, U: 2.0})
+>>> greensfunction(d(AN, UP), d(CR, UP), Hn, z,
+...                average=lambda x: thermalaverage(x, Hn, [d()], 0.5))
+0.565784997961566/(z + 0.5) + 0.434215002038434/(z - 1.5)
+```
+
+`replaceavg(expr, average)` inserts values afterwards. The equations of
+motion close for quadratic Hamiltonians and for small interacting systems
+(22 operators for $c_{1\uparrow}$ in the Hubbard dimer); otherwise
+`eomclosure` stops with an error after `maxoperators` operators.
+`liouvillian(A, H, n)` lists the nested commutators and
+`spectralmoments(A, B, H, n)` the moments
+$\int \omega^k A_{AB}(\omega)\, d\omega = \langle [L^k A, B]_\eta \rangle$,
+$L A = [A, H]$.
+
+## Open systems
+
+For the Lindblad master equation
+$\dot\rho = -i[H, \rho] + \sum_k \gamma_k (L_k \rho L_k^\dagger -
+\tfrac12 \{L_k^\dagger L_k, \rho\})$, with the jump operators given as a
+list of pairs $(\gamma_k, L_k)$, `lindbladadjoint(A, H, jumps)` is the
+right-hand side of the equation of motion of an observable. A level that
+exchanges particles with a reservoir:
+
+```python
+>>> f = snegspinlessfermionoperators("f")
+>>> g1, g2 = snegpositiveconstants("gamma1 gamma2")
+>>> jumps = [(g1, f(AN)), (g2, f(CR))]
+>>> lindbladadjoint(number(f()), eps * number(f()), jumps)
+gamma2 + (-gamma1 - gamma2)*f(CR)*f(AN)
+>>> ops, M, a = lindbladclosure(number(f()), eps * number(f()), jumps)
+>>> ops, M
+([f(CR)*f(AN), 1], Matrix([
+[-gamma1 - gamma2, gamma2],
+[               0,      0]]))
+```
+
+`lindbladclosure` gives the closed set of equations
+$d\langle O_i \rangle/dt = \sum_j M_{ij} \langle O_j \rangle$, and
+`lindbladmatrix(H, jumps)` the matrix of the superoperator acting on the
+density matrix flattened row by row, for matrices or, with a list of
+orbitals as the third argument, for operator expressions.
+
+## Quadratic Hamiltonians and mean-field theory
+
+A Hamiltonian that is quadratic in $n$ modes $a_i$ is written as
+$H = \tfrac12 \Psi^\dagger M \Psi + E_0$ with
+$\Psi = (a_1, \ldots, a_n, a_1^\dagger, \ldots, a_n^\dagger)$.
+`quadraticform(H, modes)` returns $M$ and $E_0$, and `bogoliubov` the
+quasiparticle energies, the transformation matrix $T$ ($\Psi = T \Phi$)
+and the ground-state energy. An orbital with spin stands for its two modes
+(spin up first). For a level with a pairing term:
+
+```python
+>>> Delta = snegpositiveconstants("Delta")
+>>> H = eps * number(c(1)) + Delta * (c(CR, 1, UP) * c(CR, 1, DO) + c(AN, 1, DO) * c(AN, 1, UP))
+>>> M, E0 = quadraticform(H, [c(1)])
+>>> print(M)
+Matrix([[epsilon, 0, 0, Delta], [0, epsilon, -Delta, 0], [0, -Delta, -epsilon, 0], [Delta, 0, 0, -epsilon]])
+>>> energies, T, Egs = bogoliubov(H, [c(1)])
+>>> energies, Egs
+([sqrt(Delta**2 + epsilon**2), sqrt(Delta**2 + epsilon**2)], epsilon - sqrt(Delta**2 + epsilon**2))
+>>> sympy.simplify(gaussianaverage(c(AN, 1, DO) * c(AN, 1, UP), H, [c(1)], 0))
+-Delta/(2*sqrt(Delta**2 + epsilon**2))
+```
+
+`gaussianaverage(X, H, modes, T)` is the average of an operator of any
+order in the thermal state of the quadratic Hamiltonian, by Wick's theorem.
+Matrices of numbers are diagonalised numerically, for fermions and for
+bosons (Colpa's method); symbolic matrices must decompose into blocks of at
+most two indices. `bogoliubovrules(T, modes, qp)` gives the substitution
+rules for the operators, applied with `replaceops`.
+
+`meanfield(H, channel)` replaces every product of four or more operators
+by its Wick decoupling, with the pair averages as `avg` symbols; the channel
+is `"Hartree"`, `"Fock"`, `"Pairing"`, `"Normal"`, `"All"` or a list of
+these. `meanfieldsolve` iterates the averages to self-consistency on a
+finite set of modes:
+
+```python
+>>> meanfield(U * hubbard(d()), "Hartree")
+-<d(CR, DO)*d(AN, DO)>*<d(CR, UP)*d(AN, UP)>*U + <d(CR, UP)*d(AN, UP)>*U*d(CR, DO)*d(AN, DO) + <d(CR, DO)*d(AN, DO)>*U*d(CR, UP)*d(AN, UP)
+>>> r = meanfieldsolve(meanfield(-0.3 * number(d()) + hubbard(d()), "Hartree"),
+...                    [d()], temperature=0.5)
+>>> r["Converged"], round(r["Averages"][avg(number(d(), UP))], 6), round(r["Energy"], 6)
+(True, 0.433596, -0.072152)
+```
+
+The result satisfies $n = f(\epsilon + U n)$ with the Fermi function $f$.
+Initial values of the averages (needed for symmetry-broken solutions), the
+temperature, the mixing parameter and a fixed particle number are optional
+arguments.
+
 ## Conventions
 
 - **Order of operator strings.** Bosons precede fermions; operators that
@@ -310,6 +444,14 @@ $1 - \langle n_\downarrow \rangle$ and $\langle n_\downarrow \rangle$:
 | `quickISObasis[ops]` with `nnop[c[i]] = n` | `quickISObasis(ops, [n1, n2, ...])` |
 | `bz /. lrmap[ops]` | `maporbitals(bz, lrmap(ops))` |
 | `op2ndx`, `ndx2op`, index lists in `schriefferwolffmatrix`: counted from 1 | counted from 0 |
+| `greensfunction[A, B, H, z, "Average" -> f]` | `greensfunction(A, B, H, z, average=f)` |
+| `avg[x]`, `expr /. avg[x_] :> f[x]` | `avg(x)`, `replaceavg(expr, f)` |
+| `lindbladadjoint[A, H, {{g1, L1}, {g2, L2}}]` | `lindbladadjoint(A, H, [(g1, L1), (g2, L2)])` |
+| `quadraticform[H, modes, "BdG" -> False]` | `quadraticform(H, modes, bdg=False)` |
+| `bogoliubov[M, "Fermion"]` | `bogoliubov(M, "fermion")` |
+| `expr /. bogoliubovrules[T, modes, g]` | `replaceops(expr, bogoliubovrules(T, modes, g))` |
+| `meanfieldsolve[H, modes, {avg[x] -> v}, "Temperature" -> T]` | `meanfieldsolve(H, modes, {avg(x): v}, temperature=T)` |
+| `Function[t, (c[t, 1] + c[t, 2])/Sqrt[2]]` as a mode | `lambda t: (c(t, 1) + c(t, 2))/sqrt(2)` |
 
 Differences in behaviour:
 
@@ -332,9 +474,11 @@ The following parts of SNEG are not implemented: `sum` (symbolic sums over
 indices), Majorana, spin and X operators, Grassmann numbers, Dirac kets and
 phonon bases, the `NONE` ordering, `wick` and `dd` (normal-ordered
 products as objects), the operator form of the Schrieffer-Wolff
-transformation (`schriefferwolff`), quadratic forms and mean-field theory,
-lattice and momentum-space tools, equations of motion, Green's functions
-from equations of motion, and Lindblad equations.
+transformation (`schriefferwolff`), and the lattice and momentum-space
+tools, including `bdghamiltonian` and the `"Momentum"` options of
+`bogoliubov` and `gaussianaverage`. The functions for equations of motion,
+quadratic forms and mean-field theory therefore work with explicit, finite
+sets of modes.
 
 ## Tests
 
@@ -346,7 +490,7 @@ The tests in `tests/test_analytic.py` check exact identities and known
 results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/cases.json` lists equivalent inputs for both systems and
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2. Of
-the 485 cases, 300 are products, conjugates, commutators and expectation
+the 551 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

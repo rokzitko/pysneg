@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import sympy as sp
 
@@ -13,6 +14,7 @@ def make_namespace():
     ns["Rational"] = sp.Rational
     ns["I"] = sp.I
     ns["sp"] = sp
+    ns["np"] = np
     c, d = snegfermionoperators("c d")
     g = fermion("g", spin=sp.Rational(3, 2))
     f = snegspinlessfermionoperators("f")

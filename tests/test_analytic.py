@@ -608,3 +608,345 @@ def test_schrieffer_wolff_for_matrices(ns):
         schriefferwolffmatrix(sp.Matrix([[0, 0, 0], [0, D, v], [0, v, D]]), sp.zeros(3, 3), [0], 2)
     with pytest.raises(ValueError):
         schriefferwolffmatrix(sp.diag(0, D), [[0, v], [v, 0]], [0, 0], 2)
+
+
+# --- equations of motion, Green's functions, Lindblad equation ---------------
+
+def test_avg_symbols(ns):
+    c, d = ns["c"], ns["d"]
+    n = avg(number(d()))
+    assert len(n.free_symbols) == 2 and all(isinstance(s, Avg) for s in n.free_symbols)
+    assert avg(d(CR, UP)) == 0 and avg(3) == 3
+    assert avg(d(AN, UP) * d(CR, UP)) == 1 - avg(d(CR, UP) * d(AN, UP))       # canonical order
+    assert sp.conjugate(avg(c(CR, 1, UP) * c(AN, 2, UP))) == avg(c(CR, 2, UP) * c(AN, 1, UP))
+    assert sp.conjugate(avg(number(d(), UP))) == avg(number(d(), UP))
+    s = avg(d(CR, UP) * d(AN, DO))
+    assert s.operator == d(CR, UP) * d(AN, DO)
+    assert replaceavg(2 * s + 1, lambda o: 0.25) == 1.5
+    assert replaceavg(s * number(d()), {s: 3}) == 3 * number(d())
+    assert replaceavg(sp.Matrix([[s, 1]]), vev) == sp.Matrix([[0, 1]])
+
+
+def test_equations_of_motion(ns):
+    c, d, f = ns["c"], ns["d"], ns["f"]
+    t, U, eps, HH = ns["t"], ns["U"], ns["eps"], ns["HH"]
+    z = sp.Symbol("z")
+    # resonant level and two-site chain
+    assert greensfunction(f(AN), f(CR), eps * number(f()), z) == 1 / (z - eps)
+    H2 = eps * (number(f(1)) + number(f(2))) - t * (f(CR, 1) * f(AN, 2) + f(CR, 2) * f(AN, 1))
+    g = greensfunction(f(AN, 1), f(CR, 1), H2, z)
+    assert sp.simplify(g - (1 / (z - eps - t) + 1 / (z - eps + t)) / 2) == 0
+    # Hubbard atom: G = (1 - n)/(z - eps) + n/(z - eps - U), n = <n_down>
+    Hat = eps * number(d()) + U * hubbard(d())
+    n = avg(number(d(), DO))
+    g = greensfunction(d(AN, UP), d(CR, UP), Hat, z)
+    assert sp.simplify(g - (1 - n) / (z - eps) - n / (z - eps - U)) == 0
+    assert spectralmoments(d(AN, UP), d(CR, UP), Hat, 2) == [
+        1, sp.expand(eps + U * n), sp.expand(eps**2 + (2 * eps * U + U**2) * n)]
+    # the closure reproduces the commutators: [O_i, H] = sum_j M_ij O_j, A = a . O
+    for A, H in ((c(AN, 1, UP), HH), (spinplus(c(1)), HH), (number(d()) + d(CR, UP) * d(AN, DO), Hat)):
+        ops, M, a = eomclosure(A, H)
+        assert sum((o * x for o, x in zip(ops, a)), Expr(0)) == A
+        for i, o in enumerate(ops):
+            rhs = sum((ops[j] * M[i, j] for j in range(len(ops))), Expr(0))
+            assert (komutator(o, H) - rhs).expand().is_zero
+    assert liouvillian(c(AN, 1, UP), HH, 2)[2] == komutator(komutator(c(AN, 1, UP), HH), HH).expand()
+    with pytest.raises(ValueError):
+        eomclosure(c(AN, 1, UP), HH, maxoperators=5)
+    with pytest.raises(ValueError):
+        greensfunction(c(AN, 1, UP) + number(c(1)), c(CR, 1, UP), HH, z)
+
+
+def test_greens_function_agrees_with_lehmann_representation(ns):
+    c = ns["c"]
+    H = -hop(c(1), c(2)) + 4 * (hubbard(c(1)) + hubbard(c(2))) - 2 * number(c(1)) - number(c(2))
+    orbs, T, z = [c(1), c(2)], 0.3, 0.3 + 0.7j
+
+    def th(o):
+        return thermalaverage(o, H, orbs, T)
+
+    for A, B in ((c(AN, 1, UP), c(CR, 1, UP)), (c(AN, 1, UP), c(CR, 2, UP)),
+                 (spinz(c(1)), spinz(c(2))), (number(c(1)), number(c(2)))):
+        exact = sum(w / (z - om) for om, w in lehmann(A, B, H, orbs, T))
+        assert complex(greensfunction(A, B, H, z, average=th)) == pytest.approx(exact, abs=1e-9)
+        # inexact Hamiltonian: eigendecomposition of the closure matrix
+        g = greensfunction(A, B, H * 1.0, sp.Symbol("z"), average=th)
+        assert complex(g.subs(sp.Symbol("z"), z)) == pytest.approx(exact, abs=1e-8)
+        # moments of the spectral function
+        m = spectralmoments(A, B, H, 3, average=th)
+        for k in range(4):
+            assert complex(m[k]) == pytest.approx(
+                sum(w * om**k for om, w in lehmann(A, B, H, orbs, T)), abs=1e-8)
+    # thermal averages are linear in the observable
+    x = sp.Symbol("x")
+    lin = thermalaverage(x * number(c(1)) + 2, H, orbs, T)
+    assert lin.free_symbols == {x} and float(lin.subs(x, 3)) == pytest.approx(3 * th(number(c(1))) + 2)
+
+
+def test_lindblad_equation(ns):
+    f, a = ns["f"], ns["a"]
+    eps = ns["eps"]
+    g1, g2 = sp.symbols("gamma1 gamma2", positive=True)
+    # level coupled to a reservoir: d<n>/dt = -g1 <n> + g2 (1 - <n>)
+    n = number(f())
+    jumps = [(g1, f(AN)), (g2, f(CR))]
+    assert lindbladadjoint(n, eps * n, jumps) == (-(g1 + g2) * n + g2).expand()
+    assert lindbladadjoint(f(AN), eps * n, jumps) == ((-sp.I * eps - (g1 + g2) / 2) * f(AN)).expand()
+    assert lindbladadjoint(1, eps * n, jumps) == 0                       # trace preservation
+    # damped oscillator: d<a^dag a>/dt = -kappa <a^dag a>, d<a>/dt = (-i w - kappa/2) <a>
+    nb = a(CR) * a(AN)
+    assert lindbladadjoint(nb, eps * nb, [(g1, a(AN))]) == -g1 * nb
+    assert lindbladadjoint(a(AN), eps * nb, [(g1, a(AN))]) == ((-sp.I * eps - g1 / 2) * a(AN)).expand()
+    ops, M, coef = lindbladclosure(n, eps * n, jumps)
+    assert ops == [n, 1] and M == sp.Matrix([[-(g1 + g2), g2], [0, 0]]) and coef == [1, 0]
+    # matrix form: the stationary state has the occupation g2/(g1 + g2)
+    L = lindbladmatrix(sp.Matrix([[0, 0], [0, eps]]),
+                       [(g1, sp.Matrix([[0, 1], [0, 0]])), (g2, sp.Matrix([[0, 0], [1, 0]]))])
+    rho = sp.Matrix([g1, 0, 0, g2]) / (g1 + g2)
+    assert (L * rho).applyfunc(sp.simplify).is_zero_matrix
+    assert sum(L.row(0) + L.row(3)) == 0                                 # trace preservation
+    # operator form: the same spectrum as the equations for the expectation values
+    H = 0.3 * number(f(1)) + 0.5 * (f(CR, 1) * f(AN, 2) + f(CR, 2) * f(AN, 1))
+    jn = [(0.5, f(AN, 1)), (0.2, f(CR, 2))]
+    Ln = lindbladmatrix(H, jn, [f(1), f(2)])
+    assert Ln.shape == (16, 16)
+    ev = np.linalg.eigvals(Ln.toarray())
+    assert np.abs(ev).min() < 1e-10 and ev.real.max() < 1e-10            # stationary state, decay
+    _, Mc, _ = lindbladclosure(number(f(1)), H, jn)
+    for lam in np.linalg.eigvals(np.array(Mc.tolist(), dtype=complex)):
+        assert np.abs(ev - lam).min() < 1e-8
+    assert np.allclose(lindbladmatrix(np.diag([0.0, 0.3]), [(0.5, np.array([[0, 1], [0, 0]]))]).toarray(),
+                       np.array(lindbladmatrix(sp.diag(0, 0.3), [(0.5, sp.Matrix([[0, 1], [0, 0]]))]).tolist(),
+                                dtype=complex))
+    with pytest.raises(ValueError):
+        lindbladadjoint(n, eps * n, [f(AN)])
+    with pytest.raises(ValueError):
+        lindbladmatrix(np.eye(2), [(1.0, np.eye(3))])
+
+
+# --- quadratic forms, Bogoliubov transformations, mean-field theory -----------
+
+def test_quadratic_forms(ns):
+    c, f, a, b = ns["c"], ns["f"], ns["a"], ns["b"]
+    t, U, eps, x, z, HH = ns["t"], ns["U"], ns["eps"], ns["x"], ns["z"], ns["HH"]
+    H0 = HH.subs(U, 0)
+    modes = [c(1), c(2)]
+    M, E0 = quadraticform(H0, modes)
+    assert M.shape == (8, 8) and M == M.H and E0 == 2 * eps
+    assert quadraticoperator(M, modes, E0) == H0
+    h, e0 = quadraticform(H0, modes, bdg=False)
+    assert e0 == 0 and quadraticoperator(h, modes) == H0
+    assert sorted(h.eigenvals(multiple=True), key=str) == sorted([eps - t] * 2 + [eps + t] * 2, key=str)
+    # pairing: Delta^T = -Delta for fermions, B^T = B for bosons
+    Hp = eps * number(f(1)) + z * f(CR, 1) * f(CR, 2) + sp.conjugate(z) * f(AN, 2) * f(AN, 1)
+    M, E0 = quadraticform(Hp, [f(1), f(2)])
+    assert M[:2, 2:] == sp.Matrix([[0, z], [-z, 0]]) and M[2:, :2] == M[:2, 2:].H
+    assert M[2:, 2:] == -M[:2, :2].T and quadraticoperator(M, [f(1), f(2)], E0) == Hp
+    Hb = eps * a(CR) * a(AN) + x * (a(CR) * b(CR) + a(AN) * b(AN)) + z * a(CR) * a(CR) + sp.conjugate(z) * a(AN) * a(AN)
+    M, E0 = quadraticform(Hb, [a, b])
+    assert M[:2, 2:] == sp.Matrix([[2 * z, x], [x, 0]]) and M[2:, 2:] == M[:2, :2].conjugate()
+    assert quadraticoperator(M, [a, b], E0) == Hb and E0 == -eps / 2
+    # linear terms of bosons
+    M, lin, E0 = quadraticform(eps * a(CR) * a(AN) + z * a(CR) + sp.conjugate(z) * a(AN), [a], linear=True)
+    assert lin == [z] and E0 == -eps / 2
+    for bad in (HH, H0 + c(CR, 1, UP), eps * a(CR) * a(AN) + a(CR) + a(AN)):
+        with pytest.raises(ValueError):
+            quadraticform(bad, [a] if bad.species() == {a} else modes)
+    with pytest.raises(ValueError):
+        quadraticform(Hp, [f(1), f(2)], bdg=False)                  # anomalous terms
+    with pytest.raises(ValueError):
+        quadraticform(H0 + a(CR) * a(AN), modes + [a])              # mixed statistics
+    with pytest.warns(UserWarning):
+        quadraticform(z * f(CR, 1) * f(AN, 2), [f(1), f(2)])        # not Hermitian
+
+
+def test_bogoliubov_transformation(ns):
+    c, f, a, b = ns["c"], ns["f"], ns["a"], ns["b"]
+    eps = ns["eps"]
+    D = sp.Symbol("Delta", positive=True)
+    # BCS: E = sqrt(eps^2 + Delta^2), Egs = eps - E
+    Hbcs = eps * number(c(1)) + D * (c(CR, 1, UP) * c(CR, 1, DO) + c(AN, 1, DO) * c(AN, 1, UP))
+    E = sp.sqrt(eps**2 + D**2)
+    en, T, egs = bogoliubov(Hbcs, [c(1)])
+    assert en == [E, E] and sp.simplify(egs - (eps - E)) == 0
+    M, E0 = quadraticform(Hbcs, [c(1)])
+    vals = {eps: Rational(3, 10), D: Rational(2, 5)}                  # E = 1/2
+    Tn, Mn = T.subs(vals), M.subs(vals)
+    assert (Tn.H * Mn * Tn).applyfunc(sp.simplify) == sp.diag(1, 1, -1, -1) / 2
+    assert (Tn.H * Tn).applyfunc(sp.simplify) == sp.eye(4)
+    # the transformed Hamiltonian is diagonal in the quasiparticles
+    rules = bogoliubovrules(T, [c(1)], f)
+    Hqp = replaceops(Hbcs, rules).simplify()
+    assert Hqp.equals(E * (number(f(1)) + number(f(2))) + eps - E)
+    # numerical matrices: random Hermitian BdG problem
+    rng = np.random.default_rng(3)
+    n = 4
+    h = rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))
+    h = h + h.conj().T
+    dl = rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))
+    dl = dl - dl.T
+    Mn = np.block([[h, dl], [dl.conj().T, -h.T]])
+    en, T = bogoliubov(Mn, "fermion")
+    assert np.all(en > 0) and np.all(np.diff(en) >= 0)
+    assert np.allclose(T.conj().T @ Mn @ T, np.diag(np.concatenate([en, -en])))
+    assert np.allclose(T.conj().T @ T, np.eye(2 * n))
+    assert np.allclose(T[:n, n:], T[n:, :n].conj()) and np.allclose(T[n:, n:], T[:n, :n].conj())
+    # zero modes: an isolated level at zero energy
+    en, T = bogoliubov(np.diag([0.0, 1.0, 0.0, -1.0]), "fermion")
+    assert np.allclose(en, [0, 1]) and np.allclose(T.conj().T @ T, np.eye(4))
+    # bosons: two-mode squeezing, E = sqrt(eps^2 - Delta^2)
+    Hsq = eps * (a(CR) * a(AN) + b(CR) * b(AN)) + D * (a(CR) * b(CR) + a(AN) * b(AN))
+    Eb = sp.sqrt(eps**2 - D**2)
+    en, T, egs = bogoliubov(Hsq, [a, b])
+    assert en == [Eb, Eb] and sp.simplify(egs - (Eb - eps)) == 0
+    A = rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))
+    A = A @ A.conj().T + 4 * np.eye(n)
+    B = 0.3 * (rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n)))
+    B = B + B.T
+    Mb = np.block([[A, B], [B.conj(), A.conj()]])
+    en, T = bogoliubov(Mb, "boson")
+    eta = np.diag([1.0] * n + [-1.0] * n)
+    assert np.allclose(T.conj().T @ Mb @ T, np.diag(np.concatenate([en, en])))
+    assert np.allclose(T.conj().T @ eta @ T, eta)                      # canonical transformation
+    assert np.allclose(np.sort(np.linalg.eigvals(eta @ Mb).real)[n:], en)
+    # numerical transformation of the operators: H = sum_m eps_m g_m^dag g_m + Egs
+    Hf = (0.3 * number(f(1)) - 0.5 * number(f(2)) + (0.7 + 0.2j) * f(CR, 1) * f(AN, 2)
+          + (0.7 - 0.2j) * f(CR, 2) * f(AN, 1) + 0.4j * f(CR, 1) * f(CR, 2) - 0.4j * f(AN, 2) * f(AN, 1))
+    Hbos = (a(CR) * a(AN) + 1.2 * b(CR) * b(AN) + (0.3 + 0.1j) * a(CR) * b(CR) + (0.3 - 0.1j) * a(AN) * b(AN)
+            + 0.2 * (a(CR) * b(AN) + b(CR) * a(AN)))
+    g, h = snegspinlessfermionoperators("g"), snegbosonoperators("h")
+    for H, modes, qp in ((Hf, [f(1), f(2)], g), (Hbos, [a, b], h)):
+        en, T, egs = bogoliubov(H, modes)
+        diag = sum((qp(CR, m + 1) * qp(AN, m + 1) * float(e) for m, e in enumerate(en)), Expr(egs))
+        diff = replaceops(H, bogoliubovrules(T, modes, qp)) - diag
+        assert diff.map_coeffs(lambda v: 0 if abs(complex(v)) < 1e-12 else v).is_zero
+        assert egs == pytest.approx(gaussianaverage(H, H, modes, 0))
+    assert bogoliubov(Hf, [f(1), f(2)])[2] == pytest.approx(
+        np.linalg.eigvalsh(fockmatrix(Hf, [f(1), f(2)])).min())           # exact ground-state energy
+    with pytest.raises(ValueError):
+        bogoliubov(np.diag([1.0, 1.0, -1.0, 2.0]), "fermion")           # no particle-hole symmetry
+    with pytest.raises(ValueError):
+        bogoliubov(np.array([[1.0, 2.0], [2.0, 1.0]]), "boson")          # unstable
+    with pytest.raises(ValueError):
+        bogoliubov(np.eye(3), "fermion")
+
+
+def test_gaussian_averages(ns):
+    c, f, a = ns["c"], ns["f"], ns["a"]
+    # free fermions: Fermi function; Wick's theorem for the double occupancy
+    e, T = 0.7, 0.4
+    H = e * number(c(1))
+    nf = 1 / (np.exp(e / T) + 1)
+    assert gaussianaverage(number(c(1), UP), H, [c(1)], T) == pytest.approx(nf)
+    assert gaussianaverage(hubbard(c(1)), H, [c(1)], T) == pytest.approx(nf**2)
+    assert gaussianaverage(number(c(1)), H, [c(1)], 0) == pytest.approx(0)
+    assert gaussianaverage(number(c(1)), -H, [c(1)], 0) == pytest.approx(2)
+    assert gaussianaverage(number(c(1)), 0 * H + number(c(1)) * 0.0, [c(1)], 0) == pytest.approx(1)  # zero modes
+    # bosons: Bose function and <n^2> = 2 n^2 + n
+    Hb = e * a(CR) * a(AN)
+    nb = 1 / (np.exp(e / T) - 1)
+    assert gaussianaverage(a(CR) * a(AN), Hb, [a], T) == pytest.approx(nb)
+    assert gaussianaverage((a(CR) * a(AN))**2, Hb, [a], T) == pytest.approx(2 * nb**2 + nb)
+    # agreement with exact diagonalisation for a quadratic Hamiltonian with pairing
+    Hq = (0.3 * number(f(1)) - 0.5 * number(f(2)) + 0.2 * number(f(3))
+          + 0.7 * (f(CR, 1) * f(AN, 2) + f(CR, 2) * f(AN, 1)) + (0.4 + 0.2j) * f(CR, 2) * f(AN, 3)
+          + (0.4 - 0.2j) * f(CR, 3) * f(AN, 2) + 0.35 * (f(CR, 1) * f(CR, 3) + f(AN, 3) * f(AN, 1)))
+    orbs = [f(1), f(2), f(3)]
+    obs = [number(f(1)), f(CR, 1) * f(AN, 2), f(AN, 3) * f(AN, 1), number(f(1)) * number(f(2)),
+           number(f(1)) * number(f(2)) * number(f(3)), f(CR, 1) * f(CR, 2) * f(AN, 3) * f(AN, 2)]
+    for temp in (0, 0.3):
+        for o, g in zip(obs, gaussianaverage(obs, Hq, orbs, temp)):
+            assert complex(g) == pytest.approx(complex(thermalaverage(o, Hq, orbs, temp)), abs=1e-9)
+    # symbolic coefficients of the observable
+    x = sp.Symbol("x")
+    assert gaussianaverage(x * number(c(1), UP) + 1, H, [c(1)], T).subs(x, 2) == pytest.approx(2 * nf + 1)
+    with pytest.raises(ValueError):
+        gaussianaverage(number(c(2)), H, [c(1)], T)
+
+
+def test_mean_field_decoupling(ns):
+    c, d, f, a = ns["c"], ns["d"], ns["f"], ns["a"]
+    U = ns["U"]
+    nu, nd = avg(number(d(), UP)), avg(number(d(), DO))
+    # Hartree decoupling of the Hubbard interaction
+    assert meanfield(U * hubbard(d()), "Hartree") == (
+        U * (nd * number(d(), UP) + nu * number(d(), DO)) - U * nu * nd).expand()
+    assert meanfield(number(d()) + 3) == number(d()) + 3                 # quadratic terms are kept
+    # In a Gaussian state the average of the decoupled operator equals the
+    # Wick average of the original one, for every channel that is included.
+    Hq = (0.3 * number(f(1)) - 0.5 * number(f(2)) + 0.2 * number(f(3))
+          + 0.7 * (f(CR, 1) * f(AN, 2) + f(CR, 2) * f(AN, 1)) + 0.4 * (f(CR, 2) * f(AN, 3) + f(CR, 3) * f(AN, 2))
+          + 0.35 * (f(CR, 1) * f(CR, 3) + f(AN, 3) * f(AN, 1)))
+    orbs = [f(1), f(2), f(3)]
+
+    def ga(o):
+        return gaussianaverage(o, Hq, orbs, 0.3)
+
+    for V in (number(f(1)) * number(f(2)), number(f(1)) * number(f(2)) * number(f(3)),
+              f(CR, 1) * f(CR, 2) * f(AN, 3) * f(AN, 1)):
+        assert ga(replaceavg(meanfield(V), ga)) == pytest.approx(ga(V), abs=1e-12)
+    # the channels are complementary: Hartree + Fock = Normal, Normal + Pairing = All
+    V = number(f(1)) * number(f(2))
+    parts = {ch: replaceavg(meanfield(V, ch), ga) for ch in ("Hartree", "Fock", "Pairing", "Normal", "All")}
+    assert (parts["Hartree"] + parts["Fock"] - parts["Normal"]).map_coeffs(
+        lambda v: 0 if abs(v) < 1e-12 else v).is_zero
+    assert (parts["Normal"] + parts["Pairing"] - parts["All"]).map_coeffs(
+        lambda v: 0 if abs(v) < 1e-12 else v).is_zero
+    assert meanfield(V, ["Hartree", "Fock"]) == meanfield(V, "Normal")
+    assert meanfield(V, lambda o1, o2: o1.t != o2.t) == meanfield(V, "Normal")
+    # bosons: <n^2> decoupling of a^dag a^dag a a
+    Hb = 0.7 * a(CR) * a(AN) + 0.1 * (a(CR) * a(CR) + a(AN) * a(AN))
+    Vb = a(CR) * a(CR) * a(AN) * a(AN)
+    gb = lambda o: gaussianaverage(o, Hb, [a], 0.5)                       # noqa: E731
+    assert gb(replaceavg(meanfield(Vb), gb)) == pytest.approx(gb(Vb))
+    with pytest.raises(ValueError):
+        meanfield(V, "Cooper")
+    with pytest.warns(UserWarning):
+        assert meanfield(f(CR, 1) * f(CR, 2) * f(AN, 1)) == f(CR, 1) * f(CR, 2) * f(AN, 1)
+
+
+def test_self_consistent_mean_field(ns):
+    c, d = ns["c"], ns["d"]
+    # Hubbard atom, Hartree approximation: n = f(eps + U n)
+    eps, U, T = -0.3, 1.0, 0.5
+    Hmf = meanfield(eps * number(d()) + U * hubbard(d()), "Hartree")
+    r = meanfieldsolve(Hmf, [d()], temperature=T)
+    n = r["Averages"][avg(number(d(), UP))]
+    assert r["Converged"] and n == pytest.approx(1 / (np.exp((eps + U * n) / T) + 1), abs=1e-9)
+    assert r["Averages"][avg(number(d(), DO))] == pytest.approx(n)
+    assert r["Energy"] == pytest.approx(2 * eps * n + U * n**2)
+    assert r["QuasiparticleEnergies"] == pytest.approx([abs(eps + U * n)] * 2)
+    assert r["ChemicalPotential"] is None
+    # Attractive Hubbard atom at half filling, Hartree and pairing channels.
+    # With xi = U/2 - U n and Delta = U <c_dn c_up>, the self-consistency
+    # conditions give E = sqrt(xi^2 + Delta^2) = U/2 for any direction of
+    # the isospin: (n - 1/2)^2 + |<c_dn c_up>|^2 = 1/4.
+    Ua = 2.0
+    Hmf = meanfield(-Ua * hubbard(d()) + Ua / 2 * number(d()), ["Hartree", "Pairing"])
+    pair, nup, ndo = avg(d(AN, DO) * d(AN, UP)), avg(number(d(), UP)), avg(number(d(), DO))
+    for init in ({pair: 0.2}, {pair: 0.2, nup: 0.5, ndo: 0.5}, {pair: 0.1j, nup: 0.8, ndo: 0.8}):
+        r = meanfieldsolve(Hmf, [d()], init)
+        p, n = r["Averages"][pair], r["Averages"][nup]
+        assert r["Converged"] and r["Averages"][ndo] == pytest.approx(n)
+        assert (n - 0.5)**2 + abs(p)**2 == pytest.approx(0.25)
+        assert r["QuasiparticleEnergies"] == pytest.approx([Ua / 2] * 2)
+        # Wick: <n_up n_dn> = n^2 + |p|^2, so that <H> = 0 on the whole family
+        assert r["Energy"] == pytest.approx(-Ua * (n**2 + abs(p)**2) + Ua * n, abs=1e-8)
+        assert r["Averages"][avg(d(CR, DO) * d(CR, UP))] == pytest.approx(-np.conj(p))
+    r = meanfieldsolve(Hmf, [d()], {pair: 0.2, nup: 0.5, ndo: 0.5})
+    assert abs(r["Averages"][pair]) == pytest.approx(0.5)               # pure pairing solution
+    # without a symmetry-breaking initial value the normal solution is found
+    r0 = meanfieldsolve(Hmf, [d()])
+    assert abs(r0["Averages"][pair]) < 1e-12
+    # fixed particle number: half-filled dimer, restricted Hartree solution
+    H = -hop(c(1), c(2)) + 2 * (hubbard(c(1)) + hubbard(c(2)))
+    r = meanfieldsolve(meanfield(H, "Hartree"), [c(1), c(2)], particlenumber=2)
+    assert r["Converged"] and r["Energy"] == pytest.approx(-2 + 2 * 2 * 0.25)   # 2 (-t) + U/4 per site
+    assert r["ChemicalPotential"] == pytest.approx(1.0)                         # U/2
+    r = meanfieldsolve(meanfield(H, "Hartree"), [c(1), c(2)], particlenumber=2, temperature=0.4)
+    assert sum(v for k, v in r["Averages"].items()) == pytest.approx(2.0)
+    assert r["ChemicalPotential"] == pytest.approx(1.0, abs=1e-8)
+    with pytest.raises(ValueError):
+        meanfieldsolve(meanfield(ns["U"] * hubbard(d()), "Hartree"), [d()])     # symbolic parameter
+    with pytest.raises(ValueError):
+        meanfieldsolve(Hmf, [d()], particlenumber=5)

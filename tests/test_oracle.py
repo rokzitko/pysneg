@@ -9,6 +9,7 @@ not depend on how either system orders or formats an expression.
 
 import json
 import pathlib
+import re
 
 import pytest
 import sympy as sp
@@ -34,6 +35,8 @@ MATHEMATICA_FUNCTIONS = {
 
 def scalar(text, ns):
     """Parse a Mathematica InputForm scalar and map it to the test symbols."""
+    # InputForm writes 1.5*10^-7 as 1.5*^-7.
+    text = re.sub(r"\*\^(-?\d+)", r"*10^(\1)", text)
     e = parse_mathematica(text)
     for name, fn in MATHEMATICA_FUNCTIONS.items():
         e = e.replace(lambda u, name=name: isinstance(u, sp.Function) and u.func.__name__ == name,
@@ -44,9 +47,18 @@ def scalar(text, ns):
 
 def zero(e):
     e = sp.sympify(e)
-    if e.is_number and e.has(sp.Float):
-        # Results of numerical linear algebra agree to rounding errors.
-        return abs(complex(e)) < 1e-9
+    if e.has(sp.Float):
+        # Results of numerical linear algebra agree to rounding errors. With
+        # symbols present, the difference is evaluated at three fixed points.
+        if e.is_number:
+            return abs(complex(e)) < 1e-9
+        syms = sorted(e.free_symbols, key=str)
+        for k in range(3):
+            point = {s: sp.Float(0.37 + 0.29 * i + 0.53 * k) + (0 if s.is_real else sp.I * sp.Float(0.41 + 0.17 * i))
+                     for i, s in enumerate(syms)}
+            if abs(complex(e.subs(point))) > 1e-9:
+                return False
+        return True
     if e == 0 or sp.simplify(e) == 0:
         return True
     return SimplifyKD(e) == 0

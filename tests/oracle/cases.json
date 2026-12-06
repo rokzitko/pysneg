@@ -2449,6 +2449,336 @@
    "id": "rnd-300",
    "wl": "komutator[nc[c[AN, 2, DO]], nc[c[CR, k, DO], f[AN, 1]]]",
    "py": "komutator(nc(c(AN, 2, DO)), nc(c(CR, k, DO), f(AN, 1)))"
+  },
+  {
+   "id": "eom-01",
+   "wl": "liouvillian[c[AN,1,UP], HH, 2]",
+   "py": "liouvillian(c(AN,1,UP), HH, 2)"
+  },
+  {
+   "id": "eom-02",
+   "wl": "liouvillian[f[AN,1], (eps number[f[1]] + t (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]])), 3]",
+   "py": "liouvillian(f(AN,1), (eps*number(f(1)) + t*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1))), 3)"
+  },
+  {
+   "id": "eom-03",
+   "wl": "liouvillian[nc[a[CR], a[AN]], eps nc[a[CR], a[AN]] + x (a[CR] + a[AN]), 2]",
+   "py": "liouvillian(a(CR)*a(AN), eps*a(CR)*a(AN) + x*(a(CR) + a(AN)), 2)"
+  },
+  {
+   "id": "eom-04",
+   "wl": "spectralmoments[c[AN,1,UP], c[CR,1,UP], HH, 3, \"Average\" -> vev]",
+   "py": "spectralmoments(c(AN,1,UP), c(CR,1,UP), HH, 3, average=vev)"
+  },
+  {
+   "id": "eom-05",
+   "wl": "spectralmoments[d[AN,UP], d[CR,UP], (eps number[d[]] + U hubbard[d[]]), 3, \"Average\" -> (thermalaverage[#, (-1/2 number[d[]] + 2 hubbard[d[]]), {d[]}, 1/2] &)]",
+   "py": "spectralmoments(d(AN,UP), d(CR,UP), (eps*number(d()) + U*hubbard(d())), 3, average=lambda o: thermalaverage(o, (-Rational(1,2)*number(d()) + 2*hubbard(d())), [d()], 0.5))"
+  },
+  {
+   "id": "eom-06",
+   "wl": "spectralmoments[spinz[c[1]], spinz[c[2]], (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), 3, \"Average\" -> (thermalaverage[#, (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), {c[1], c[2]}, 1/5] &)]",
+   "py": "spectralmoments(spinz(c(1)), spinz(c(2)), (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), 3, average=lambda o: thermalaverage(o, (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), [c(1), c(2)], 0.2))"
+  },
+  {
+   "id": "eom-07",
+   "wl": "greensfunction[f[AN,1], f[CR,1], (eps number[f[1]] + t (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]])), z, \"Average\" -> vev]",
+   "py": "greensfunction(f(AN,1), f(CR,1), (eps*number(f(1)) + t*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1))), z, average=vev)"
+  },
+  {
+   "id": "eom-08",
+   "wl": "greensfunction[f[AN,1], f[CR,2], (eps number[f[1]] + t (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]])), z, \"Average\" -> vev]",
+   "py": "greensfunction(f(AN,1), f(CR,2), (eps*number(f(1)) + t*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1))), z, average=vev)"
+  },
+  {
+   "id": "eom-09",
+   "wl": "greensfunction[d[AN,UP], d[CR,UP], (eps number[d[]] + U hubbard[d[]]), z, \"Average\" -> vev]",
+   "py": "greensfunction(d(AN,UP), d(CR,UP), (eps*number(d()) + U*hubbard(d())), z, average=vev)"
+  },
+  {
+   "id": "eom-10",
+   "wl": "greensfunction[d[AN,UP], d[CR,UP], (eps number[d[]] + U hubbard[d[]]), z, \"Average\" -> (thermalaverage[#, (-1/2 number[d[]] + 2 hubbard[d[]]), {d[]}, 1/2] &)]",
+   "py": "greensfunction(d(AN,UP), d(CR,UP), (eps*number(d()) + U*hubbard(d())), z, average=lambda o: thermalaverage(o, (-Rational(1,2)*number(d()) + 2*hubbard(d())), [d()], 0.5))"
+  },
+  {
+   "id": "eom-11",
+   "wl": "greensfunction[d[AN,UP], d[CR,UP], N[(-1/2 number[d[]] + 2 hubbard[d[]])], 3/10 + 7/10 I, \"Average\" -> (thermalaverage[#, (-1/2 number[d[]] + 2 hubbard[d[]]), {d[]}, 1/2] &)]",
+   "py": "greensfunction(d(AN,UP), d(CR,UP), -0.5*number(d()) + 2.0*hubbard(d()), Rational(3,10) + Rational(7,10)*I, average=lambda o: thermalaverage(o, (-Rational(1,2)*number(d()) + 2*hubbard(d())), [d()], 0.5))"
+  },
+  {
+   "id": "eom-12",
+   "wl": "greensfunction[c[AN,1,UP], c[CR,1,UP], (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), 3/10 + 7/10 I, \"Average\" -> (thermalaverage[#, (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), {c[1], c[2]}, 1/5] &)]",
+   "py": "greensfunction(c(AN,1,UP), c(CR,1,UP), (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), Rational(3,10) + Rational(7,10)*I, average=lambda o: thermalaverage(o, (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), [c(1), c(2)], 0.2))"
+  },
+  {
+   "id": "eom-13",
+   "wl": "greensfunction[spinz[c[1]], spinz[c[2]], (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), 3/10 + 7/10 I, \"Average\" -> (thermalaverage[#, (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), {c[1], c[2]}, 1/5] &)]",
+   "py": "greensfunction(spinz(c(1)), spinz(c(2)), (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), Rational(3,10) + Rational(7,10)*I, average=lambda o: thermalaverage(o, (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), [c(1), c(2)], 0.2))"
+  },
+  {
+   "id": "eom-14",
+   "wl": "Length[First[eomclosure[c[AN,1,UP], HH]]]",
+   "py": "len(eomclosure(c(AN,1,UP), HH)[0])"
+  },
+  {
+   "id": "eom-15",
+   "wl": "With[{m = eomclosure[d[AN,UP], (eps number[d[]] + U hubbard[d[]])][[2]]}, Det[x IdentityMatrix[Length[m]] - m]]",
+   "py": "(lambda p: p.as_expr().subs(p.gens[0], x))(eomclosure(d(AN,UP), (eps*number(d()) + U*hubbard(d())))[1].charpoly())"
+  },
+  {
+   "id": "eom-16",
+   "wl": "With[{m = eomclosure[c[AN,1,UP], HH][[2]] /. {t -> 1, U -> 4, eps -> -1/2}}, Det[x IdentityMatrix[Length[m]] - m]]",
+   "py": "(lambda p: p.as_expr().subs(p.gens[0], x))(eomclosure(c(AN,1,UP), HH)[1].subs({t: 1, U: 4, eps: -Rational(1,2)}).charpoly())"
+  },
+  {
+   "id": "eom-26",
+   "wl": "greensfunction[c[AN,1,UP], c[CR,1,UP], HH /. {t -> 1, U -> 4, eps -> -1/2}, z, \"Average\" -> vev]",
+   "py": "greensfunction(c(AN,1,UP), c(CR,1,UP), HH.subs({t: 1, U: 4, eps: -Rational(1,2)}), z, average=vev)"
+  },
+  {
+   "id": "eom-27",
+   "wl": "greensfunction[c[AN,1,UP], c[CR,2,UP], (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), z, \"Average\" -> (thermalaverage[#, (-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - number[c[2]]), {c[1], c[2]}, 1/5] &)] /. z -> 3/10 + 7/10 I",
+   "py": "greensfunction(c(AN,1,UP), c(CR,2,UP), (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), z, average=lambda o: thermalaverage(o, (-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - number(c(2))), [c(1), c(2)], 0.2)).subs(z, Rational(3,10) + Rational(7,10)*I)"
+  },
+  {
+   "id": "eom-17",
+   "wl": "With[{m = eomclosure[nc[f[CR,1], f[AN,2]], (eps number[f[1]] + t (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]]))][[2]]}, Det[x IdentityMatrix[Length[m]] - m]]",
+   "py": "(lambda p: p.as_expr().subs(p.gens[0], x))(eomclosure(f(CR,1)*f(AN,2), (eps*number(f(1)) + t*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1))))[1].charpoly())"
+  },
+  {
+   "id": "eom-18",
+   "wl": "lindbladadjoint[number[f[]], eps number[f[]], {{x, f[AN]}, {y, f[CR]}}]",
+   "py": "lindbladadjoint(number(f()), eps*number(f()), [(x, f(AN)), (y, f(CR))])"
+  },
+  {
+   "id": "eom-19",
+   "wl": "lindbladadjoint[c[AN,1,UP], HH, {{x, c[AN,1,UP]}, {y, nc[c[CR,2,DO], c[AN,1,DO]]}}]",
+   "py": "lindbladadjoint(c(AN,1,UP), HH, [(x, c(AN,1,UP)), (y, c(CR,2,DO)*c(AN,1,DO))])"
+  },
+  {
+   "id": "eom-20",
+   "wl": "lindbladadjoint[nc[a[CR], a[AN]], eps nc[a[CR], a[AN]], {{x, a[AN]}, {y, a[CR]}}]",
+   "py": "lindbladadjoint(a(CR)*a(AN), eps*a(CR)*a(AN), [(x, a(AN)), (y, a(CR))])"
+  },
+  {
+   "id": "eom-21",
+   "wl": "lindbladadjoint[nc[c[CR,1,UP], c[AN,2,UP]], HH, {{x, number[c[1]]}}]",
+   "py": "lindbladadjoint(c(CR,1,UP)*c(AN,2,UP), HH, [(x, number(c(1)))])"
+  },
+  {
+   "id": "eom-22",
+   "wl": "With[{m = lindbladclosure[number[f[1]], (eps number[f[1]] + t (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]])), {{x, f[AN,1]}, {y, f[CR,2]}}][[2]]}, Det[w IdentityMatrix[Length[m]] - m]]",
+   "py": "(lambda p: p.as_expr().subs(p.gens[0], w))(lindbladclosure(number(f(1)), (eps*number(f(1)) + t*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1))), [(x, f(AN,1)), (y, f(CR,2))])[1].charpoly())"
+  },
+  {
+   "id": "eom-23",
+   "wl": "Normal[lindbladmatrix[{{0, 0}, {0, eps}}, {{x, {{0, 1}, {0, 0}}}}]]",
+   "py": "lindbladmatrix(sp.Matrix([[0, 0], [0, eps]]), [(x, sp.Matrix([[0, 1], [0, 0]]))])"
+  },
+  {
+   "id": "eom-24",
+   "wl": "Normal[lindbladmatrix[{{eps, t}, {t, -eps}}, {{x, {{0, 1}, {0, 0}}}, {y, {{1, 0}, {0, -1}}}}]]",
+   "py": "lindbladmatrix(sp.Matrix([[eps, t], [t, -eps]]), [(x, sp.Matrix([[0, 1], [0, 0]])), (y, sp.Matrix([[1, 0], [0, -1]]))])"
+  },
+  {
+   "id": "eom-25",
+   "wl": "CoefficientList[Det[w IdentityMatrix[16] - Normal[lindbladmatrix[3/10 number[f[1]] + 1/2 (nc[f[CR,1],f[AN,2]] + nc[f[CR,2],f[AN,1]]), {{1/2, f[AN,1]}, {1/5, f[CR,2]}}, {f[1], f[2]}]]], w]",
+   "py": "list(np.poly(lindbladmatrix(Rational(3,10)*number(f(1)) + Rational(1,2)*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1)), [(Rational(1,2), f(AN,1)), (Rational(1,5), f(CR,2))], [f(1), f(2)]).toarray())[::-1])"
+  },
+  {
+   "id": "quad-01",
+   "wl": "quadraticform[(eps number[c[1]] + x (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]])), {c[1]}]",
+   "py": "quadraticform((eps*number(c(1)) + x*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP))), [c(1)])"
+  },
+  {
+   "id": "quad-02",
+   "wl": "quadraticform[HH /. U -> 0, {c[1], c[2]}]",
+   "py": "quadraticform(HH.subs(U, 0), [c(1), c(2)])"
+  },
+  {
+   "id": "quad-03",
+   "wl": "quadraticform[HH /. U -> 0, {c[1], c[2]}, \"BdG\" -> False]",
+   "py": "quadraticform(HH.subs(U, 0), [c(1), c(2)], bdg=False)"
+  },
+  {
+   "id": "quad-04",
+   "wl": "quadraticform[(eps (nc[a[CR], a[AN]] + nc[b[CR], b[AN]]) + x (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + t (nc[a[CR], b[AN]] + nc[b[CR], a[AN]])), {a, b}]",
+   "py": "quadraticform((eps*(a(CR)*a(AN) + b(CR)*b(AN)) + x*(a(CR)*b(CR) + a(AN)*b(AN)) + t*(a(CR)*b(AN) + b(CR)*a(AN))), [a, b])"
+  },
+  {
+   "id": "quad-05",
+   "wl": "quadraticform[eps nc[a[CR], a[AN]] + z a[CR] + Conjugate[z] a[AN] + x, {a}, \"Linear\" -> True]",
+   "py": "quadraticform(eps*a(CR)*a(AN) + z*a(CR) + sp.conjugate(z)*a(AN) + x, [a], linear=True)"
+  },
+  {
+   "id": "quad-06",
+   "wl": "quadraticform[z nc[f[CR,1], f[AN,2]] + Conjugate[z] nc[f[CR,2], f[AN,1]] + eps number[f[1]], {f[1], f[2]}]",
+   "py": "quadraticform(z*f(CR,1)*f(AN,2) + sp.conjugate(z)*f(CR,2)*f(AN,1) + eps*number(f(1)), [f(1), f(2)])"
+  },
+  {
+   "id": "quad-07",
+   "wl": "quadraticform[HH /. U -> 0, {Function[tt, (c[tt,1,UP] + c[tt,2,UP])/Sqrt[2]], Function[tt, (c[tt,1,UP] - c[tt,2,UP])/Sqrt[2]], Function[tt, (c[tt,1,DO] + c[tt,2,DO])/Sqrt[2]], Function[tt, (c[tt,1,DO] - c[tt,2,DO])/Sqrt[2]]}, \"BdG\" -> False]",
+   "py": "quadraticform(HH.subs(U, 0), [lambda tt: (c(tt,1,UP) + c(tt,2,UP))/sp.sqrt(2), lambda tt: (c(tt,1,UP) - c(tt,2,UP))/sp.sqrt(2), lambda tt: (c(tt,1,DO) + c(tt,2,DO))/sp.sqrt(2), lambda tt: (c(tt,1,DO) - c(tt,2,DO))/sp.sqrt(2)], bdg=False)"
+  },
+  {
+   "id": "quad-08",
+   "wl": "quadraticoperator[{{eps, z}, {Conjugate[z], -eps}}, {f[1], f[2]}, x]",
+   "py": "quadraticoperator([[eps, z], [sp.conjugate(z), -eps]], [f(1), f(2)], x)"
+  },
+  {
+   "id": "quad-09",
+   "wl": "quadraticoperator[{{eps, 0, 0, x}, {0, eps, -x, 0}, {0, -x, -eps, 0}, {x, 0, 0, -eps}}, {c[1]}, eps]",
+   "py": "quadraticoperator([[eps, 0, 0, x], [0, eps, -x, 0], [0, -x, -eps, 0], [x, 0, 0, -eps]], [c(1)], eps)"
+  },
+  {
+   "id": "quad-10",
+   "wl": "quadraticoperator[{{eps, 0, 0, x}, {0, eps, x, 0}, {0, x, eps, 0}, {x, 0, 0, eps}}, {a, b}]",
+   "py": "quadraticoperator([[eps, 0, 0, x], [0, eps, x, 0], [0, x, eps, 0], [x, 0, 0, eps]], [a, b])"
+  },
+  {
+   "id": "quad-11",
+   "wl": "bogoliubov[(eps number[c[1]] + x (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]])), {c[1]}][[{1, 3}]]",
+   "py": "[bogoliubov((eps*number(c(1)) + x*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP))), [c(1)])[i] for i in (0, 2)]"
+  },
+  {
+   "id": "quad-12",
+   "wl": "bogoliubov[(eps (nc[a[CR], a[AN]] + nc[b[CR], b[AN]]) + x (nc[a[CR], b[CR]] + nc[a[AN], b[AN]])), {a, b}][[{1, 3}]]",
+   "py": "[bogoliubov((eps*(a(CR)*a(AN) + b(CR)*b(AN)) + x*(a(CR)*b(CR) + a(AN)*b(AN))), [a, b])[i] for i in (0, 2)]"
+  },
+  {
+   "id": "quad-13",
+   "wl": "bogoliubov[(-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}][[{1, 3}]]",
+   "py": "[list(bogoliubov((-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)])[0]), bogoliubov((-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)])[2]]"
+  },
+  {
+   "id": "quad-14",
+   "wl": "bogoliubov[(nc[a[CR], a[AN]] + 6/5 nc[b[CR], b[AN]] + 3/5 (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + 1/5 (nc[a[CR], b[AN]] + nc[b[CR], a[AN]]) + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])), {a, b}][[{1, 3}]]",
+   "py": "[list(bogoliubov((a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b])[0]), bogoliubov((a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b])[2]]"
+  },
+  {
+   "id": "quad-15",
+   "wl": "With[{r = bogoliubov[First[quadraticform[(3/10 number[f[1]] - 1/2 number[f[2]] + 7/10 (nc[f[CR,1], f[AN,2]] + nc[f[CR,2], f[AN,1]]) + 2/5 (nc[f[CR,1], f[CR,2]] + nc[f[AN,2], f[AN,1]])), {f[1], f[2]}]], \"Fermion\"]}, {r[[1]], Abs[r[[2]]]^2}]",
+   "py": "(lambda r: [list(r[0]), (abs(r[1])**2).tolist()])(bogoliubov(quadraticform((Rational(3,10)*number(f(1)) - Rational(1,2)*number(f(2)) + Rational(7,10)*(f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1)) + Rational(2,5)*(f(CR,1)*f(CR,2) + f(AN,2)*f(AN,1))), [f(1), f(2)])[0], \"fermion\"))"
+  },
+  {
+   "id": "quad-16",
+   "wl": "With[{r = bogoliubov[First[quadraticform[(nc[a[CR], a[AN]] + 6/5 nc[b[CR], b[AN]] + 3/5 (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + 1/5 (nc[a[CR], b[AN]] + nc[b[CR], a[AN]]) + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])), {a, b}]], \"Boson\"]}, {r[[1]], Abs[r[[2]]]^2}]",
+   "py": "(lambda r: [list(r[0]), (abs(r[1])**2).tolist()])(bogoliubov(quadraticform((a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b])[0], \"boson\"))"
+  },
+  {
+   "id": "quad-17",
+   "wl": "gaussianaverage[{number[c[1]], hubbard[c[1]], nc[c[CR,1,UP], c[AN,2,UP]], nc[c[AN,1,DO], c[AN,1,UP]], nc[number[c[1]], number[c[2]]]}, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "gaussianaverage([number(c(1)), hubbard(c(1)), c(CR,1,UP)*c(AN,2,UP), c(AN,1,DO)*c(AN,1,UP), number(c(1))*number(c(2))], (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3))"
+  },
+  {
+   "id": "quad-18",
+   "wl": "gaussianaverage[{number[c[1]], hubbard[c[1]], nc[c[CR,1,UP], c[AN,2,UP]], nc[c[AN,1,DO], c[AN,1,UP]], nc[number[c[1]], number[c[2]]]}, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 0]",
+   "py": "gaussianaverage([number(c(1)), hubbard(c(1)), c(CR,1,UP)*c(AN,2,UP), c(AN,1,DO)*c(AN,1,UP), number(c(1))*number(c(2))], (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], 0)"
+  },
+  {
+   "id": "quad-19",
+   "wl": "N[gaussianaverage[{number[c[1]], nc[c[AN,1,DO], c[AN,1,UP]], hubbard[c[1]]}, (eps number[c[1]] + x (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]])), {c[1]}, 0] /. {eps -> 3/10, x -> 2/5}]",
+   "py": "[v.subs({eps: Rational(3,10), x: Rational(2,5)}).evalf() for v in gaussianaverage([number(c(1)), c(AN,1,DO)*c(AN,1,UP), hubbard(c(1))], (eps*number(c(1)) + x*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP))), [c(1)], 0)]"
+  },
+  {
+   "id": "quad-20",
+   "wl": "N[gaussianaverage[{number[c[1]], nc[c[AN,1,DO], c[AN,1,UP]], hubbard[c[1]]}, (eps number[c[1]] + x (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]])), {c[1]}, y] /. {eps -> 3/10, x -> 2/5, y -> 1/4}]",
+   "py": "[v.subs({eps: Rational(3,10), x: Rational(2,5), y: Rational(1,4)}).evalf() for v in gaussianaverage([number(c(1)), c(AN,1,DO)*c(AN,1,UP), hubbard(c(1))], (eps*number(c(1)) + x*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP))), [c(1)], y)]"
+  },
+  {
+   "id": "quad-21",
+   "wl": "gaussianaverage[{nc[a[CR], a[AN]], nc[a[AN], b[AN]], nc[a[CR], a[CR], a[AN], a[AN]], nc[a[AN], a[AN]], nc[a[CR], b[AN]]}, (nc[a[CR], a[AN]] + 6/5 nc[b[CR], b[AN]] + 3/5 (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + 1/5 (nc[a[CR], b[AN]] + nc[b[CR], a[AN]]) + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])), {a, b}, 1/2]",
+   "py": "gaussianaverage([a(CR)*a(AN), a(AN)*b(AN), a(CR)*a(CR)*a(AN)*a(AN), a(AN)*a(AN), a(CR)*b(AN)], (a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b], Rational(1,2))"
+  },
+  {
+   "id": "quad-22",
+   "wl": "gaussianaverage[{nc[a[CR], a[AN]], nc[a[AN], b[AN]], nc[a[CR], a[CR], a[AN], a[AN]]}, (nc[a[CR], a[AN]] + 6/5 nc[b[CR], b[AN]] + 3/5 (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + 1/5 (nc[a[CR], b[AN]] + nc[b[CR], a[AN]]) + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])), {a, b}, 0]",
+   "py": "gaussianaverage([a(CR)*a(AN), a(AN)*b(AN), a(CR)*a(CR)*a(AN)*a(AN)], (a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b], 0)"
+  },
+  {
+   "id": "quad-23",
+   "wl": "N[gaussianaverage[{nc[a[CR], a[AN]], nc[a[AN], b[AN]]}, (eps (nc[a[CR], a[AN]] + nc[b[CR], b[AN]]) + x (nc[a[CR], b[CR]] + nc[a[AN], b[AN]])), {a, b}, y] /. {eps -> 1, x -> 3/5, y -> 1/2}]",
+   "py": "[v.subs({eps: 1, x: Rational(3,5), y: Rational(1,2)}).evalf() for v in gaussianaverage([a(CR)*a(AN), a(AN)*b(AN)], (eps*(a(CR)*a(AN) + b(CR)*b(AN)) + x*(a(CR)*b(CR) + a(AN)*b(AN))), [a, b], y)]"
+  },
+  {
+   "id": "quad-24",
+   "wl": "gaussianaverage[nc[f[CR,1], f[AN,1]], {{3/10, 7/10, 0, 2/5}, {7/10, -1/2, -2/5, 0}, {0, -2/5, -3/10, -7/10}, {2/5, 0, -7/10, 1/2}}, {f[1], f[2]}, 1/4]",
+   "py": "gaussianaverage(f(CR,1)*f(AN,1), sp.Matrix([[3, 7, 0, 4], [7, -5, -4, 0], [0, -4, -3, -7], [4, 0, -7, 5]])/10, [f(1), f(2)], Rational(1,4))"
+  },
+  {
+   "id": "mf-01",
+   "wl": "meanfield[U hubbard[d[]]] /. avg[xx_] :> gaussianaverage[xx, (-1/2 number[d[]] + 3/10 (nc[d[CR,UP], d[CR,DO]] + nc[d[AN,DO], d[AN,UP]]) + 1/5 (nc[d[CR,UP], d[AN,DO]] + nc[d[CR,DO], d[AN,UP]])), {d[]}, 1/3]",
+   "py": "replaceavg(meanfield(U*hubbard(d())), lambda o: gaussianaverage(o, (-Rational(1,2)*number(d()) + Rational(3,10)*(d(CR,UP)*d(CR,DO) + d(AN,DO)*d(AN,UP)) + Rational(1,5)*(d(CR,UP)*d(AN,DO) + d(CR,DO)*d(AN,UP))), [d()], Rational(1,3)))"
+  },
+  {
+   "id": "mf-02",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), \"All\"] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), \"All\"), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-03",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), \"Hartree\"] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), \"Hartree\"), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-04",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), \"Fock\"] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), \"Fock\"), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-05",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), \"Pairing\"] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), \"Pairing\"), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-06",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), \"Normal\"] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), \"Normal\"), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-07",
+   "wl": "meanfield[(U hubbard[c[1]] + x nc[number[c[1]], number[c[2]]] + y spinspin[c[1], c[2]]), {\"Hartree\", \"Pairing\"}] /. avg[xx_] :> gaussianaverage[xx, (-hop[c[1], c[2]] + 3/10 number[c[1]] - 1/2 number[c[2]] + 2/5 (nc[c[CR,1,UP], c[CR,1,DO]] + nc[c[AN,1,DO], c[AN,1,UP]]) + 1/5 (nc[c[CR,1,UP], c[CR,2,DO]] + nc[c[AN,2,DO], c[AN,1,UP]])), {c[1], c[2]}, 1/3]",
+   "py": "replaceavg(meanfield((U*hubbard(c(1)) + x*number(c(1))*number(c(2)) + y*spinspin(c(1), c(2))), [\"Hartree\", \"Pairing\"]), lambda o: gaussianaverage(o, (-hop(c(1), c(2)) + Rational(3,10)*number(c(1)) - Rational(1,2)*number(c(2)) + Rational(2,5)*(c(CR,1,UP)*c(CR,1,DO) + c(AN,1,DO)*c(AN,1,UP)) + Rational(1,5)*(c(CR,1,UP)*c(CR,2,DO) + c(AN,2,DO)*c(AN,1,UP))), [c(1), c(2)], Rational(1,3)))"
+  },
+  {
+   "id": "mf-08",
+   "wl": "meanfield[U nc[a[CR], a[CR], a[AN], a[AN]] + x nc[a[CR], a[AN], b[CR], b[AN]]] /. avg[xx_] :> gaussianaverage[xx, (nc[a[CR], a[AN]] + 6/5 nc[b[CR], b[AN]] + 3/5 (nc[a[CR], b[CR]] + nc[a[AN], b[AN]]) + 1/5 (nc[a[CR], b[AN]] + nc[b[CR], a[AN]]) + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])), {a, b}, 1/2]",
+   "py": "replaceavg(meanfield(U*a(CR)*a(CR)*a(AN)*a(AN) + x*a(CR)*a(AN)*b(CR)*b(AN)), lambda o: gaussianaverage(o, (a(CR)*a(AN) + Rational(6,5)*b(CR)*b(AN) + Rational(3,5)*(a(CR)*b(CR) + a(AN)*b(AN)) + Rational(1,5)*(a(CR)*b(AN) + b(CR)*a(AN)) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a, b], Rational(1,2)))"
+  },
+  {
+   "id": "mf-09",
+   "wl": "meanfield[U nc[number[f[1]], number[f[2]], number[f[3]]] + x nc[number[f[1]], number[f[3]]]] /. avg[xx_] :> gaussianaverage[xx, (1/5 number[f[1]] - 3/10 number[f[2]] + 1/2 number[f[3]] + nc[f[CR,1], f[AN,2]] + nc[f[CR,2], f[AN,1]] + 7/10 (nc[f[CR,2], f[AN,3]] + nc[f[CR,3], f[AN,2]]) + 3/10 (nc[f[CR,1], f[CR,3]] + nc[f[AN,3], f[AN,1]])), {f[1], f[2], f[3]}, 1/4]",
+   "py": "replaceavg(meanfield(U*number(f(1))*number(f(2))*number(f(3)) + x*number(f(1))*number(f(3))), lambda o: gaussianaverage(o, (Rational(1,5)*number(f(1)) - Rational(3,10)*number(f(2)) + Rational(1,2)*number(f(3)) + f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1) + Rational(7,10)*(f(CR,2)*f(AN,3) + f(CR,3)*f(AN,2)) + Rational(3,10)*(f(CR,1)*f(CR,3) + f(AN,3)*f(AN,1))), [f(1), f(2), f(3)], Rational(1,4)))"
+  },
+  {
+   "id": "mf-10",
+   "wl": "gaussianaverage[meanfield[nc[number[f[1]], number[f[2]], number[f[3]]]] /. avg[xx_] :> gaussianaverage[xx, (1/5 number[f[1]] - 3/10 number[f[2]] + 1/2 number[f[3]] + nc[f[CR,1], f[AN,2]] + nc[f[CR,2], f[AN,1]] + 7/10 (nc[f[CR,2], f[AN,3]] + nc[f[CR,3], f[AN,2]]) + 3/10 (nc[f[CR,1], f[CR,3]] + nc[f[AN,3], f[AN,1]])), {f[1], f[2], f[3]}, 1/4], (1/5 number[f[1]] - 3/10 number[f[2]] + 1/2 number[f[3]] + nc[f[CR,1], f[AN,2]] + nc[f[CR,2], f[AN,1]] + 7/10 (nc[f[CR,2], f[AN,3]] + nc[f[CR,3], f[AN,2]]) + 3/10 (nc[f[CR,1], f[CR,3]] + nc[f[AN,3], f[AN,1]])), {f[1], f[2], f[3]}, 1/4]",
+   "py": "gaussianaverage(number(f(1))*number(f(2))*number(f(3)), (Rational(1,5)*number(f(1)) - Rational(3,10)*number(f(2)) + Rational(1,2)*number(f(3)) + f(CR,1)*f(AN,2) + f(CR,2)*f(AN,1) + Rational(7,10)*(f(CR,2)*f(AN,3) + f(CR,3)*f(AN,2)) + Rational(3,10)*(f(CR,1)*f(CR,3) + f(AN,3)*f(AN,1))), [f(1), f(2), f(3)], Rational(1,4))"
+  },
+  {
+   "id": "mfs-01",
+   "wl": "With[{r = meanfieldsolve[meanfield[-3/10 number[d[]] + hubbard[d[]]], {d[]}, \"Temperature\" -> 1/2]}, {r[\"Energy\"], avg[nc[d[CR,UP], d[AN,UP]]] /. r[\"Averages\"], r[\"QuasiparticleEnergies\"], r[\"Converged\"] /. {True -> 1, False -> 0}}]",
+   "py": "(lambda r: [r[\"Energy\"], r[\"Averages\"][avg(d(CR,UP)*d(AN,UP))], list(r[\"QuasiparticleEnergies\"]), int(r[\"Converged\"])])(meanfieldsolve(meanfield(-Rational(3,10)*number(d()) + hubbard(d())), [d()], temperature=0.5))"
+  },
+  {
+   "id": "mfs-02",
+   "wl": "With[{r = meanfieldsolve[meanfield[(-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]]), \"Hartree\"], {c[1], c[2]}, {avg[nc[c[CR,1,UP], c[AN,1,UP]]] -> 0.9, avg[nc[c[CR,1,DO], c[AN,1,DO]]] -> 0.1, avg[nc[c[CR,2,UP], c[AN,2,UP]]] -> 0.1, avg[nc[c[CR,2,DO], c[AN,2,DO]]] -> 0.9}, \"ParticleNumber\" -> 2]}, {r[\"Energy\"], avg[nc[c[CR,1,UP], c[AN,1,UP]]] /. r[\"Averages\"], avg[nc[c[CR,2,UP], c[AN,2,UP]]] /. r[\"Averages\"], r[\"ChemicalPotential\"]}]",
+   "py": "(lambda r: [r[\"Energy\"], r[\"Averages\"][avg(c(CR,1,UP)*c(AN,1,UP))], r[\"Averages\"][avg(c(CR,2,UP)*c(AN,2,UP))], r[\"ChemicalPotential\"]])(meanfieldsolve(meanfield((-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2))), \"Hartree\"), [c(1), c(2)], {avg(c(CR,1,UP)*c(AN,1,UP)): 0.9, avg(c(CR,1,DO)*c(AN,1,DO)): 0.1, avg(c(CR,2,UP)*c(AN,2,UP)): 0.1, avg(c(CR,2,DO)*c(AN,2,DO)): 0.9}, particlenumber=2))"
+  },
+  {
+   "id": "mfs-03",
+   "wl": "With[{r = meanfieldsolve[meanfield[-number[d[]] - 2 hubbard[d[]] + 1/5 number[d[], UP], {\"Hartree\", \"Pairing\"}], {d[]}, {avg[nc[d[AN,DO], d[AN,UP]]] -> 0.3}, \"Temperature\" -> 1/10]}, {r[\"Energy\"], Abs[avg[nc[d[AN,DO], d[AN,UP]]] /. r[\"Averages\"]], avg[nc[d[CR,UP], d[AN,UP]]] /. r[\"Averages\"], r[\"QuasiparticleEnergies\"]}]",
+   "py": "(lambda r: [r[\"Energy\"], abs(r[\"Averages\"][avg(d(AN,DO)*d(AN,UP))]), r[\"Averages\"][avg(d(CR,UP)*d(AN,UP))], list(r[\"QuasiparticleEnergies\"])])(meanfieldsolve(meanfield(-number(d()) - 2*hubbard(d()) + Rational(1,5)*number(d(), UP), [\"Hartree\", \"Pairing\"]), [d()], {avg(d(AN,DO)*d(AN,UP)): 0.3}, temperature=0.1))"
+  },
+  {
+   "id": "mfs-04",
+   "wl": "With[{r = meanfieldsolve[meanfield[(-hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]]) + 1/2 number[c[1]], \"Hartree\"], {c[1], c[2]}, \"Temperature\" -> 1/2, \"ParticleNumber\" -> 3]}, {r[\"Energy\"], r[\"ChemicalPotential\"], avg[nc[c[CR,1,UP], c[AN,1,UP]]] /. r[\"Averages\"], r[\"QuasiparticleEnergies\"]}]",
+   "py": "(lambda r: [r[\"Energy\"], r[\"ChemicalPotential\"], r[\"Averages\"][avg(c(CR,1,UP)*c(AN,1,UP))], list(r[\"QuasiparticleEnergies\"])])(meanfieldsolve(meanfield((-hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2))) + Rational(1,2)*number(c(1)), \"Hartree\"), [c(1), c(2)], temperature=0.5, particlenumber=3))"
+  },
+  {
+   "id": "mfs-05",
+   "wl": "With[{r = meanfieldsolve[meanfield[nc[a[CR], a[AN]] + 1/5 nc[a[CR], a[CR], a[AN], a[AN]] + 1/10 (nc[a[CR], a[CR]] + nc[a[AN], a[AN]])], {a}, \"Temperature\" -> 1/2]}, {r[\"Energy\"], avg[nc[a[CR], a[AN]]] /. r[\"Averages\"], avg[nc[a[AN], a[AN]]] /. r[\"Averages\"], r[\"QuasiparticleEnergies\"]}]",
+   "py": "(lambda r: [r[\"Energy\"], r[\"Averages\"][avg(a(CR)*a(AN))], r[\"Averages\"][avg(a(AN)*a(AN))], list(r[\"QuasiparticleEnergies\"])])(meanfieldsolve(meanfield(a(CR)*a(AN) + Rational(1,5)*a(CR)*a(CR)*a(AN)*a(AN) + Rational(1,10)*(a(CR)*a(CR) + a(AN)*a(AN))), [a], temperature=0.5))"
   }
  ]
 }
