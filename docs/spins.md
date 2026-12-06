@@ -65,8 +65,8 @@ by a 3×3 matrix.
 Symbolic Cartesian components are declared with `snegspincomponentindexes`;
 they take the values 1, 2, 3 ($x$, $y$, $z$) and can be summed over.
 Commutators are then written with the Levi-Civita symbol `levicivita`,
-$[S^\alpha_i, S^\beta_j] = i \delta_{ij} \sum_\gamma
-\varepsilon_{\alpha\beta\gamma} S^\gamma_i$, with a new summation index:
+$[S^\alpha_i, S^\beta_j] = i \delta_{ij} \sum_\gamma \varepsilon_{\alpha\beta\gamma} S^\gamma_i$,
+with a new summation index:
 
 ```python
 >>> al, be = snegspincomponentindexes("alpha beta")
@@ -107,9 +107,9 @@ the fermion parity anticommute on different sites.
 (X(1, '0', '2'), 0)
 ```
 
-`fermionstox(expr, c, X)` and `xtofermions(expr, X, c)` convert between
-fermion operators and X-operators ($c^\dagger_\uparrow = X^{\uparrow 0} +
-X^{2\downarrow}$, $c^\dagger_\downarrow = X^{\downarrow 0} -
-X^{2\uparrow}$), `xoperator(c(j), a, b)` is a single X-operator in terms of
-fermions, and `xtospin` maps the singly occupied sector to spin-1/2
-operators.
+`fermionstox(expr, c, X)` and `xtofermions(expr, X, c)` convert between fermion
+operators and X-operators
+($c^\dagger_\uparrow = X^{\uparrow 0} + X^{2\downarrow}$,
+$c^\dagger_\downarrow = X^{\downarrow 0} - X^{2\uparrow}$),
+`xoperator(c(j), a, b)` is a single X-operator in terms of fermions, and
+`xtospin` maps the singly occupied sector to spin-1/2 operators.

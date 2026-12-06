@@ -33,6 +33,6 @@ beyond the dependencies of pysneg; the longest one takes a few seconds.
 
 | Script | Contents |
 |---|---|
-| [`08_schrieffer_wolff.py`](../examples/08_schrieffer_wolff.py) | Schrieffer-Wolff transformation: Kondo exchange and potential scattering of the Anderson impurity, the generator $S_1$; Heisenberg exchange of the Hubbard dimer to fourth order; the $t$-$J$ model with three-site terms from lattice sums, compared with the Hubbard model on a ring of four sites |
+| [`08_schrieffer_wolff.py`](../examples/08_schrieffer_wolff.py) | Schrieffer-Wolff transformation: Kondo exchange and potential scattering of the Anderson impurity, the generator $S_1$; Heisenberg exchange of the Hubbard dimer to fourth order; the $t\text{-}J$ model with three-site terms from lattice sums, compared with the Hubbard model on a ring of four sites |
 | [`09_equations_of_motion.py`](../examples/09_equations_of_motion.py) | Equations of motion for Green's functions: the Hubbard atom with its two poles and spectral moments, a resonant level with the hybridisation function, and the Hubbard dimer (22 operators) compared with the Lehmann representation |
 | [`10_lindblad.py`](../examples/10_lindblad.py) | Lindblad equation: a level coupled to a reservoir and detailed balance, the damped harmonic oscillator, and the stationary current through two coupled levels, compared with the stationary state of the superoperator |

@@ -62,6 +62,14 @@ python -m sphinx -b html docs docs/_build/html
 
 The start page is then `docs/_build/html/index.html`.
 
+GitHub's Markdown renderer is stricter with formulas than MyST: an inline
+formula must be on one line, must not be enclosed in parentheses if it ends
+with a closing parenthesis, and its opening `$` must not follow a hyphen.
+`python tools/check_github_math.py` renders the pages with GitHub's renderer
+(through the GitHub CLI `gh`) and lists the formulas that are left
+unrendered. The blocks `{toctree}` and `{eval-rst}` are directives for
+Sphinx; GitHub shows them as code.
+
 ## Performance
 
 Time in seconds for an open Hubbard chain (`benchmarks/hubbard_chain.py`

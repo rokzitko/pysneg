@@ -32,15 +32,19 @@ $1 - \langle n_\downarrow \rangle$ and $\langle n_\downarrow \rangle$:
 
 The retarded Green's function in the notation of Zubarev,
 $G_{AB}(z) = \langle\langle A; B \rangle\rangle_z$, obeys
-$z \langle\langle A; B \rangle\rangle = \langle [A, B]_\eta \rangle +
-\langle\langle [A, H]; B \rangle\rangle$, with the anticommutator
-($\eta = +1$) if $A$ is odd in the fermion operators and the commutator
-otherwise. `eomclosure(A, H)` generates the operators $O_i$ that appear
-when $A$ is commuted repeatedly with $H$, and the matrix $M$ with
+
+$$z \langle\langle A; B \rangle\rangle_z = \langle [A, B]_\eta \rangle + \langle\langle [A, H]; B \rangle\rangle_z ,$$
+
+with the anticommutator ($\eta = +1$) if $A$ is odd in the fermion operators
+and the commutator otherwise. `eomclosure(A, H)` generates the operators $O_i$
+that appear when $A$ is commuted repeatedly with $H$, and the matrix $M$ with
 $[O_i, H] = \sum_j M_{ij} O_j$; `greensfunction(A, B, H, z)` solves the
-resulting linear equations, $G_{AB}(z) = a \cdot (z - M)^{-1} \cdot N$ with
-$N_i = \langle [O_i, B]_\eta \rangle$. For the Hubbard atom
-$H = \epsilon n + U n_\uparrow n_\downarrow$ two operators suffice:
+resulting linear equations,
+
+$$G_{AB}(z) = a \cdot (z - M)^{-1} \cdot N , \qquad N_i = \langle [O_i, B]_\eta \rangle .$$
+
+For the Hubbard atom $H = \epsilon n + U n_\uparrow n_\downarrow$ two
+operators suffice:
 
 ```python
 >>> z = snegcomplexconstants("z")
@@ -80,11 +84,10 @@ $L A = [A, H]$.
 ## Open systems
 
 For the Lindblad master equation
-$\dot\rho = -i[H, \rho] + \sum_k \gamma_k (L_k \rho L_k^\dagger -
-\tfrac12 \{L_k^\dagger L_k, \rho\})$, with the jump operators given as a
-list of pairs $(\gamma_k, L_k)$, `lindbladadjoint(A, H, jumps)` is the
-right-hand side of the equation of motion of an observable. A level that
-exchanges particles with a reservoir:
+$\dot\rho = -i[H, \rho] + \sum_k \gamma_k (L_k \rho L_k^\dagger - \tfrac12 \{L_k^\dagger L_k, \rho\})$,
+with the jump operators given as a list of pairs $(\gamma_k, L_k)$,
+`lindbladadjoint(A, H, jumps)` is the right-hand side of the equation of motion
+of an observable. A level that exchanges particles with a reservoir:
 
 ```python
 >>> f = snegspinlessfermionoperators("f")

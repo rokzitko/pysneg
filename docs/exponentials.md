@@ -36,10 +36,10 @@ or next to the exponentials):
 
 - $e^Y e^X = e^{Y+X}$ if $[Y, X] = 0$, and $e^Y e^X = e^{Y+X+[Y,X]/2}$ if
   $[Y, X]$ commutes with X and Y;
-- $e^Y B e^{-Y} = B + [Y, B] + \tfrac{1}{2!}[Y, [Y, B]] + \ldots$ if the
-  series ends, $e^Y B e^{-Y} = e^\kappa B$ if $[Y, B] = \kappa B$, and
-  $e^Y B e^{-Y} = \cosh\sqrt\kappa\, B + (\sinh\sqrt\kappa/\sqrt\kappa)\,
-  [Y, B]$ if $[Y, [Y, B]] = \kappa B$;
+- $e^Y B e^{-Y} = B + [Y, B] + \tfrac{1}{2!}[Y, [Y, B]] + \ldots$ if the series
+  ends, $e^Y B e^{-Y} = e^\kappa B$ if $[Y, B] = \kappa B$, and
+  $e^Y B e^{-Y} = \cosh\sqrt\kappa\, B + (\sinh\sqrt\kappa/\sqrt\kappa)\, [Y, B]$
+  if $[Y, [Y, B]] = \kappa B$;
 - $B e^X = e^X B$ if $[X, B] = 0$, and $B e^X = e^X (B - [X, B])$ if
   $[X, [X, B]] = 0$;
 - $e^Y B e^{-Y} = B e^{-2Y}$ if $\{Y, B\} = 0$, and
@@ -130,8 +130,7 @@ $e^{-|\alpha|^2/2} e^{\alpha a^\dagger}$ that creates the coherent state
 $|\alpha\rangle$ from the reference state, with
 $a|\alpha\rangle = \alpha|\alpha\rangle$,
 $\langle\alpha|a^\dagger a|\alpha\rangle = |\alpha|^2$ and
-$\langle\beta|\alpha\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 +
-\bar\beta\alpha)$:
+$\langle\beta|\alpha\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 + \bar\beta\alpha)$:
 
 ```python
 >>> ka, kb = coh(alpha, a()) * VACUUM, coh(beta, a()) * VACUUM

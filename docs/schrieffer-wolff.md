@@ -9,14 +9,13 @@ c, d = snegfermionoperators("c d")
 t, U, eps = snegrealconstants("t U epsilon")
 ```
 
-For $H = H_0 + V$ and a projector $P$ that commutes with $H_0$
-($Q = 1 - P$), the transformation $H_\mathrm{eff} = e^{S} H e^{-S}$ with an
-anti-Hermitian, block-off-diagonal generator $S = S_1 + S_2 + \ldots$
-($S_n$ of order $n$ in $V$) removes the coupling between the subspaces of
-$P$ and $Q$ order by order. `schriefferwolff(H0, V, P, n)` returns the list
-$[P H_0 P,\ P V P,\ P H_\mathrm{eff}^{(2)} P, \ldots,
-P H_\mathrm{eff}^{(n)} P]$ of operator expressions. In lowest order,
-$[H_0, S_1] = P V Q + Q V P$ and
+For $H = H_0 + V$ and a projector $P$ that commutes with $H_0$ ($Q = 1 - P$),
+the transformation $H_\mathrm{eff} = e^{S} H e^{-S}$ with an anti-Hermitian,
+block-off-diagonal generator $S = S_1 + S_2 + \ldots$ ($S_n$ of order $n$ in
+$V$) removes the coupling between the subspaces of $P$ and $Q$ order by order.
+`schriefferwolff(H0, V, P, n)` returns the list
+$[P H_0 P,\ P V P,\ P H_\mathrm{eff}^{(2)} P, \ldots, P H_\mathrm{eff}^{(n)} P]$
+of operator expressions. In lowest order, $[H_0, S_1] = P V Q + Q V P$ and
 $H_\mathrm{eff}^{(2)} = \tfrac12 P [S_1, V] P$.
 
 The projector is written with number operators, e.g. `projector1(d())` for
@@ -70,13 +69,12 @@ potential scattering, and a constant:
 ```
 
 A band is written with a [symbolic sum](sums.md),
-`sum(epsk(k) * number(c(k)), k)` with `sum(Vk(k) * hop(d(), c(k)), k)` as
-the perturbation; the result then contains double sums over the momenta.
+`sum(epsk(k) * number(c(k)), k)` with `sum(Vk(k) * hop(d(), c(k)), k)` as the
+perturbation; the result then contains double sums over the momenta.
 `eigenoperators(O, H0)` gives the decomposition of an operator into
 eigenoperators of $H_0$ that the transformation is based on, e.g.
-$d^\dagger_\uparrow = d^\dagger_\uparrow (1 - n_\downarrow) +
-d^\dagger_\uparrow n_\downarrow$ with the energies $\epsilon$ and
-$\epsilon + U$:
+$d^\dagger_\uparrow = d^\dagger_\uparrow (1 - n_\downarrow) + d^\dagger_\uparrow n_\downarrow$
+with the energies $\epsilon$ and $\epsilon + U$:
 
 ```python
 >>> eigenoperators(d(CR, UP), eps * number(d()) + U * hubbard(d()))
@@ -88,7 +86,7 @@ index (see [Momentum space and lattices](momentum.md)),
 the projector can be given as a rule `(c, f)`: the local projector
 `f(c(R))` on every site. This form is available to second order. The
 Hubbard chain at half filling gives the Heisenberg chain, and the rule
-`(c, lambda o: 1 - hubbard(o))` (no doubly occupied sites) the $t$-$J$
+`(c, lambda o: 1 - hubbard(o))` (no doubly occupied sites) the $t\text{-}J$
 model with its three-site terms:
 
 ```python

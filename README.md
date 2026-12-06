@@ -138,7 +138,7 @@ test suite.
 | [Operators, bases and matrices](docs/getting-started.md) | Declarations, products, commutators; Hubbard dimer and Anderson impurity; symbolic and sparse numerical matrices |
 | [Fermi sea and Wick's theorem](docs/wick.md) | Expectation values in a filled Fermi sea, Wick's theorem for operators, normal-ordered products, operators without automatic ordering |
 | [Isospin and parity](docs/bases.md) | Bases with isospin and parity quantum numbers, transformations of orbitals, tensor products of bases |
-| [Schrieffer-Wolff transformation](docs/schrieffer-wolff.md) | Effective Hamiltonians to any order: Heisenberg, Kondo and $t$-$J$ models; the transformation for matrices |
+| [Schrieffer-Wolff transformation](docs/schrieffer-wolff.md) | Effective Hamiltonians to any order: Heisenberg, Kondo and $t\text{-}J$ models; the transformation for matrices |
 | [Thermal averages, Green's functions and open systems](docs/dynamics.md) | Exact diagonalisation at finite temperature, Lehmann representation, equations of motion, Lindblad equation |
 | [Quadratic Hamiltonians and mean-field theory](docs/quadratic.md) | Quadratic forms, Bogoliubov transformations, Gaussian averages, mean-field decoupling |
 | [Spin operators, Majorana fermions and X-operators](docs/spins.md) | Spin algebras of any size, symbolic components, representations by fermions and bosons |
@@ -156,7 +156,7 @@ Runnable scripts are in [`examples`](examples), described in
 [`docs/examples.md`](docs/examples.md): commutation relations, the Hubbard
 dimer, two spins and the Fermi sea (introductory); the Anderson impurity at
 finite temperature, BCS mean-field theory and tight-binding bands
-(intermediate); the Schrieffer-Wolff transformation to the Kondo and $t$-$J$
+(intermediate); the Schrieffer-Wolff transformation to the Kondo and $t\text{-}J$
 models, equations of motion and the Lindblad equation (advanced).
 
 All public functions have docstrings, the most frequently used ones with a

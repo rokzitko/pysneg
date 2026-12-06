@@ -53,12 +53,11 @@ $\int \prod_i d\bar\xi_i\, d\xi_i\, \exp(-\sum_{ij} \bar\xi_i A_{ij} \xi_j) = \d
 a11*a22 - a12*a21
 ```
 
-`coh(xi, f())` is the operator that creates the coherent state of a
-fermionic mode from the reference state,
-$|\xi\rangle = e^{-\bar\xi\xi/2} e^{-\xi f^\dagger} |0\rangle
-= (1 + \tfrac12 \xi\bar\xi - \xi f^\dagger)|0\rangle$. It is an eigenstate
-of the annihilation operator, $f|\xi\rangle = \xi|\xi\rangle$, with the
-overlaps
+`coh(xi, f())` is the operator that creates the coherent state of a fermionic
+mode from the reference state,
+$|\xi\rangle = e^{-\bar\xi\xi/2} e^{-\xi f^\dagger} |0\rangle = (1 + \tfrac12 \xi\bar\xi - \xi f^\dagger)|0\rangle$.
+It is an eigenstate of the annihilation operator,
+$f|\xi\rangle = \xi|\xi\rangle$, with the overlaps
 $\langle\eta|\xi\rangle = \exp(-\bar\eta\eta/2 - \bar\xi\xi/2 + \bar\eta\xi)$
 and the resolution of the identity
 $\int d\bar\xi\, d\xi\, |\xi\rangle\langle\xi| = 1$, where

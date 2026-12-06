@@ -19,8 +19,8 @@ with the site or momentum label as the first index after `CR`/`AN`. The
 Bloch phase $e^{i k\cdot R}$ is the SymPy expression `exp(I*k*R)`, in which
 the product of a momentum and a lattice label stands for the scalar product;
 `blochphaseexp` substitutes components. On these index sets, sums of phases
-give $N_s\,\delta$, Kronecker deltas of linear combinations are solved
-($\sum_k \delta_{p,k+q} f(k) = f(p - q)$), and summation variables can be
+give $N_s\,\delta$, Kronecker deltas of linear combinations are solved,
+$\sum_k \delta_{p,k+q} f(k) = f(p - q)$, and summation variables can be
 shifted (`sumShift`; `sumSimplify` brings shifts to a standard form). Sums
 with operators referred to the Fermi sea are not shifted.
 
@@ -41,11 +41,11 @@ ck(AN, p - q, UP)
 ```
 
 `blochhamiltonian(H, orbitals, k)` returns the matrix $h(k)$ of a
-translation-invariant bilinear Hamiltonian, $h_{\alpha\beta}(k) =
-\{c_{k\alpha}, [H, c^\dagger_{k\beta}]\}$ (commutators for bosons); the
-orbitals are templates such as `ck` or `fk("A")`, with the spin index
-varying fastest. Graphene with the sublattices `"A"` and `"B"` (string
-indices are constant labels):
+translation-invariant bilinear Hamiltonian,
+$h_{\alpha\beta}(k) = \{c_{k\alpha}, [H, c^\dagger_{k\beta}]\}$ (commutators
+for bosons); the orbitals are templates such as `ck` or `fk("A")`, with the
+spin index varying fastest. Graphene with the sublattices `"A"` and `"B"`
+(string indices are constant labels):
 
 ```python
 >>> Hg = -t * sum(hop(f(R, "A"), f(R, "B")) + hop(f(R, "A"), f(R - a1, "B"))
@@ -59,11 +59,11 @@ Matrix([[0, 0], [0, 0]])
 ```
 
 The last result is the Dirac point. Hamiltonians that are not translation
-invariant for the chosen cell raise an error; `orbitalpositions=[tau_A,
-tau_B]` gives $h$ in the convention with the phases $e^{ik\cdot(R +
-\tau_\alpha)}$. `bdghamiltonian(H, orbitals, k)` treats anomalous terms and
-returns $(H(k), E_0)$ with
-$H = \tfrac12 \sum_k \Psi_k^\dagger H(k) \Psi_k + E_0$, $\Psi_k = (c_k, c^\dagger_{-k})$; for the Kitaev chain
+invariant for the chosen cell raise an error; `orbitalpositions=[tau_A, tau_B]`
+gives $h$ in the convention with the phases $e^{ik\cdot(R + \tau_\alpha)}$.
+`bdghamiltonian(H, orbitals, k)` treats anomalous terms and returns
+$(H(k), E_0)$ with $H = \tfrac12 \sum_k \Psi_k^\dagger H(k) \Psi_k + E_0$,
+$\Psi_k = (c_k, c^\dagger_{-k})$; for the Kitaev chain
 
 ```python
 >>> HKit = sum(-t * hop(f(R), f(R + 1)) - mu * number(f(R))

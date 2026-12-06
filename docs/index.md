@@ -17,7 +17,7 @@ examples are run by the test suite.
 | [Operators, bases and matrices](getting-started.md) | Installation; declarations, products, commutators; Hubbard dimer and Anderson impurity; symbolic and sparse numerical matrices |
 | [Fermi sea and Wick's theorem](wick.md) | Expectation values in a filled Fermi sea, Wick's theorem for operators, normal-ordered products, operators without automatic ordering |
 | [Isospin and parity](bases.md) | Bases with isospin and parity quantum numbers, transformations of orbitals, tensor products of bases |
-| [Schrieffer-Wolff transformation](schrieffer-wolff.md) | Effective Hamiltonians to any order: Heisenberg, Kondo and $t$-$J$ models; the transformation for matrices |
+| [Schrieffer-Wolff transformation](schrieffer-wolff.md) | Effective Hamiltonians to any order: Heisenberg, Kondo and $t\text{-}J$ models; the transformation for matrices |
 | [Thermal averages, Green's functions and open systems](dynamics.md) | Exact diagonalisation at finite temperature, Lehmann representation, equations of motion, Lindblad equation |
 | [Quadratic Hamiltonians and mean-field theory](quadratic.md) | Quadratic forms, Bogoliubov transformations, Gaussian averages, mean-field decoupling |
 | [Spin operators, Majorana fermions and X-operators](spins.md) | Spin algebras of any size, symbolic components, representations by fermions and bosons |

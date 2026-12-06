@@ -20,15 +20,15 @@ Bras and kets are contracted, and kets of different slots are combined:
 (1, ket(1, 2))
 ```
 
-They serve to add spins and oscillators to fermionic bases, in operator
-form (`qszbasis`, with matrices by `makematricesbzop`) or with
-occupation-number vectors (`qszbasisvc`, `makematricesbzvc`).
-`spinketbraX(s)`, ...,
+They serve to add spins and oscillators to fermionic bases, in operator form
+(`qszbasis`, with matrices by `makematricesbzop`) or with occupation-number
+vectors (`qszbasisvc`, `makematricesbzvc`). `spinketbraX(s)`, ...,
 `spinketbraOPS(s)` are the spin operators of a spin $s$ in terms of
 $|m\rangle\langle m'|$, `spinbasis` and `QSZaddspinket` build the bases, and
 `spinketbrarules(sites)` replaces declared spin operators by their bra-ket
-form. The Kondo model with one conduction orbital, $H = J\,\mathbf{S}\cdot
-\mathbf{s}$, has the singlet at $-3J/4$ and the triplet at $J/4$:
+form. The Kondo model with one conduction orbital,
+$H = J\,\mathbf{S}\cdot \mathbf{s}$, has the singlet at $-3J/4$ and the triplet
+at $J/4$:
 
 ```python
 >>> J = snegrealconstants("J")
@@ -65,16 +65,14 @@ for the Holstein model. The cutoff appears in the commutator:
 `komutator(phononminus(2), phononplus(2))` is
 `ket(0)*bra(0) + ket(1)*bra(1) - 2*ket(2)*bra(2)`.
 
-By default the kets are orthonormal. `addbraketrule(rule)` defines other
-scalar products: `rule(b, k)` receives the slots of the bra and of the ket
-and returns $\langle b|k\rangle$, or `None` for a pair that it does not
-cover, which is then passed to the rules defined before and finally to the
-default. The rules apply in operator products, in `ap` and `scalarproductvc`
-for vectors with kets, and in the matrix representations.
-`clearbraketrules()` removes them. For the coherent states of an
-oscillator, written here as `ket("coh", alpha)`,
-$\langle\alpha|\beta\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 +
-\bar\alpha\beta)$:
+By default the kets are orthonormal. `addbraketrule(rule)` defines other scalar
+products: `rule(b, k)` receives the slots of the bra and of the ket and returns
+$\langle b|k\rangle$, or `None` for a pair that it does not cover, which is
+then passed to the rules defined before and finally to the default. The rules
+apply in operator products, in `ap` and `scalarproductvc` for vectors with
+kets, and in the matrix representations. `clearbraketrules()` removes them. For
+the coherent states of an oscillator, written here as `ket("coh", alpha)`,
+$\langle\alpha|\beta\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 + \bar\alpha\beta)$:
 
 ```python
 >>> @addbraketrule
