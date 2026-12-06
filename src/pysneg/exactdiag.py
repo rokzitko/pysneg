@@ -98,8 +98,8 @@ def lehmann(a, b, h, orbitals, temperature, subs=None, tol=1e-9):
     :math:`\\langle m|A|n\\rangle \\langle n|B|m\\rangle (\\rho_m \\pm \\rho_n)`.
     The upper sign (anticommutator Green's function) applies if A is odd in
     the fermion operators, the lower sign (commutator) if it is even.
-    Transitions with a weight below ``tol`` are omitted, and poles closer
-    than ``tol`` are merged. Returns a list of pairs (omega, w),
+    Poles closer than ``tol`` are merged, and poles with a weight below
+    ``tol`` are omitted. Returns a list of pairs (omega, w),
     sorted by omega. For ``A = c``, ``B = c^dagger`` the weights are the
     spectral weights, which add up to 1.
 
@@ -117,7 +117,11 @@ def lehmann(a, b, h, orbitals, temperature, subs=None, tol=1e-9):
     occ = rho[:, None] + rho[None, :] if odd else rho[:, None] - rho[None, :]
     w = (am * bm.T * occ).ravel()
     om = (vals[None, :] - vals[:, None]).ravel()
-    keep = np.abs(w) > tol
+    # Only the sum over the transitions between two degenerate levels is
+    # independent of the choice of their eigenvectors, so the threshold is
+    # applied to the weight of the merged pole. Here only the contributions
+    # at the level of rounding errors are left out.
+    keep = np.abs(w) > 1e-6 * tol
     order = np.argsort(om[keep], kind="stable")
     om, w = om[keep][order], w[keep][order]
     out = []

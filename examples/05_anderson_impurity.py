@@ -84,16 +84,16 @@ for omega, w in poles:
         print(f"   omega = {omega:+.4f}   weight = {w:.4f}")
 
 # Sum rules: the weights add up to <{d, d^dag}> = 1, and the first moment is
-# <{[d, H], d^dag}> = eps + U <n_down>. lehmann omits transitions with
-# weights below its tolerance of 1e-9, hence the tolerance of the checks.
+# <{[d, H], d^dag}> = eps + U <n_down>. lehmann omits poles with a weight
+# below its tolerance of 1e-9, hence the tolerance of the checks.
 m0 = sum(w for omega, w in poles)
 m1 = sum(w * omega for omega, w in poles)
-assert abs(m0 - 1) < 1e-7
-assert abs(m1 - (params[eps] + params[U] * average(number(d(), DO), T))) < 1e-7
+assert abs(m0 - 1) < 1e-9
+assert abs(m1 - (params[eps] + params[U] * average(number(d(), DO), T))) < 1e-9
 # The same moments from the nested commutators, with thermal averages.
 moments = spectralmoments(d(AN, UP), d(CR, UP), Hn, 3, average=lambda x: average(x, T))
 for j, mj in enumerate(moments):
-    assert abs(mj - sum(w * omega**j for omega, w in poles)) < 1e-7
+    assert abs(mj - sum(w * omega**j for omega, w in poles)) < 1e-9
 print("spectral moments 0..3:", [round(float(mj), 6) for mj in moments])
 
 # Particle-hole symmetry: the spectral function is even in omega.

@@ -940,6 +940,45 @@ def test_greens_function_agrees_with_lehmann_representation(ns):
     assert lin.free_symbols == {x} and float(lin.subs(x, 3)) == pytest.approx(3 * th(number(c(1))) + 2)
 
 
+def test_lehmann_does_not_depend_on_degenerate_eigenvectors(ns, monkeypatch):
+    """The weights of the poles are sums over the transitions between
+    degenerate levels; a transition alone depends on the choice of the
+    eigenvectors within the multiplets, which differs between LAPACK builds."""
+    from pysneg import exactdiag
+    c = ns["c"]
+    H = -hop(c(1), c(2)) + 4 * (hubbard(c(1)) + hubbard(c(2))) - 2 * number(c(1)) - number(c(2))
+    orbs, T = [c(1), c(2)], 0.3
+    pairs = ((c(AN, 1, UP), c(CR, 1, UP)), (c(AN, 1, UP), c(CR, 2, UP)),
+             (spinz(c(1)), spinz(c(2))), (number(c(1)), number(c(2))))
+    reference = [lehmann(A, B, H, orbs, T) for A, B in pairs]
+    assert sum(w for om, w in reference[0]) == pytest.approx(1, abs=1e-13)
+    eigen = exactdiag._eigen
+
+    def rotated(rng):
+        def f(h, orbitals, subs):
+            vals, vecs = eigen(h, orbitals, subs)
+            vecs = vecs.astype(complex)
+            i = 0
+            while i < len(vals):
+                j = i + 1
+                while j < len(vals) and abs(vals[j] - vals[i]) < 1e-9:
+                    j += 1
+                if j - i > 1:               # a random unitary matrix in the multiplet
+                    m = rng.normal(size=(j - i, j - i)) + 1j * rng.normal(size=(j - i, j - i))
+                    vecs[:, i:j] = vecs[:, i:j] @ np.linalg.qr(m)[0]
+                i = j
+            return vals, vecs
+        return f
+
+    for seed in range(5):
+        monkeypatch.setattr(exactdiag, "_eigen", rotated(np.random.default_rng(seed)))
+        for (A, B), ref in zip(pairs, reference):
+            poles = lehmann(A, B, H, orbs, T)
+            assert len(poles) == len(ref)
+            for (om, w), (om0, w0) in zip(poles, ref):
+                assert om == pytest.approx(om0, abs=1e-12) and w == pytest.approx(w0, abs=1e-12)
+
+
 def test_lindblad_equation(ns):
     f, a = ns["f"], ns["a"]
     eps = ns["eps"]
