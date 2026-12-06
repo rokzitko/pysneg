@@ -366,6 +366,10 @@ def _sympify_scalar(x):
         raise TypeError(f"cannot interpret {x!r} as a scalar") from err
     if not isinstance(c, sp.Expr):
         raise TypeError(f"cannot interpret {x!r} as a scalar")
+    # A floating-point zero does not compare equal to 0 in SymPy; the tests
+    # for vanishing coefficients rely on the exact zero.
+    if c.is_Float and c.is_zero:
+        return S.Zero
     return c
 
 

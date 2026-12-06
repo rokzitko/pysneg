@@ -27,6 +27,7 @@ __all__ = [
     "projector2", "projector02",
     "PROJ0", "PROJUP", "PROJDO", "PROJ2", "PROJ1", "PROJ02",
     "inner", "outer", "VMV", "hamiltonian_hubbard",
+    "matrixhop", "invertspin", "spinspinsymmetric", "mcross",
 ]
 
 _HALF = Rational(1, 2)
@@ -473,3 +474,75 @@ def projector2(x):
 
 def projector02(x):
     return projector(x, PROJ02)
+
+
+# --- further constructors and transformations ---------------------------------
+
+def matrixhop(T, x1, x2):
+    """Hopping with a matrix in spin space,
+    :math:`\\sum_{\\sigma\\sigma'} T_{\\sigma\\sigma'} c^\\dagger_{1\\sigma}
+    c_{2\\sigma'} + \\mathrm{h.c.}`
+
+    ``T`` is a 2 by 2 matrix with rows and columns ordered as (UP, DO); the
+    orbitals must be spin-1/2 fermions. Spin-orbit coupling and hopping in
+    a rotated spin frame are of this form.
+    """
+    T = sp.Matrix(T)
+    if T.shape != (2, 2):
+        raise ValueError(f"matrixhop: expected a 2 by 2 matrix, got shape {T.shape}")
+    o1, o2 = _pair(x1, x2, "matrixhop")
+    _require_half(o1, "matrixhop")
+    _require_half(o2, "matrixhop")
+    res = Expr(0)
+    for i, s1 in enumerate((UP, DO)):
+        for j, s2 in enumerate((UP, DO)):
+            if T[i, j] != 0:
+                term = o1(CR, s1) * o2(AN, s2)
+                res = res + T[i, j] * term + sp.conjugate(T[i, j]) * term.conj()
+    return res
+
+
+def invertspin(x):
+    """Reverse the spin projection of all operators, :math:`\\sigma \\to -\\sigma`
+    (UP and DO are exchanged for spin 1/2). The spin index is the last
+    index of each operator; spinless operators are not changed.
+
+    SNEG defines ``invertspin`` for spin 1/2 only.
+    """
+    if isinstance(x, (list, tuple)):
+        return type(x)(invertspin(y) for y in x)
+    from .core import Op
+    x = as_expr(x)
+    res = Expr(0)
+    for s, c in x.terms.items():
+        ops = []
+        for o in s:
+            if not o.sp.is_fermion or o.sp.spinless:
+                ops.append(o)
+            elif o.sp.spin == _HALF:
+                ops.append(Op(o.sp, o.t, o.idx[:-1] + (1 - o.idx[-1],)))
+            else:
+                ops.append(Op(o.sp, o.t, o.idx[:-1] + (-o.idx[-1],)))
+        res = res + Expr._from_string(tuple(ops), c)
+    return res
+
+
+def spinspinsymmetric(orbitals):
+    """Average of :math:`\\mathbf{S}_a \\cdot \\mathbf{S}_b` over all pairs of
+    the given orbitals."""
+    import itertools
+    pairs = list(itertools.combinations(list(orbitals), 2))
+    if not pairs:
+        raise ValueError("spinspinsymmetric needs at least two orbitals")
+    return (sum((spinspin(a, b) for a, b in pairs), Expr(0)) / len(pairs)).simplify()
+
+
+def mcross(a, b):
+    """Vector product of two triples of operators, with the
+    non-commutative product: (a x b)_i = eps_ijk a_j b_k."""
+    a, b = [as_expr(x) for x in a], [as_expr(x) for x in b]
+    if len(a) != 3 or len(b) != 3:
+        raise ValueError("mcross: both arguments must have three components")
+    return [a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0]]

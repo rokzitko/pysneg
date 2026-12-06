@@ -395,3 +395,216 @@ def test_latex(ns):
     assert snegtex(-t * c(CR, 1, UP) * c(AN, 2, UP)) == "-t c^\\dagger_{1\\uparrow} c_{2\\uparrow}"
     assert snegtex(Expr(0)) == "0"
     assert repr(c(CR, 1, UP) * c(AN, 2, DO)) == "c(CR, 1, UP)*c(AN, 2, DO)"
+
+
+# --- basis tools ------------------------------------------------------------
+
+def test_small_utilities(ns):
+    c = ns["c"]
+    assert interleave([1, 2], [3, 4]) == [1, 3, 2, 4]
+    assert keyselect([(1, "a"), (2, "b"), (1, "c")], 1) == [(1, "a"), (1, "c")]
+    assert keymerge([(2, ["b"]), (1, ["a"]), (2, ["c", "d"])]) == [(1, ["a"]), (2, ["b", "c", "d"])]
+    space = makebasis([c(1), c(2)])
+    # modes are counted from 0, in the order (1 up, 1 down, 2 up, 2 down)
+    assert op2ndx(c(AN, 2, UP)) == 2 and op2ndx(c(CR, 1, DO), space) == 1
+    assert ndx2op(3) == c(CR, 2, DO)
+    assert all(op2ndx(ndx2op(n)) == n for n in range(4))
+    assert goodopQ(c(AN, 1, UP)) and not goodopQ(c(CR, 3, UP))
+    with pytest.raises(ValueError):
+        op2ndx(c(CR, 3, UP))
+    assert len(basis(c(1))) == 4 and len(direct(basis(c(1)), basis(c(2)))) == 16
+
+
+def test_floating_point_zero_coefficients(ns):
+    c = ns["c"]
+    assert Expr(0.0).is_zero
+    assert (0.0 * c(CR, 1, UP)).is_zero
+    assert matrixhop(np.zeros((2, 2)), c(1), c(2)).is_zero
+
+
+def test_invertspin(ns):
+    c, g, f = ns["c"], ns["g"], ns["f"]
+    x = c(CR, 1, UP) * c(AN, 2, DO) + 3 * c(CR, 2, DO) * c(CR, 2, UP)
+    assert invertspin(x) == c(CR, 1, DO) * c(AN, 2, UP) + 3 * c(CR, 2, UP) * c(CR, 2, DO)
+    assert invertspin(invertspin(x)) == x
+    # spin inversion reverses S_z and leaves S.S invariant
+    assert invertspin(spinz(c(1))) == -spinz(c(1))
+    assert invertspin(spinspin(c(1), c(2))).equals(spinspin(c(1), c(2)))
+    assert invertspin(g(CR, Rational(3, 2))) == g(CR, -Rational(3, 2))
+    assert invertspin(spinz(g())) == -spinz(g())
+    assert invertspin(f(CR, 1)) == f(CR, 1)
+
+
+def test_matrixhop(ns):
+    c, t, z = ns["c"], ns["t"], ns["z"]
+    T = sp.Matrix([[t, z], [2, I]])
+    h = matrixhop(T, c(1), c(2))
+    assert h.conj().equals(h)
+    assert matrixhop(sp.eye(2), c(1), c(2)) == hop(c(1), c(2))
+    # sigma_x hopping is the spin-flip hopping
+    assert matrixhop(PauliX, c(1), c(2)) == spinfliphop(c(1), c(2))
+    with pytest.raises(ValueError):
+        matrixhop(sp.eye(3), c(1), c(2))
+    with pytest.raises(TypeError):
+        matrixhop(sp.eye(2), ns["f"](1), ns["f"](2))
+
+
+def test_orthogonalisation(ns):
+    c, x = ns["c"], ns["x"]
+    makebasis([c(1), c(2)])
+    ref = [vc(1, 0, 0, 0), vc(0, 0, 1, 0), vc(0, 1, 0, 0)]
+    vecs = [ref[0] + I * ref[1], x * ref[0] + ref[1] - ref[2], 2 * ref[0] + 2 * I * ref[1],
+            ref[2] * 3]
+    out = orthogvc(vecs, ref)
+    assert len(out) == 3                      # the third vector depends on the first
+    # SymPy does not reduce the nested square roots in the overlaps to
+    # closed form; evaluate them for two values of the parameter instead.
+    for value in (0.7, -2.3):
+        for i, u in enumerate(out):
+            for j, v in enumerate(out):
+                ov = complex(scalarproductvc(u, v).subs(x, value))
+                assert ov == pytest.approx(1 if i == j else 0, abs=1e-12)
+    assert orthogvc([], ref) == [] and orthogvc([ref[0] - ref[0]], ref) == []
+    ops = orthogop([c(CR, 1, UP) + c(CR, 2, UP), c(CR, 1, UP)], [c(CR, 1, UP), c(CR, 2, UP)])
+    assert [[sp.simplify(scalarproductop(u, v)) for v in ops] for u in ops] == [[1, 0], [0, 1]]
+    with pytest.raises(ValueError):
+        orthogbasisvc(qbasisvc([c(1)]), qszbasisvc([c(1)]))
+
+
+def test_isospin_basis_consists_of_highest_weight_states(ns):
+    c = ns["c"]
+    orbitals, nn = [c(1), c(2), c(3)], [0, 1, 0]
+    iso = quickISObasis(orbitals, nn)
+    # multiplets fill the Fock space: sum (2I+1)(2S+1) = 4^3
+    assert sum((2 * qn[0] + 1) * (2 * qn[1] + 1) * len(v) for qn, v in iso) == 64
+    ix, iy, iz, i2 = manyisospin(orbitals, nn)
+    sx, sy, sz, s2 = manyspin(orbitals)
+    iplus = (ix + I * iy).expand()
+    makebasis(orbitals)
+    for (i, s), ops in iso:
+        for o in ops:
+            v = ops2vc(o)
+            assert ap(iplus, v).simplify().is_zero
+            assert (ap(iz, v) - v * i).simplify().is_zero
+            assert (ap(i2, v) - v * (i * (i + 1))).simplify().is_zero
+            assert (ap(s2, v) - v * (s * (s + 1))).simplify().is_zero
+    with pytest.raises(ValueError):
+        quickISObasis(orbitals, [0, 1])
+
+
+def test_parity_basis(ns):
+    c, d, t, U = ns["c"], ns["d"], ns["t"], ns["U"]
+    orbitals = [c(1), d(), c(2)]
+    bz = qsbasis(orbitals)
+    lr = transformtoLR(bz, orbitals)
+    assert sum(len(v) for _, v in lr) == sum(len(v) for _, v in bz)
+    mapping = lrmap(orbitals)
+    # the reflection is an involution and exchanges the outer orbitals
+    assert maporbitals(maporbitals(c(CR, 1, UP) * d(AN, DO), mapping), mapping) == c(CR, 1, UP) * d(AN, DO)
+    assert maporbitals(c(CR, 1, UP) * c(AN, 2, DO), mapping) == c(CR, 2, UP) * c(AN, 1, DO)
+    for qn, vecs in lr:
+        for v in vecs:
+            assert (maporbitals(v, mapping) - qn[-1] * v).simplify().is_zero
+    # a reflection-symmetric Hamiltonian does not mix the two parities
+    H = -t * (hop(c(1), d()) + hop(d(), c(2))) + U * hubbard(d())
+    makebasis(orbitals)
+    vcbasis = bzop2bzvc(lr)
+    assert vcbasis == transformtoLRvc(bz, orbitals)
+    for (qn1, qn2), m in makeallmatricesbzvc(H, vcbasis):
+        assert qn1 == qn2
+    assert lrmap([[c(1), c(2)], [c(3), c(4)]])[(c, (1, UP))] == (c, (3, UP))
+
+
+# --- exact diagonalisation --------------------------------------------------
+
+def test_thermal_average_of_free_fermions(ns):
+    c, d = ns["c"], ns["d"]
+    e0, T = 0.3, 0.2
+    fermi = 1 / (np.exp(e0 / T) + 1)
+    assert thermalaverage(number(d(), UP), e0 * number(d()), [d()], T) == pytest.approx(fermi)
+    # two levels coupled by hopping: bonding and antibonding levels at -+1
+    H = -hop(c(1), c(2))
+    n = thermalaverage(number(c(1)) + number(c(2)), H, [c(1), c(2)], 0.7)
+    assert n == pytest.approx(2.0)            # particle-hole symmetry
+    kin = thermalaverage(H, H, [c(1), c(2)], 0.7)
+    assert kin == pytest.approx(-2 * np.tanh(1 / 1.4))
+    # degenerate ground states enter with equal weights at T = 0
+    assert thermalaverage(number(d(), UP), -number(d()) + 4 * hubbard(d()), [d()], 0) == pytest.approx(0.5)
+    # parameters can be substituted
+    eps = ns["eps"]
+    assert thermalaverage(number(d()), eps * number(d()), [d()], 0, subs={eps: -1.0}) == pytest.approx(2.0)
+    with pytest.raises(ValueError):
+        thermalaverage(number(d()), eps * number(d()), [d()], 0)
+    with pytest.raises(ValueError):
+        thermalaverage(number(d()), d(CR, UP) * d(AN, DO), [d()], 0)
+
+
+def test_lehmann_representation(ns):
+    c, d = ns["c"], ns["d"]
+    U, e0, T = 2.0, -0.5, 0.5
+    H = e0 * number(d()) + U * hubbard(d())
+    # Hubbard atom: poles at e0 and e0 + U with weights 1 - <n_down>, <n_down>
+    nd = thermalaverage(number(d(), DO), H, [d()], T)
+    poles = lehmann(d(AN, UP), d(CR, UP), H, [d()], T)
+    assert len(poles) == 2
+    assert poles[0] == pytest.approx((e0, 1 - nd)) and poles[1] == pytest.approx((e0 + U, nd))
+    # sum rules: sum w = <{A, B}>, sum w omega = <{[A, H], B}>
+    H2 = -hop(c(1), c(2)) + 4 * (hubbard(c(1)) + hubbard(c(2))) - 1.5 * (number(c(1)) + number(c(2)))
+    A, B = c(AN, 1, UP), c(CR, 1, UP)
+    poles = lehmann(A, B, H2, [c(1), c(2)], 0.4)
+    assert sum(w for _, w in poles) == pytest.approx(1.0)
+    m1 = thermalaverage(antikomutator(komutator(A, H2), B), H2, [c(1), c(2)], 0.4)
+    assert sum(w * om for om, w in poles) == pytest.approx(m1)
+    # commutator Green's function of an even operator: sum w = <[A, B]>
+    A, B = spinplus(c(1)), spinminus(c(2))
+    poles = lehmann(A, B, H2, [c(1), c(2)], 0.4)
+    assert sum(w for _, w in poles) == pytest.approx(
+        thermalaverage(komutator(A, B), H2, [c(1), c(2)], 0.4), abs=1e-8)
+    with pytest.raises(ValueError):
+        lehmann(c(AN, 1, UP) + number(c(1)), B, H2, [c(1), c(2)], 0.4)
+
+
+def test_schrieffer_wolff_for_matrices(ns):
+    t, U = ns["t"], ns["U"]
+    D, v = sp.symbols("Delta v", positive=True)
+    # two levels: E = (D - sqrt(D^2 + 4 v^2))/2
+    terms = schriefferwolffmatrix(sp.diag(0, D), [[0, v], [v, 0]], [0], 6)
+    exact = sp.series((D - sp.sqrt(D**2 + 4 * v**2)) / 2, v, 0, 8).removeO()
+    assert sp.simplify(sum(m[0, 0] for m in terms) - exact) == 0
+    # Hubbard dimer at half filling, S_z = 0: the two singly occupied
+    # configurations, then the two doubly occupied ones
+    h0 = sp.diag(0, 0, U, U)
+    V = sp.Matrix([[0, 0, -t, -t], [0, 0, t, t], [-t, t, 0, 0], [-t, t, 0, 0]])
+    terms, gens = schriefferwolffmatrix(h0, V, [0, 1], 4, generator=True)
+    assert terms[2] == sp.Matrix([[-2, 2], [2, -2]]) * t**2 / U       # J = 4 t^2/U
+    assert terms[1].is_zero_matrix and terms[3].is_zero_matrix
+    assert sp.simplify(terms[4].eigenvals(multiple=True)[-1] - 16 * t**4 / U**3) in (0, -16 * t**4 / U**3)
+    for s in gens:
+        assert (s + s.H).applyfunc(sp.simplify).is_zero_matrix        # anti-Hermitian
+        assert s.extract([0, 1], [0, 1]).is_zero_matrix               # block-off-diagonal
+    # numerical, non-diagonal H0: the series converges to the exact levels
+    rng = np.random.default_rng(1)
+    a = rng.normal(size=(6, 6))
+    a = a + a.T
+    h0n = np.zeros((6, 6))
+    h0n[:2, :2] = 0.1 * a[:2, :2]
+    h0n[2:, 2:] = 3 * np.eye(4) + 0.3 * a[2:, 2:]
+    vn = np.zeros((6, 6))
+    vn[:2, 2:] = 0.05 * a[:2, 2:]
+    vn[2:, :2] = vn[:2, 2:].T
+    vn[0, 1] = vn[1, 0] = 0.02
+    exact = np.linalg.eigvalsh(h0n + vn)[:2]
+    errors = [np.abs(np.linalg.eigvalsh(sum(schriefferwolffmatrix(h0n, vn, [0, 1], n))) - exact).max()
+              for n in (2, 4, 6)]
+    assert errors[0] > errors[1] > errors[2] and errors[2] < 1e-7
+    # the order of the indices of P defines the order of rows and columns
+    swapped = schriefferwolffmatrix(h0n, vn, [1, 0], 2)[2]
+    assert np.allclose(swapped, schriefferwolffmatrix(h0n, vn, [0, 1], 2)[2][::-1, ::-1])
+    with pytest.raises(ZeroDivisionError):
+        schriefferwolffmatrix(sp.diag(0, 0), [[0, v], [v, 0]], [0], 2)
+    with pytest.raises(ValueError):
+        schriefferwolffmatrix(sp.Matrix([[0, v], [v, D]]), [[0, 0], [0, 0]], [0], 2)
+    with pytest.raises(ValueError):
+        schriefferwolffmatrix(sp.Matrix([[0, 0, 0], [0, D, v], [0, v, D]]), sp.zeros(3, 3), [0], 2)
+    with pytest.raises(ValueError):
+        schriefferwolffmatrix(sp.diag(0, D), [[0, v], [v, 0]], [0, 0], 2)

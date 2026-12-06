@@ -187,6 +187,91 @@ functions:
 
 The level $k = 0$ is not assigned to either side.
 
+## Isospin and parity
+
+`transformQStoIS` turns a basis with good charge into a basis with good
+isospin $I$. The isospin (charge SU(2)) operators are
+$I^+_i = (-1)^{n_i} c^\dagger_{i\uparrow} c^\dagger_{i\downarrow}$,
+$I^z_i = (n_i - 1)/2$; the total isospin is conserved for nearest-neighbour
+hopping on a bipartite lattice at half filling when the sublattice indices
+$n_i \in \{0, 1\}$ alternate. `quickISObasis` builds the $(I, S)$ basis of
+highest-weight states directly:
+
+```python
+>>> iso = quickISObasis([c(1), c(2)], [0, 1])     # orbitals, sublattice indices
+>>> [(qn, len(states)) for qn, states in iso]
+[((1, 0), 1), ((1/2, 1/2), 2), ((0, 1), 1), ((0, 0), 2)]
+```
+
+The 6 multiplets contain $\sum (2I+1)(2S+1) = 16$ states. `transformtoLR`
+adds the parity under a reflection of the list of orbitals as a quantum
+number. For the Hubbard dimer the $Q = 0$, $S = 0$ subspace separates into
+an odd state and two even states:
+
+```python
+>>> H = -t * hop(c(1), c(2)) + U * (hubbard(c(1)) + hubbard(c(2)))
+>>> lr = transformtoLR(qsbasis([c(1), c(2)]), [c(1), c(2)])
+>>> for qn, m in makematricesbzop(H, lr):
+...     if qn[:2] == (0, 0):
+...         print(qn, m.tolist())
+(0, 0, -1) [[U]]
+(0, 0, 1) [[U, -2*t], [-2*t, 0]]
+```
+
+Related tools: `orthogvc`, `orthogop` (Gram-Schmidt orthonormalisation of
+states), `decomposevc`, `decomposeop`, `transformbasis`, `lrmap` and
+`maporbitals` (exchange of orbitals in expressions), and
+`makeallmatricesbzvc` for operators that change the quantum numbers.
+
+## Schrieffer-Wolff transformation
+
+`schriefferwolffmatrix(H0, V, pind, n)` eliminates the coupling between a
+low-energy subspace P (basis states `pind`) and its complement to order $n$
+in $V$, and returns the contributions of order $0, \ldots, n$ to the
+effective Hamiltonian in P. For the half-filled Hubbard dimer, with P
+spanned by the singly occupied configurations
+$|\!\uparrow, \downarrow\rangle$ and $|\!\downarrow, \uparrow\rangle$:
+
+```python
+>>> H0 = U * (hubbard(c(1)) + hubbard(c(2)))
+>>> V = -t * hop(c(1), c(2))
+>>> space = makebasis([c(1), c(2)])
+>>> states = [vc(1, 0, 0, 1), vc(0, 1, 1, 0), vc(1, 1, 0, 0), vc(0, 0, 1, 1)]
+>>> terms = schriefferwolffmatrix(matrixrepresentationvc(H0, states),
+...                               matrixrepresentationvc(V, states), [0, 1], 4)
+>>> print(terms[2])
+Matrix([[-2*t**2/U, 2*t**2/U], [2*t**2/U, -2*t**2/U]])
+>>> print(matrixrepresentationvc(spinspin(c(1), c(2)), states[:2]))
+Matrix([[-1/4, 1/2], [1/2, -1/4]])
+```
+
+The second-order term is the Heisenberg exchange
+$J (\mathbf{S}_1 \cdot \mathbf{S}_2 - \tfrac14)$ with $J = 4t^2/U$; the
+fourth-order term `terms[4]` has the same form with the coefficient
+$-16 t^4/U^3$, in agreement with the expansion of the exact singlet energy
+$(U - \sqrt{U^2 + 16 t^2})/2$. The matrices can be symbolic (with diagonal
+`H0`) or numerical. The indices in `pind` are counted from 0. The operator
+form `schriefferwolff` of SNEG, which works with projectors and operator
+expressions, is not implemented.
+
+## Finite temperature
+
+`thermalaverage(X, H, orbitals, T)` and `lehmann(A, B, H, orbitals, T)`
+diagonalise $H$ numerically in the Fock space of the orbitals (all particle
+numbers; $k_B = 1$). For the Hubbard atom with $\epsilon = -0.5$, $U = 2$
+at $T = 0.5$, the Green's function
+$\langle\langle d_\uparrow; d^\dagger_\uparrow \rangle\rangle_z$ has poles
+at $\epsilon$ and $\epsilon + U$ with the weights
+$1 - \langle n_\downarrow \rangle$ and $\langle n_\downarrow \rangle$:
+
+```python
+>>> H = -0.5 * number(d()) + 2.0 * hubbard(d())
+>>> thermalaverage(number(d(), DO), H, [d()], 0.5)
+0.4342150020384342
+>>> lehmann(d(AN, UP), d(CR, UP), H, [d()], 0.5)
+[(-0.5, 0.5657849979615658), (1.5, 0.4342150020384342)]
+```
+
 ## Conventions
 
 - **Order of operator strings.** Bosons precede fermions; operators that
@@ -222,6 +307,9 @@ The level $k = 0$ is not assigned to either side.
 | `hubbard[sites]` (threads over lists) | `[hubbard(s) for s in sites]` |
 | `{qn, states}` lists | lists of `(qn, states)` tuples |
 | `Simplify[expr]` | `expr.simplify()` |
+| `quickISObasis[ops]` with `nnop[c[i]] = n` | `quickISObasis(ops, [n1, n2, ...])` |
+| `bz /. lrmap[ops]` | `maporbitals(bz, lrmap(ops))` |
+| `op2ndx`, `ndx2op`, index lists in `schriefferwolffmatrix`: counted from 1 | counted from 0 |
 
 Differences in behaviour:
 
@@ -243,10 +331,10 @@ Differences in behaviour:
 The following parts of SNEG are not implemented: `sum` (symbolic sums over
 indices), Majorana, spin and X operators, Grassmann numbers, Dirac kets and
 phonon bases, the `NONE` ordering, `wick` and `dd` (normal-ordered
-products as objects), isospin-adapted bases, left-right symmetry
-transformations, Schrieffer-Wolff transformation, quadratic forms and
-mean-field theory, lattice and momentum-space tools, equations of motion,
-Green's functions and Lindblad equations.
+products as objects), the operator form of the Schrieffer-Wolff
+transformation (`schriefferwolff`), quadratic forms and mean-field theory,
+lattice and momentum-space tools, equations of motion, Green's functions
+from equations of motion, and Lindblad equations.
 
 ## Tests
 
@@ -258,7 +346,7 @@ The tests in `tests/test_analytic.py` check exact identities and known
 results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/cases.json` lists equivalent inputs for both systems and
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2. Of
-the 443 cases, 300 are products, conjugates, commutators and expectation
+the 485 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

@@ -738,6 +738,219 @@
    "py": "komutator(spinz(c(1)), spinplus(c(1))) - spinplus(c(1))"
   },
   {
+   "id": "bas-01",
+   "wl": "basis[c[1]]",
+   "py": "basis(c(1))"
+  },
+  {
+   "id": "bas-02",
+   "wl": "basis[g[]]",
+   "py": "basis(g())"
+  },
+  {
+   "id": "bas-03",
+   "wl": "direct[basis[c[1]], basis[d[]]]",
+   "py": "direct(basis(c(1)), basis(d()))"
+  },
+  {
+   "id": "bas-04",
+   "wl": "makebasis[{c[1], c[2]}]; decomposevc[vc[1,0,0,1] - 2 I vc[0,1,1,0], {(vc[1,0,0,1] + vc[0,1,1,0])/Sqrt[2], (vc[1,0,0,1] - vc[0,1,1,0])/Sqrt[2]}]",
+   "py": "decomposevc(vc(1,0,0,1) - 2*I*vc(0,1,1,0), [(vc(1,0,0,1) + vc(0,1,1,0))/sp.sqrt(2), (vc(1,0,0,1) - vc(0,1,1,0))/sp.sqrt(2)])",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "bas-05",
+   "wl": "decomposeop[nc[c[CR,1,UP], c[CR,2,DO]], {(nc[c[CR,1,UP], c[CR,2,DO]] - nc[c[CR,1,DO], c[CR,2,UP]])/Sqrt[2], nc[c[CR,1,UP], c[CR,1,DO]]}]",
+   "py": "decomposeop(c(CR,1,UP)*c(CR,2,DO), [(c(CR,1,UP)*c(CR,2,DO) - c(CR,1,DO)*c(CR,2,UP))/sp.sqrt(2), c(CR,1,UP)*c(CR,1,DO)])"
+  },
+  {
+   "id": "bas-06",
+   "wl": "makebasis[{c[1], c[2]}]; orthogvc[{vc[1,0,0,0] + vc[0,0,1,0], vc[1,0,0,0], 2 vc[0,0,1,0]}, {vc[1,0,0,0], vc[0,0,1,0]}]",
+   "py": "orthogvc([vc(1,0,0,0) + vc(0,0,1,0), vc(1,0,0,0), 2*vc(0,0,1,0)], [vc(1,0,0,0), vc(0,0,1,0)])",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "bas-07",
+   "wl": "makebasis[{c[1], c[2]}]; orthogvc[{vc[1,0,0,0] + I vc[0,0,1,0], x vc[1,0,0,0] + vc[0,0,1,0]}, {vc[1,0,0,0], vc[0,0,1,0]}]",
+   "py": "orthogvc([vc(1,0,0,0) + I*vc(0,0,1,0), x*vc(1,0,0,0) + vc(0,0,1,0)], [vc(1,0,0,0), vc(0,0,1,0)])",
+   "py_setup": "makebasis([c(1), c(2)])"
+  },
+  {
+   "id": "bas-08",
+   "wl": "orthogop[{c[CR,1,UP] + 2 c[CR,2,UP], c[CR,1,UP]}, {c[CR,1,UP], c[CR,2,UP]}]",
+   "py": "orthogop([c(CR,1,UP) + 2*c(CR,2,UP), c(CR,1,UP)], [c(CR,1,UP), c(CR,2,UP)])"
+  },
+  {
+   "id": "bas-09",
+   "wl": "transformbasis[qszbasisvc[{c[1], c[2]}], hop[c[1], c[2]]]",
+   "py": "transformbasis(qszbasisvc([c(1), c(2)]), hop(c(1), c(2)))"
+  },
+  {
+   "id": "bas-10",
+   "wl": "transformbasis[qsbasisvc[{c[1], c[2]}], number[c[1]]]",
+   "py": "transformbasis(qsbasisvc([c(1), c(2)]), number(c(1)))"
+  },
+  {
+   "id": "bas-11",
+   "wl": "transformQStoIS[qsbasisvc[{c[1], c[2]}], isospinminus[c[1], 0] + isospinminus[c[2], 1]]",
+   "py": "transformQStoIS(qsbasisvc([c(1), c(2)]), isospinminus(c(1), 0) + isospinminus(c(2), 1))"
+  },
+  {
+   "id": "bas-12",
+   "wl": "transformQStoIS[qsbasisvc[{c[1], c[2], c[3]}], isospinminus[c[1], 0] + isospinminus[c[2], 1] + isospinminus[c[3], 0]]",
+   "py": "transformQStoIS(qsbasisvc([c(1), c(2), c(3)]), isospinminus(c(1), 0) + isospinminus(c(2), 1) + isospinminus(c(3), 0))"
+  },
+  {
+   "id": "bas-13",
+   "wl": "transformQStoIS[qszbasisvc[{c[1], c[2]}], isospinminus[c[1], 0] + isospinminus[c[2], 1]]",
+   "py": "transformQStoIS(qszbasisvc([c(1), c(2)]), isospinminus(c(1), 0) + isospinminus(c(2), 1))"
+  },
+  {
+   "id": "bas-14",
+   "wl": "Block[{nnop}, nnop[c[1]] = 0; nnop[c[2]] = 1; quickISObasis[{c[1], c[2]}]]",
+   "py": "quickISObasis([c(1), c(2)], [0, 1])"
+  },
+  {
+   "id": "bas-15",
+   "wl": "Block[{nnop}, nnop[d[]] = 0; quickISObasis[{d[]}]]",
+   "py": "quickISObasis([d()])"
+  },
+  {
+   "id": "bas-16",
+   "wl": "Block[{nnop}, nnop[d[]] = 0; nnop[c[1]] = 1; nnop[c[2]] = 0; quickISOSZbasis[{d[], c[1], c[2]}]]",
+   "py": "quickISOSZbasis([d(), c(1), c(2)], [0, 1, 0])"
+  },
+  {
+   "id": "bas-17",
+   "wl": "Block[{nnop}, nnop[c[1]] = 0; nnop[c[2]] = 1; quickSU2basis[{c[1], c[2]}]]",
+   "py": "quickSU2basis([c(1), c(2)], [0, 1])"
+  },
+  {
+   "id": "bas-18",
+   "wl": "transformtoLR[qsbasis[{c[1], c[2]}], {c[1], c[2]}]",
+   "py": "transformtoLR(qsbasis([c(1), c(2)]), [c(1), c(2)])"
+  },
+  {
+   "id": "bas-19",
+   "wl": "transformtoLR[qsbasis[{c[1], c[2], c[3]}], {c[1], c[2], c[3]}]",
+   "py": "transformtoLR(qsbasis([c(1), c(2), c(3)]), [c(1), c(2), c(3)])"
+  },
+  {
+   "id": "bas-20",
+   "wl": "transformtoLR[qszbasis[{c[1], d[], c[2]}], {c[1], d[], c[2]}]",
+   "py": "transformtoLR(qszbasis([c(1), d(), c(2)]), [c(1), d(), c(2)])"
+  },
+  {
+   "id": "bas-21",
+   "wl": "makeallmatricesbzvc[c[CR, 1, UP], qszbasisvc[{c[1]}]]",
+   "py": "makeallmatricesbzvc(c(CR,1,UP), qszbasisvc([c(1)]))"
+  },
+  {
+   "id": "bas-22",
+   "wl": "makeallmatricesbzvc[t hop[c[1], c[2], UP] + z spinplus[c[1]], qszbasisvc[{c[1], c[2]}]]",
+   "py": "makeallmatricesbzvc(t*hop(c(1), c(2), UP) + z*spinplus(c(1)), qszbasisvc([c(1), c(2)]))"
+  },
+  {
+   "id": "bas-23",
+   "wl": "makeallmatricesbzop[isospinplus[c[1], 0], qsbasis[{c[1]}]]",
+   "py": "makeallmatricesbzop(isospinplus(c(1), 0), qsbasis([c(1)]))"
+  },
+  {
+   "id": "bas-24",
+   "wl": "makematricesbzop[HH, transformtoLR[qsbasis[{c[1], c[2]}], {c[1], c[2]}]]",
+   "py": "makematricesbzop(HH, transformtoLR(qsbasis([c(1), c(2)]), [c(1), c(2)]))"
+  },
+  {
+   "id": "ops-60",
+   "wl": "matrixhop[{{1, I}, {0, 2}}, c[1], c[2]]",
+   "py": "matrixhop([[1, I], [0, 2]], c(1), c(2))"
+  },
+  {
+   "id": "ops-61",
+   "wl": "matrixhop[{{x, z}, {w, y}}, c[1], d[]]",
+   "py": "matrixhop([[x, z], [w, y]], c(1), d())"
+  },
+  {
+   "id": "ops-62",
+   "wl": "matrixhop[{{t, 0}, {0, t}}, c[1], c[2]] - t hop[c[1], c[2]]",
+   "py": "matrixhop([[t, 0], [0, t]], c(1), c(2)) - t*hop(c(1), c(2))"
+  },
+  {
+   "id": "ops-63",
+   "wl": "matrixhop[{{0, 1}, {-1, 0}}, c[1], c[1]]",
+   "py": "matrixhop([[0, 1], [-1, 0]], c(1), c(1))"
+  },
+  {
+   "id": "ops-64",
+   "wl": "invertspin[nc[c[CR, 1, UP], c[AN, 2, DO]]]",
+   "py": "invertspin(c(CR,1,UP)*c(AN,2,DO))"
+  },
+  {
+   "id": "ops-65",
+   "wl": "invertspin[nc[c[CR, 1, UP], c[CR, 1, DO]]]",
+   "py": "invertspin(c(CR,1,UP)*c(CR,1,DO))"
+  },
+  {
+   "id": "ops-66",
+   "wl": "spinspinsymmetric[{c[1], c[2], c[3]}]",
+   "py": "spinspinsymmetric([c(1), c(2), c(3)])"
+  },
+  {
+   "id": "ops-67",
+   "wl": "mcross[spinxyz[c[1]], spinxyz[c[2]]]",
+   "py": "mcross(spinxyz(c(1)), spinxyz(c(2)))"
+  },
+  {
+   "id": "ops-68",
+   "wl": "mcross[spinxyz[c[1]], spinxyz[c[1]]] - I spinxyz[c[1]]",
+   "py": "[u - I*v for u, v in zip(mcross(spinxyz(c(1)), spinxyz(c(1))), spinxyz(c(1)))]"
+  },
+  {
+   "id": "ed-01",
+   "wl": "schriefferwolffmatrix[DiagonalMatrix[{0, 0, U, U}], {{0, 0, -t, -t}, {0, 0, t, t}, {-t, t, 0, 0}, {-t, t, 0, 0}}, {1, 2}, 4]",
+   "py": "schriefferwolffmatrix(sp.diag(0, 0, U, U), [[0, 0, -t, -t], [0, 0, t, t], [-t, t, 0, 0], [-t, t, 0, 0]], [0, 1], 4)"
+  },
+  {
+   "id": "ed-02",
+   "wl": "schriefferwolffmatrix[DiagonalMatrix[{0, eps, U}], {{x, t, z}, {t, 0, y}, {Conjugate[z], y, 0}}, {1}, 3]",
+   "py": "schriefferwolffmatrix(sp.diag(0, eps, U), [[x, t, z], [t, 0, y], [sp.conjugate(z), y, 0]], [0], 3)"
+  },
+  {
+   "id": "ed-03",
+   "wl": "schriefferwolffmatrix[DiagonalMatrix[{0, U}], {{0, t}, {t, 0}}, {1}, 3, \"Generator\" -> True]",
+   "py": "list(schriefferwolffmatrix(sp.diag(0, U), [[0, t], [t, 0]], [0], 3, generator=True))"
+  },
+  {
+   "id": "ed-04",
+   "wl": "thermalaverage[number[d[], UP], -1/2 number[d[]] + 2 hubbard[d[]], {d[]}, 1/2]",
+   "py": "thermalaverage(number(d(), UP), -Rational(1,2)*number(d()) + 2*hubbard(d()), [d()], 0.5)"
+  },
+  {
+   "id": "ed-05",
+   "wl": "thermalaverage[hubbard[c[1]], -hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - 2 number[c[2]], {c[1], c[2]}, 0]",
+   "py": "thermalaverage(hubbard(c(1)), -hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - 2*number(c(2)), [c(1), c(2)], 0)"
+  },
+  {
+   "id": "ed-06",
+   "wl": "thermalaverage[spinspin[c[1], c[2]], -hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - 2 number[c[2]], {c[1], c[2]}, 3/10]",
+   "py": "thermalaverage(spinspin(c(1), c(2)), -hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - 2*number(c(2)), [c(1), c(2)], 0.3)"
+  },
+  {
+   "id": "ed-07",
+   "wl": "lehmann[d[AN, UP], d[CR, UP], -1/2 number[d[]] + 2 hubbard[d[]], {d[]}, 1/2]",
+   "py": "lehmann(d(AN,UP), d(CR,UP), -Rational(1,2)*number(d()) + 2*hubbard(d()), [d()], 0.5)"
+  },
+  {
+   "id": "ed-08",
+   "wl": "lehmann[c[AN, 1, UP], c[CR, 1, UP], -hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - 2 number[c[2]], {c[1], c[2]}, 0]",
+   "py": "lehmann(c(AN,1,UP), c(CR,1,UP), -hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - 2*number(c(2)), [c(1), c(2)], 0)"
+  },
+  {
+   "id": "ed-09",
+   "wl": "lehmann[spinz[c[1]], spinz[c[2]], -hop[c[1], c[2]] + 4 hubbard[c[1]] + 4 hubbard[c[2]] - 2 number[c[1]] - 2 number[c[2]], {c[1], c[2]}, 1/5]",
+   "py": "lehmann(spinz(c(1)), spinz(c(2)), -hop(c(1), c(2)) + 4*hubbard(c(1)) + 4*hubbard(c(2)) - 2*number(c(1)) - 2*number(c(2)), [c(1), c(2)], 0.2)"
+  },
+  {
    "id": "rnd-001",
    "wl": "nc[cs[CR, -2, DO], cs[CR, k1, UP]]",
    "py": "nc(cs(CR, -2, DO), cs(CR, k1, UP))"

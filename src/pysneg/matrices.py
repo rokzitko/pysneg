@@ -13,6 +13,7 @@ from .vev import vev
 __all__ = [
     "matrixrepresentationvc", "matrixrepresentationvcsparse",
     "matrixrepresentationop", "makematricesbzvc", "makematricesbzop",
+    "matrixrepresentationvcfast", "makeallmatricesbzvc", "makeallmatricesbzop",
 ]
 
 
@@ -116,3 +117,30 @@ def makematricesbzop(op, basis):
     """As :func:`makematricesbzvc`, for a basis in operator form."""
     return [(qn, matrixrepresentationop(op, vecs).applyfunc(sp.simplify))
             for qn, vecs in basis]
+
+
+#: SNEG has a separate faster routine; here the two are the same function.
+matrixrepresentationvcfast = matrixrepresentationvc
+
+
+def _allpairs(op, basis, rep):
+    out = []
+    for qn1, vecs1 in basis:
+        for qn2, vecs2 in basis:
+            m = rep(op, vecs1, vecs2).applyfunc(sp.simplify)
+            if not m.is_zero_matrix:
+                out.append(((qn1, qn2), m))
+    return out
+
+
+def makeallmatricesbzvc(op, basis):
+    """Matrices of an operator between all pairs of subspaces of a basis:
+    a list of pairs ``((qn1, qn2), matrix)`` with the elements
+    <qn1, i| op |qn2, j>. Pairs with a vanishing matrix are omitted. Use it
+    for operators that change the quantum numbers."""
+    return _allpairs(op, basis, matrixrepresentationvc)
+
+
+def makeallmatricesbzop(op, basis):
+    """As :func:`makeallmatricesbzvc`, for a basis in operator form."""
+    return _allpairs(op, basis, matrixrepresentationop)

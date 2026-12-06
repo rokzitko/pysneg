@@ -44,6 +44,9 @@ def scalar(text, ns):
 
 def zero(e):
     e = sp.sympify(e)
+    if e.is_number and e.has(sp.Float):
+        # Results of numerical linear algebra agree to rounding errors.
+        return abs(complex(e)) < 1e-9
     if e == 0 or sp.simplify(e) == 0:
         return True
     return SimplifyKD(e) == 0
