@@ -55,6 +55,11 @@ def thermalaverage(x, h, orbitals, temperature, subs=None, tol=1e-10):
     The average is linear in ``x``: if the coefficients of ``x`` are not
     numbers, the result is the corresponding combination of the averages of
     its operator strings, a SymPy expression.
+
+    >>> c = snegfermionoperators("c")
+    >>> H = -1.0 * number(c()) + 2.0 * hubbard(c())
+    >>> round(thermalaverage(number(c()), H, [c()], 0.5), 6)
+    1.0
     """
     import numpy as np
     vals, vecs = _eigen(h, orbitals, subs)
@@ -92,10 +97,16 @@ def lehmann(a, b, h, orbitals, temperature, subs=None, tol=1e-9):
     :math:`\\omega = E_n - E_m` with the weights
     :math:`\\langle m|A|n\\rangle \\langle n|B|m\\rangle (\\rho_m \\pm \\rho_n)`.
     The upper sign (anticommutator Green's function) applies if A is odd in
-    the fermion operators, the lower sign (commutator) if it is even. Poles
-    closer than ``tol`` are merged. Returns a list of pairs (omega, w),
+    the fermion operators, the lower sign (commutator) if it is even.
+    Transitions with a weight below ``tol`` are omitted, and poles closer
+    than ``tol`` are merged. Returns a list of pairs (omega, w),
     sorted by omega. For ``A = c``, ``B = c^dagger`` the weights are the
     spectral weights, which add up to 1.
+
+    >>> c = snegfermionoperators("c")
+    >>> H = -0.5 * number(c()) + 2.0 * hubbard(c())
+    >>> lehmann(c(AN, UP), c(CR, UP), H, [c()], 0.5)
+    [(-0.5, 0.5657849979615658), (1.5, 0.4342150020384342)]
     """
     import numpy as np
     odd = _fermion_parity(a)

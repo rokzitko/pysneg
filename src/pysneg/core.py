@@ -1683,15 +1683,36 @@ def _declare(args, make):
 
 
 def snegfermionoperators(*names, spin=sp.Rational(1, 2), ordering=EMPTY):
-    """``c, d = snegfermionoperators("c", "d")`` declares fermionic families."""
+    """``c, d = snegfermionoperators("c", "d")`` declares fermionic families.
+
+    >>> c, d = snegfermionoperators("c d")
+    >>> c(AN, 1, UP) * c(CR, 1, UP)
+    1 - c(CR, 1, UP)*c(AN, 1, UP)
+    >>> c(CR, 1, UP) * d(CR, 1, UP) + d(CR, 1, UP) * c(CR, 1, UP)
+    0
+    """
     return _declare(names, lambda n: fermion(n, spin=spin, ordering=ordering))
 
 
 def snegspinlessfermionoperators(*names, ordering=EMPTY):
+    """``f, g = snegspinlessfermionoperators("f g")`` declares families of
+    spinless fermions ``f(CR|AN, j...)``; see :func:`spinless_fermion`.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> antikomutator(f(AN, 1), f(CR, 1)), number(f(1))
+    (1, f(CR, 1)*f(AN, 1))
+    """
     return _declare(names, lambda n: spinless_fermion(n, ordering=ordering))
 
 
 def snegbosonoperators(*names, ordering=EMPTY):
+    """``a, b = snegbosonoperators("a b")`` declares families of bosonic
+    operators ``a(CR|AN, j...)``; see :func:`boson`.
+
+    >>> a = snegbosonoperators("a")
+    >>> komutator(a(AN), a(CR)), a(AN) * a(CR)
+    (1, 1 + a(CR)*a(AN))
+    """
     return _declare(names, lambda n: boson(n, ordering=ordering))
 
 
@@ -1733,8 +1754,8 @@ def grassmanQ(x):
 _EXP = Species("exp", EXP)
 _VAC = Species("VACUUM", VAC)
 
-#: Placeholder for the reference state |0> in operator products;
-#: ``conj(VACUUM)`` is <0|.
+#: Placeholder for the reference state ``|0>`` in operator products;
+#: ``conj(VACUUM)`` is ``<0|``.
 VACUUM = Expr._raw({(Op(_VAC, 0, ()),): S.One})
 
 
@@ -1859,12 +1880,24 @@ def withordering(x, ordering=EMPTY):
 
 
 def snegmajoranaoperators(*names):
+    """``g = snegmajoranaoperators("g")`` declares families of Majorana
+    fermions ``g(j...)``; see :func:`majorana`.
+
+    >>> g = snegmajoranaoperators("g")
+    >>> g(1) * g(1), g(2) * g(1), conj(g(1))
+    (1/2, -g(1)*g(2), g(1))
+    """
     return _declare(names, majorana)
 
 
 def snegspinoperators(*names, size=None):
     """``S, T = snegspinoperators("S T", size=1)`` declares spin operators;
-    see :func:`spinoperator`."""
+    see :func:`spinoperator`.
+
+    >>> S = snegspinoperators("S", size=Rational(1, 2))
+    >>> S(1, SPININDEXx) * S(1, SPININDEXy), komutator(S(1, SPININDEXz), S(2, SPININDEXz))
+    (I/2*S(1, SPININDEXz), 0)
+    """
     return _declare(names, lambda n: spinoperator(n, size=size))
 
 
@@ -1892,19 +1925,43 @@ def snegxoperators(name, states="HubbardAtom", parities=None):
 
 
 def snegrealconstants(*names):
-    """Real scalar parameters (SymPy symbols with ``real=True``)."""
+    """Real scalar parameters (SymPy symbols with ``real=True``).
+
+    >>> t, U = snegrealconstants("t U")
+    >>> conj(sp.I * t * U)
+    -I*U*t
+    """
     return _declare(names, lambda n: sp.Symbol(n, real=True))
 
 
 def snegpositiveconstants(*names):
+    """Positive scalar parameters (SymPy symbols with ``positive=True``).
+
+    >>> Delta = snegpositiveconstants("Delta")
+    >>> sp.sqrt(Delta**2)
+    Delta
+    """
     return _declare(names, lambda n: sp.Symbol(n, positive=True))
 
 
 def snegintegerconstants(*names):
+    """Integer scalar parameters (SymPy symbols with ``integer=True``).
+
+    >>> n = snegintegerconstants("n")
+    >>> sp.exp(2 * sp.pi * sp.I * n)
+    1
+    """
     return _declare(names, lambda n: sp.Symbol(n, integer=True))
 
 
 def snegcomplexconstants(*names):
+    """Complex scalar parameters (SymPy symbols without assumptions).
+
+    >>> c = snegfermionoperators("c")
+    >>> z = snegcomplexconstants("z")
+    >>> conj(z * c(CR, 1, UP))
+    conjugate(z)*c(AN, 1, UP)
+    """
     return _declare(names, lambda n: sp.Symbol(n))
 
 
@@ -1922,7 +1979,13 @@ def snegspincomponentindexes(*names):
 
 
 def snegfreeindexes(*names):
-    """Symbolic operator indices (real SymPy symbols), e.g. momenta."""
+    """Symbolic operator indices (real SymPy symbols), e.g. momenta.
+
+    >>> c = snegfermionoperators("c")
+    >>> k, q = snegfreeindexes("k q")
+    >>> c(AN, k, UP) * c(CR, q, UP)
+    KroneckerDelta(k, q) - c(CR, q, UP)*c(AN, k, UP)
+    """
     return _declare(names, lambda n: sp.Symbol(n, real=True))
 
 
@@ -1933,6 +1996,10 @@ def nc(*args):
 
     If the last argument is a Fock-space vector, the operators are applied
     to it.
+
+    >>> c = snegfermionoperators("c")
+    >>> nc(c(AN, 1, UP), c(CR, 1, UP)) == c(AN, 1, UP) * c(CR, 1, UP)
+    True
     """
     from .fock import State, ap
     if args and isinstance(args[-1], State):
@@ -1944,7 +2011,12 @@ def nc(*args):
 
 
 def conj(x):
-    """Hermitian conjugate of an operator expression, a scalar or a vector."""
+    """Hermitian conjugate of an operator expression, a scalar or a vector.
+
+    >>> c = snegfermionoperators("c")
+    >>> conj(sp.I * c(CR, 1, UP) * c(AN, 2, DO))
+    -I*c(CR, 2, DO)*c(AN, 1, UP)
+    """
     from .fock import State
     if isinstance(x, (Expr, State)):
         return x.conj()
@@ -1954,7 +2026,12 @@ def conj(x):
 
 
 def pow(a, n):
-    """Integer power of an operator expression, ``pow(a, 2) == a*a``."""
+    """Integer power of an operator expression, ``pow(a, 2) == a*a``.
+
+    >>> c = snegfermionoperators("c")
+    >>> pow(number(c(1)), 2) == number(c(1)) + 2 * hubbard(c(1))
+    True
+    """
     return as_expr(a) ** n
 
 
@@ -2031,6 +2108,10 @@ def komutator(a, b):
     not reordered automatically. If such operators occur, the commutator is
     built from the commutators of the single operators,
     :math:`[S^a_i, S^b_j] = i \\delta_{ij} \\sum_c \\varepsilon_{abc} S^c_i`.
+
+    >>> c = snegfermionoperators("c")
+    >>> komutator(number(c(1)), c(CR, 1, UP))
+    c(CR, 1, UP)
     """
     a, b = as_expr(a), as_expr(b)
     if _symbolic_spins(a) or _symbolic_spins(b):
@@ -2039,7 +2120,12 @@ def komutator(a, b):
 
 
 def antikomutator(a, b):
-    """Anticommutator {a, b} = a b + b a."""
+    """Anticommutator {a, b} = a b + b a.
+
+    >>> c = snegfermionoperators("c")
+    >>> antikomutator(c(AN, 1, UP), c(CR, 1, UP)), antikomutator(c(AN, 1, UP), c(CR, 2, UP))
+    (1, 0)
+    """
     a, b = as_expr(a), as_expr(b)
     return a * b + b * a
 
@@ -2134,6 +2220,10 @@ def zeroonvac(x):
     boson operator annihilates the reference state. For canonically ordered
     products this finds all such terms; products of operators without
     automatic ordering (``ordering=NONE``) can keep terms that vanish.
+
+    >>> c = snegfermionoperators("c")
+    >>> zeroonvac(c(CR, 1, UP) + number(c(1)) + c(AN, 1, UP) * c(CR, 1, UP))
+    1 + c(CR, 1, UP)
     """
     x = as_expr(x)
     return Expr._raw({s: c for s, c in x.terms.items()

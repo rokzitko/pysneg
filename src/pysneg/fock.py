@@ -109,6 +109,11 @@ def makebasis(*orbitals):
     ``makebasis([c(1), c(2)])`` or ``makebasis(c(1), c(2))``. The current
     space is used by :func:`vc` and :func:`vacuum` when no space is given.
     The basis generators call it automatically.
+
+    >>> c = snegfermionoperators("c")
+    >>> space = makebasis([c(1)])
+    >>> ap(c(CR, 1, DO), vacuum()), ap(c(CR, 1, UP) * c(CR, 1, DO), vacuum())
+    (vc(0, 1), vc(1, 1))
     """
     global _current
     if len(orbitals) == 1 and isinstance(orbitals[0], (list, tuple)):
@@ -353,7 +358,13 @@ def _single_ket(x):
 def vc(*occ, space=None):
     """Basis vector with the given occupation numbers, ``vc(1, 0, 0, 1)``.
     A ket can be given after the occupation numbers,
-    ``vc(1, 0, ket(Rational(1, 2)))``."""
+    ``vc(1, 0, ket(Rational(1, 2)))``.
+
+    >>> c = snegfermionoperators("c")
+    >>> space = makebasis([c(1), c(2)])
+    >>> vc(1, 0, 0, 1) - vc(0, 1, 1, 0)
+    -vc(0, 1, 1, 0) + vc(1, 0, 0, 1)
+    """
     space = current_space() if space is None else space
     if len(occ) == 1 and isinstance(occ[0], (list, tuple)):
         occ = tuple(occ[0])
@@ -433,7 +444,13 @@ def _apply_compiled(compiled, terms):
 
 def ap(op, state):
     """Apply an operator expression to a vector. ``ap(op, VACUUM)`` applies
-    it to the zero-particle state ``vacuum()``."""
+    it to the zero-particle state ``vacuum()``.
+
+    >>> c = snegfermionoperators("c")
+    >>> space = makebasis([c(1)])
+    >>> ap(number(c(1)), vc(1, 1)), ap(spinminus(c(1)), vc(1, 0)), ap(c(CR, 1, UP), vc(1, 0))
+    (2*vc(1, 1), vc(0, 1), 0)
+    """
     if isinstance(state, Expr) and state == VACUUM:
         state = vacuum()
     if not isinstance(state, State):
@@ -442,7 +459,15 @@ def ap(op, state):
 
 
 def vc2ops(state):
-    """The operator expression O with O|0> = state (creation operators only)."""
+    """The operator expression O with ``O|0> = state`` (creation operators only).
+
+    >>> c = snegfermionoperators("c")
+    >>> space = makebasis([c(1)])
+    >>> vc2ops(vc(1, 1))
+    -c(CR, 1, DO)*c(CR, 1, UP)
+    >>> ops2vc(c(CR, 1, DO))
+    vc(0, 1)
+    """
     if isinstance(state, (list, tuple)):
         return type(state)(vc2ops(s) for s in state)
     if not isinstance(state, State):
@@ -464,7 +489,13 @@ def ops2vc(op, vac=None):
 
 
 def scalarproductvc(a, b):
-    """Scalar product <a|b>; conjugate-linear in a, linear in b."""
+    """Scalar product <a|b>; conjugate-linear in a, linear in b.
+
+    >>> c = snegfermionoperators("c")
+    >>> space = makebasis([c(1)])
+    >>> scalarproductvc(vc(1, 0), 2 * vc(1, 0) + vc(0, 1))
+    2
+    """
     a._check(b)
     if a.has_kets or b.has_kets:
         # kets with symbolic entries are not orthogonal in general
@@ -486,7 +517,7 @@ scalarproduct = scalarproductvc
 
 
 def braketvc(a, op, b):
-    """Matrix element <a| op |b>."""
+    """Matrix element ``<a| op |b>``."""
     return scalarproductvc(a, ap(op, b))
 
 
@@ -494,7 +525,7 @@ braket = braketvc
 
 
 def expvvc(op, a):
-    """Expectation value <a| op |a>."""
+    """Expectation value ``<a| op |a>``."""
     return braketvc(a, op, a)
 
 
@@ -519,6 +550,12 @@ def mergebasis(pairs):
 
 
 def dropemptysubspaces(basis):
+    """Remove the subspaces without vectors from a basis, a list of pairs
+    ``(quantum numbers, vectors)``.
+
+    >>> dropemptysubspaces([((0,), []), ((1,), [1, 2])])
+    [((1,), [1, 2])]
+    """
     return [(qn, vecs) for qn, vecs in basis if vecs]
 
 
@@ -542,13 +579,23 @@ def _all_vectors(space):
 
 
 def nonebasisvc(orbitals):
-    """Basis without symmetries: one subspace with all 2^n basis vectors."""
+    """Basis without symmetries: one subspace with all 2^n basis vectors.
+
+    >>> c = snegfermionoperators("c")
+    >>> nonebasisvc([c(1)])
+    [((), [vc(0, 0), vc(0, 1), vc(1, 0), vc(1, 1)])]
+    """
     space = makebasis(orbitals)
     return [((), _all_vectors(space))]
 
 
 def qbasisvc(orbitals):
-    """Basis with good charge Q = N - n/2 (n is the number of modes)."""
+    """Basis with good charge Q = N - n/2 (n is the number of modes).
+
+    >>> c = snegfermionoperators("c")
+    >>> [(qn, len(states)) for qn, states in qbasisvc([c(1), c(2)])]
+    [((-2,), 1), ((-1,), 4), ((0,), 6), ((1,), 4), ((2,), 1)]
+    """
     space = makebasis(orbitals)
     n = space.n
     return mergebasis([((Rational(m.bit_count() * 2 - n, 2),), [State(space, {m: S.One})])
@@ -574,6 +621,10 @@ def qszbasisvc(orbitals, spin=None):
     orbitals in SNEG (the vectors of a subspace are ordered by the occupation
     pattern of the spin-up modes, then of the spin-down modes); without the
     second argument the vectors are in lexicographic order.
+
+    >>> c = snegfermionoperators("c")
+    >>> qszbasisvc([c(1)])
+    [((-1, 0), [vc(0, 0)]), ((0, -1/2), [vc(0, 1)]), ((0, 1/2), [vc(1, 0)]), ((1, 0), [vc(1, 1)])]
     """
     space = makebasis(orbitals)
     n = space.n
@@ -620,7 +671,7 @@ def _spindownvc1(state):
 
 
 def spindownvc(state):
-    """Normalised S^- |state> for a basis of spin-1/2 orbitals (0 if it vanishes)."""
+    """Normalised ``S^- |state>`` for a basis of spin-1/2 orbitals (0 if it vanishes)."""
     b = _spindownvc1(state)
     return b if b.is_zero else b / normvc(b)
 
@@ -637,17 +688,23 @@ def _require_spin_half(orbitals, what):
 def qsbasisvc(orbitals):
     """Basis with good charge Q and total spin S; highest-weight states S_z = S.
 
-    The orbitals are added one at a time. A state |Q, S> of the orbitals
+    The orbitals are added one at a time. A state ``|Q, S>`` of the orbitals
     already included gives, with the operators :math:`a^\\dagger_\\uparrow`,
     :math:`a^\\dagger_\\downarrow` of the new orbital,
 
-    * |Q-1, S>   = |Q, S>,
-    * |Q+1, S>   = a†↓ a†↑ |Q, S>,
-    * |Q, S+1/2> = a†↑ |Q, S>,
-    * |Q, S-1/2> = sqrt(2S/(2S+1)) a†↓ |Q, S> - sqrt(1/(2S+1)) a†↑ S^-|Q, S>/||S^-|Q, S>||
+    * ``|Q-1, S>   = |Q, S>``,
+    * ``|Q+1, S>   = a†↓ a†↑ |Q, S>``,
+    * ``|Q, S+1/2> = a†↑ |Q, S>``,
+    * ``|Q, S-1/2> = sqrt(2S/(2S+1)) a†↓ |Q, S> - sqrt(1/(2S+1)) a†↑ S^-|Q, S>/||S^-|Q, S>||``
       (for S >= 1/2),
 
     cf. Krishna-murthy, Wilkins and Wilson, Phys. Rev. B 21, 1003 (1980).
+
+    >>> c = snegfermionoperators("c")
+    >>> [(qn, len(states)) for qn, states in qsbasisvc([c(1), c(2)])]
+    [((-2, 0), 1), ((-1, 1/2), 2), ((0, 0), 3), ((0, 1), 1), ((1, 1/2), 2), ((2, 0), 1)]
+    >>> dict(qsbasisvc([c(1), c(2)]))[(0, 0)]
+    [-vc(0, 0, 1, 1), sqrt(2)/2*vc(0, 1, 1, 0) - sqrt(2)/2*vc(1, 0, 0, 1), -vc(1, 1, 0, 0)]
     """
     orbitals = _require_spin_half(orbitals, "qsbasisvc")
     space = makebasis(orbitals)
@@ -693,24 +750,50 @@ def szbasisvc(orbitals):
 
 
 def nonebasis(orbitals):
+    """Basis without symmetries, as :func:`nonebasisvc`, with the states written
+    as products of creation operators that act on the reference state."""
     return bzvc2bzop(nonebasisvc(orbitals))
 
 
 def qbasis(orbitals):
+    """Basis with good charge Q, as :func:`qbasisvc`, with the states written
+    as products of creation operators that act on the reference state."""
     return bzvc2bzop(qbasisvc(orbitals))
 
 
 def qszbasis(orbitals, spin=None):
+    """Basis with good charge Q and spin projection S_z, as :func:`qszbasisvc`,
+    with the states written as products of creation operators that act on
+    the reference state.
+
+    >>> c = snegfermionoperators("c")
+    >>> qszbasis([c(1)])
+    [((-1, 0), [1]), ((0, -1/2), [c(CR, 1, DO)]), ((0, 1/2), [c(CR, 1, UP)]), ((1, 0), [-c(CR, 1, DO)*c(CR, 1, UP)])]
+    """
     return bzvc2bzop(qszbasisvc(orbitals, spin))
 
 
 def qsbasis(orbitals):
+    """Basis with good charge Q and total spin S, as :func:`qsbasisvc`, with
+    the states written as products of creation operators that act on the
+    reference state.
+
+    >>> c = snegfermionoperators("c")
+    >>> dict(qsbasis([c(1), c(2)]))[(0, 1)]
+    [-c(CR, 1, UP)*c(CR, 2, UP)]
+    """
     return bzvc2bzop(qsbasisvc(orbitals))
 
 
 def sbasis(orbitals):
+    """Basis with good total spin S, as :func:`sbasisvc`, with the states
+    written as products of creation operators that act on the reference
+    state."""
     return bzvc2bzop(sbasisvc(orbitals))
 
 
 def szbasis(orbitals):
+    """Basis with good spin projection S_z, as :func:`szbasisvc`, with the
+    states written as products of creation operators that act on the
+    reference state."""
     return bzvc2bzop(szbasisvc(orbitals))

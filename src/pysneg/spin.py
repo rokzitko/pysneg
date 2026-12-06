@@ -165,6 +165,12 @@ def spincomponents(expr, basis="ZPM"):
     :func:`~pysneg.core.snegspincomponentindexes` are written out as the
     three terms x, y, z; other summation indices and free symbolic
     components are kept.
+
+    >>> S = snegspinoperators("S")
+    >>> spincomponents(S(1, SPININDEXx), "ZPM")
+    1/2*S(1, SPININDEXp) + 1/2*S(1, SPININDEXm)
+    >>> spincomponents(S(1, SPININDEXp) * S(2, SPININDEXm), "XYZ")
+    S(1, SPININDEXx)*S(2, SPININDEXx) - I*S(1, SPININDEXx)*S(2, SPININDEXy) + I*S(1, SPININDEXy)*S(2, SPININDEXx) + S(1, SPININDEXy)*S(2, SPININDEXy)
     """
     if basis not in ("ZPM", "XYZ"):
         raise ValueError('the component set must be "ZPM" or "XYZ"')
@@ -200,6 +206,10 @@ def spinclustermatrices(h, sites, blocks=True, sparse=False):
     ``((Sz,), matrix)`` for the subspaces of the total :math:`S^z`;
     otherwise the full matrix is returned. The matrices are SymPy matrices
     (sparse ones with ``sparse=True``).
+
+    >>> S = snegspinoperators("S", size=Rational(1, 2))
+    >>> [(qn, sorted(m.eigenvals())) for qn, m in spinclustermatrices(spinspin(S(1), S(2)), [S(1), S(2)])]
+    [((-1,), [1/4]), ((0,), [-3/4, 1/4]), ((1,), [1/4])]
     """
     sites = [_spinsite(x, "spinclustermatrices") for x in sites]
     for x in sites:
@@ -263,6 +273,13 @@ def jordanwigner(expr, family, f, sites):
 
     for the sites with the index tuples ``sites`` (in this order); ``f`` is
     a family of spinless fermions.
+
+    >>> S = snegspinoperators("S", size=Rational(1, 2))
+    >>> f = snegspinlessfermionoperators("f")
+    >>> jordanwigner(S(1, SPININDEXz), S, f, [(1,), (2,)])
+    -1/2 + f(CR, 1)*f(AN, 1)
+    >>> jordanwigner(S(1, SPININDEXp) * S(2, SPININDEXm), S, f, [(1,), (2,)])
+    f(CR, 1)*f(AN, 2)
     """
     _spinfamily(family, "jordanwigner")
     if family.size != _HALF:
@@ -446,7 +463,12 @@ def stevens(k, q, site):
     """Stevens operator :math:`O_k^q` (normalisation of Abragam and
     Bleaney) of the spin ``site``, e.g. :math:`O_2^0 = 3 (S^z)^2 - s(s+1)`
     and :math:`O_2^2 = (S^x)^2 - (S^y)^2`. The spin family needs a declared
-    size; the operators vanish for k > 2s."""
+    size; the operators vanish for k > 2s.
+
+    >>> T = snegspinoperators("T", size=1)
+    >>> stevens(2, 0, T(1))
+    -2 + 3*T(1, SPININDEXz)*T(1, SPININDEXz)
+    """
     site = _spinsite(site, "stevens")
     if k < 0 or abs(q) > k:
         raise ValueError("the rank must satisfy k >= 0 and -k <= q <= k")
@@ -506,7 +528,12 @@ def xoperator(orbital, a, b):
     """The X-operator :math:`|a\\rangle\\langle b|` of the Hubbard atom in
     terms of the fermion operators of an orbital. The states are ``"0"``,
     ``"UP"`` :math:`= c^\\dagger_\\uparrow|0\\rangle`, ``"DO"`` and ``"2"``
-    :math:`= c^\\dagger_\\uparrow c^\\dagger_\\downarrow|0\\rangle`."""
+    :math:`= c^\\dagger_\\uparrow c^\\dagger_\\downarrow|0\\rangle`.
+
+    >>> c = snegfermionoperators("c")
+    >>> xoperator(c(1), "UP", "0"), xoperator(c(1), "2", "2") == hubbard(c(1))
+    (c(CR, 1, UP) + c(CR, 1, DO)*c(CR, 1, UP)*c(AN, 1, DO), True)
+    """
     orb = _orbital(orbital)
     _halffermion(orb.species, "xoperator")
     for x in (a, b):

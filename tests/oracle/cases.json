@@ -4478,6 +4478,16 @@
    "id": "su-06",
    "wl": "{Length[sum2list[Expand[HH]]], Total[sum2list[Expand[HH]]], Length[sum2list[x]], Length[sum2list[number[c[1], UP]]], Total[sum2list[sum[number[c[k]], {k}] + x number[c[1]]]]}",
    "py": "[len(sum2list(HH)), sum(sum2list(HH), Expr(0)), len(sum2list(x)), len(sum2list(number(c(1), UP))), sum(sum2list(sum(number(c(k)), k) + x*number(c(1))), Expr(0))]"
+  },
+  {
+   "id": "kd-step-01",
+   "wl": "{SimplifyKD[KroneckerDelta[k, q] (UnitStep[k] - UnitStep[q])], SimplifyKD[KroneckerDelta[k, q] UnitStep[-q] - KroneckerDelta[k, q] UnitStep[-k]], SimplifyKD[KroneckerDelta[k, -q] (UnitStep[k] - UnitStep[-q])], SimplifyKD[KroneckerDelta[k, q] UnitStep[k] UnitStep[-q]], FullSimplifyKD[KroneckerDelta[k, q] (UnitStep[k] - UnitStep[q]) + x KroneckerDelta[k1, k2] (UnitStep[-k1] - UnitStep[-k2])]}",
+   "py": "[SimplifyKD(sp.KroneckerDelta(k, q)*(sp.Heaviside(k) - sp.Heaviside(q))), SimplifyKD(sp.KroneckerDelta(k, q)*sp.Heaviside(-q) - sp.KroneckerDelta(k, q)*sp.Heaviside(-k)), SimplifyKD(sp.KroneckerDelta(k, -q)*(sp.Heaviside(k) - sp.Heaviside(-q))), SimplifyKD(sp.KroneckerDelta(k, q)*sp.Heaviside(k)*sp.Heaviside(-q)), FullSimplifyKD(sp.KroneckerDelta(k, q)*(sp.Heaviside(k) - sp.Heaviside(q)) + x*sp.KroneckerDelta(k1, k2)*(sp.Heaviside(-k1) - sp.Heaviside(-k2)))]"
+  },
+  {
+   "id": "kd-step-02",
+   "wl": "{SimplifyKD[KroneckerDelta[k, q] UnitStep[k] UnitStep[q]], SimplifyKD[KroneckerDelta[k, q] (UnitStep[k] + UnitStep[-q])], SimplifyKD[vevwick[nc[cs[AN, k, UP], cs[CR, q, UP]]]], SimplifyKD[vevwick[nc[cs[CR, k1, UP], cs[AN, k2, UP], cs[CR, k3, UP], cs[AN, k4, UP]]]]}",
+   "py": "[SimplifyKD(sp.KroneckerDelta(k, q)*sp.Heaviside(k)*sp.Heaviside(q)), SimplifyKD(sp.KroneckerDelta(k, q)*(sp.Heaviside(k) + sp.Heaviside(-q))), SimplifyKD(vevwick(cs(AN,k,UP)*cs(CR,q,UP))), SimplifyKD(vevwick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,UP)*cs(AN,k4,UP)))]"
   }
  ]
 }

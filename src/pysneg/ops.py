@@ -98,6 +98,12 @@ def number(x, sigma=None):
     ``number(c(j), sigma)`` is :math:`c^\\dagger_{j\\sigma} c_{j\\sigma}`;
     without ``sigma`` the sum over the spin projections is returned. For
     bosons and spinless fermions ``number(a(j))`` is :math:`a^\\dagger_j a_j`.
+
+    >>> c = snegfermionoperators("c")
+    >>> number(c(1))
+    c(CR, 1, DO)*c(AN, 1, DO) + c(CR, 1, UP)*c(AN, 1, UP)
+    >>> number(c(1), UP)
+    c(CR, 1, UP)*c(AN, 1, UP)
     """
     orb = _orbital(x)
     sp_ = orb.species
@@ -112,7 +118,14 @@ def number(x, sigma=None):
 
 def hubbard(x):
     """Local repulsion :math:`n_\\uparrow n_\\downarrow` (sum over pairs of
-    spin projections for S > 1/2)."""
+    spin projections for S > 1/2).
+
+    >>> c = snegfermionoperators("c")
+    >>> hubbard(c(1))
+    -c(CR, 1, DO)*c(CR, 1, UP)*c(AN, 1, DO)*c(AN, 1, UP)
+    >>> hubbard(c(1)) == number(c(1), UP) * number(c(1), DO)
+    True
+    """
     orb = _fermion_orbital(x, "hubbard")
     if orb.species.spinless:
         raise TypeError("hubbard requires fermions with spin")
@@ -125,7 +138,12 @@ def hubbard(x):
 
 
 def chargecharge(x1, x2):
-    """Inter-orbital density-density product n_1 n_2."""
+    """Inter-orbital density-density product n_1 n_2.
+
+    >>> c = snegfermionoperators("c")
+    >>> chargecharge(c(1), c(2)) == number(c(1)) * number(c(2))
+    True
+    """
     return number(x1) * number(x2)
 
 
@@ -146,7 +164,14 @@ def _pair(x1, x2, what):
 
 def hop(x1, x2, sigma=None):
     """Hopping :math:`\\sum_\\sigma (c^\\dagger_{1\\sigma} c_{2\\sigma} + \\mathrm{h.c.})`;
-    with ``sigma`` only that spin projection."""
+    with ``sigma`` only that spin projection.
+
+    >>> c = snegfermionoperators("c")
+    >>> hop(c(1), c(2), UP)
+    c(CR, 1, UP)*c(AN, 2, UP) + c(CR, 2, UP)*c(AN, 1, UP)
+    >>> len(hop(c(1), c(2)).terms)
+    4
+    """
     o1, o2 = _pair(x1, x2, "hop")
     spins = _spins(o1.species) if sigma is None else [sigma]
     return sum((_op(o1, CR, s) * _op(o2, AN, s) + _op(o2, CR, s) * _op(o1, AN, s)
@@ -155,7 +180,13 @@ def hop(x1, x2, sigma=None):
 
 def genhop(t, x1, x2, sigma=None):
     """Hopping with a complex amplitude,
-    :math:`t\\, c^\\dagger_1 c_2 + t^* c^\\dagger_2 c_1` (summed over spin)."""
+    :math:`t\\, c^\\dagger_1 c_2 + t^* c^\\dagger_2 c_1` (summed over spin).
+
+    >>> c = snegfermionoperators("c")
+    >>> z = snegcomplexconstants("z")
+    >>> genhop(z, c(1), c(2), UP)
+    z*c(CR, 1, UP)*c(AN, 2, UP) + conjugate(z)*c(CR, 2, UP)*c(AN, 1, UP)
+    """
     o1, o2 = _pair(x1, x2, "genhop")
     t = sp.sympify(t)
     spins = _spins(o1.species) if sigma is None else [sigma]
@@ -284,7 +315,12 @@ def current(x1, x2, sigma=None):
 
 def bcs(x, phi=0):
     """Pairing operator :math:`e^{i\\phi} c^\\dagger_\\uparrow c^\\dagger_\\downarrow
-    + e^{-i\\phi} c_\\downarrow c_\\uparrow`."""
+    + e^{-i\\phi} c_\\downarrow c_\\uparrow`.
+
+    >>> c = snegfermionoperators("c")
+    >>> bcs(c(1))
+    -c(CR, 1, DO)*c(CR, 1, UP) + c(AN, 1, DO)*c(AN, 1, UP)
+    """
     o = _fermion_orbital(x, "bcs")
     _require_half(o, "bcs")
     phi = sp.sympify(phi)
@@ -295,7 +331,13 @@ def bcs(x, phi=0):
 def hamiltonian_hubbard(x, nn, U, t, eps):
     """Hubbard chain of nn sites on the orbitals ``c(i, j...)``, i = 1..nn:
     :math:`\\sum_i (\\epsilon n_i + U n_{i\\uparrow} n_{i\\downarrow}) +
-    t \\sum_i (c^\\dagger_i c_{i+1} + \\mathrm{h.c.})`."""
+    t \\sum_i (c^\\dagger_i c_{i+1} + \\mathrm{h.c.})`.
+
+    >>> c = snegfermionoperators("c")
+    >>> t, U = snegrealconstants("t U")
+    >>> hamiltonian_hubbard(c(), 2, U, t, 0) == t * hop(c(1), c(2)) + U * (hubbard(c(1)) + hubbard(c(2)))
+    True
+    """
     orb = _fermion_orbital(x, "hamiltonian_hubbard")
     site = lambda i: orb.species(i, *orb.idx)
     h = sum((eps * number(site(i)) + U * hubbard(site(i)) for i in range(1, nn + 1)), Expr(0))
@@ -321,7 +363,11 @@ def spinmatrixZ(S_):
 
 
 def spinmatrixP(S_):
-    """Matrix of S^+ for spin S."""
+    """Matrix of S^+ for spin S.
+
+    >>> print(spinmatrixP(1))
+    Matrix([[0, sqrt(2), 0], [0, 0, sqrt(2)], [0, 0, 0]])
+    """
     S_ = _halfinteger(S_)
     sz = _szvalues(S_)
     return sp.Matrix(len(sz), len(sz), lambda i, j: (
@@ -337,10 +383,20 @@ def spinmatrixM(S_):
 
 
 def spinmatrixX(S_):
+    """Matrix of S^x for spin S in the basis S_z = S, S-1, ..., -S.
+
+    >>> print(spinmatrixX(Rational(1, 2)))
+    Matrix([[0, 1/2], [1/2, 0]])
+    """
     return (spinmatrixP(S_) + spinmatrixM(S_)) / 2
 
 
 def spinmatrixY(S_):
+    """Matrix of S^y for spin S in the basis S_z = S, S-1, ..., -S.
+
+    >>> print(spinmatrixY(Rational(1, 2)))
+    Matrix([[0, -I/2], [I/2, 0]])
+    """
     return (spinmatrixP(S_) - spinmatrixM(S_)) / (2 * I)
 
 
@@ -368,7 +424,13 @@ def _spinsite(x):
 
 def spinxyz(x):
     """Spin operators (S^x, S^y, S^z) of a fermionic orbital or of a site
-    ``S(j...)`` of spin operators."""
+    ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> sx, sy, sz = spinxyz(c(1))
+    >>> komutator(sx, sy) == sp.I * sz
+    True
+    """
     if _spinsite(x):
         return tuple(x(t) for t in (SPININDEXx, SPININDEXy, SPININDEXz))
     if callable(x) and not isinstance(x, (Species, Orbital)):
@@ -387,22 +449,64 @@ def spinall(x):
 
 
 def spinss(x):
+    """Square of the spin :math:`\\mathbf{S}^2` of a fermionic orbital. For spin
+    1/2 it is 3/4 times the projector on the singly occupied states.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinss(c(1)) == Rational(3, 4) * projector1(c(1))
+    True
+    """
     return spinall(x)[3]
 
 
 def spinx(x):
+    """Spin operator :math:`S^x` of a fermionic orbital,
+    :math:`(c^\\dagger_\\uparrow c_\\downarrow + c^\\dagger_\\downarrow
+    c_\\uparrow)/2` for spin 1/2, or of a site ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinx(c(1))
+    1/2*c(CR, 1, DO)*c(AN, 1, UP) + 1/2*c(CR, 1, UP)*c(AN, 1, DO)
+    """
     return spinxyz(x)[0]
 
 
 def spiny(x):
+    """Spin operator :math:`S^y` of a fermionic orbital,
+    :math:`(c^\\dagger_\\uparrow c_\\downarrow - c^\\dagger_\\downarrow
+    c_\\uparrow)/2i` for spin 1/2, or of a site ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> spiny(c(1))
+    I/2*c(CR, 1, DO)*c(AN, 1, UP) - I/2*c(CR, 1, UP)*c(AN, 1, DO)
+    """
     return spinxyz(x)[1]
 
 
 def spinz(x):
+    """Spin operator :math:`S^z` of a fermionic orbital,
+    :math:`(n_\\uparrow - n_\\downarrow)/2` for spin 1/2, or of a site
+    ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinz(c(1))
+    -1/2*c(CR, 1, DO)*c(AN, 1, DO) + 1/2*c(CR, 1, UP)*c(AN, 1, UP)
+    >>> S = snegspinoperators("S")
+    >>> spinz(S(1))
+    S(1, SPININDEXz)
+    """
     return spinxyz(x)[2]
 
 
 def spinplus(x):
+    """Spin raising operator :math:`S^+ = S^x + i S^y` of a fermionic orbital,
+    :math:`c^\\dagger_\\uparrow c_\\downarrow` for spin 1/2, or of a site
+    ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinplus(c(1))
+    c(CR, 1, UP)*c(AN, 1, DO)
+    """
     if _spinsite(x):
         return x(SPININDEXp)
     s = spinxyz(x)
@@ -410,6 +514,14 @@ def spinplus(x):
 
 
 def spinminus(x):
+    """Spin lowering operator :math:`S^- = S^x - i S^y` of a fermionic orbital,
+    :math:`c^\\dagger_\\downarrow c_\\uparrow` for spin 1/2, or of a site
+    ``S(j...)`` of spin operators.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinminus(c(1))
+    c(CR, 1, DO)*c(AN, 1, UP)
+    """
     if _spinsite(x):
         return x(SPININDEXm)
     s = spinxyz(x)
@@ -417,15 +529,25 @@ def spinminus(x):
 
 
 def spinspin(x1, x2):
-    """Scalar product S_1 . S_2 of the spin operators of two orbitals."""
+    """Scalar product S_1 . S_2 of the spin operators of two orbitals.
+
+    >>> c = snegfermionoperators("c")
+    >>> spinspin(c(1), c(2)) == spinspinz(c(1), c(2)) + spinspinxy(c(1), c(2))
+    True
+    >>> S = snegspinoperators("S", size=Rational(1, 2))
+    >>> spinspin(S(1), S(1))
+    3/4
+    """
     return inner(spinxyz(x1), spinxyz(x2)).expand()
 
 
 def spinspinpm(x1, x2):
+    """The product :math:`S^+_1 S^-_2` of the spin operators of two orbitals."""
     return spinplus(x1) * spinminus(x2)
 
 
 def spinspinmp(x1, x2):
+    """The product :math:`S^-_1 S^+_2` of the spin operators of two orbitals."""
     return spinminus(x1) * spinplus(x2)
 
 
@@ -436,6 +558,7 @@ def spinspinxy(x1, x2):
 
 
 def spinspinz(x1, x2):
+    """The product :math:`S^z_1 S^z_2` of the spin operators of two orbitals."""
     return spinz(x1) * spinz(x2)
 
 
@@ -457,7 +580,13 @@ def nambu(x, n=0):
 
 def isospinxyz(x, n=0):
     """Isospin operators (I^x, I^y, I^z) of an orbital; n selects the sign
-    (-1)^n of the pairing terms (sublattice parity)."""
+    (-1)^n of the pairing terms (sublattice parity).
+
+    >>> c = snegfermionoperators("c")
+    >>> ix, iy, iz = isospinxyz(c(1))
+    >>> komutator(ix, iy) == sp.I * iz, iz == (number(c(1)) - 1) / 2
+    (True, True)
+    """
     nam = nambu(x, n)
     nbar = [a.conj() for a in nam]
     return tuple(VMV(nam, m / 2, nbar) for m in (PauliX, PauliY, PauliZ))
@@ -467,23 +596,48 @@ isospin = isospinxyz
 
 
 def isospinx(x, n=0):
+    """Isospin operator :math:`I^x = (I^+ + I^-)/2` of a spin-1/2 orbital; see
+    :func:`isospinxyz`."""
     return isospinxyz(x, n)[0]
 
 
 def isospiny(x, n=0):
+    """Isospin operator :math:`I^y = (I^+ - I^-)/2i` of a spin-1/2 orbital; see
+    :func:`isospinxyz`."""
     return isospinxyz(x, n)[1]
 
 
 def isospinz(x, n=0):
+    """Isospin operator :math:`I^z = (n - 1)/2` of a spin-1/2 orbital; see
+    :func:`isospinxyz`.
+
+    >>> c = snegfermionoperators("c")
+    >>> isospinz(c(1))
+    -1/2 + 1/2*c(CR, 1, DO)*c(AN, 1, DO) + 1/2*c(CR, 1, UP)*c(AN, 1, UP)
+    """
     return isospinxyz(x, n)[2]
 
 
 def isospinplus(x, n=0):
+    """Isospin raising operator :math:`I^+ = (-1)^n c^\\dagger_\\uparrow
+    c^\\dagger_\\downarrow` of a spin-1/2 orbital; see :func:`isospinxyz`.
+
+    >>> c = snegfermionoperators("c")
+    >>> isospinplus(c(1)), isospinplus(c(1), 1)
+    (-c(CR, 1, DO)*c(CR, 1, UP), c(CR, 1, DO)*c(CR, 1, UP))
+    """
     i = isospinxyz(x, n)
     return (i[0] + I * i[1]).expand()
 
 
 def isospinminus(x, n=0):
+    """Isospin lowering operator :math:`I^- = (-1)^n c_\\downarrow c_\\uparrow`
+    of a spin-1/2 orbital; see :func:`isospinxyz`.
+
+    >>> c = snegfermionoperators("c")
+    >>> isospinminus(c(1)) == conj(isospinplus(c(1)))
+    True
+    """
     i = isospinxyz(x, n)
     return (i[0] - I * i[1]).expand()
 
@@ -508,7 +662,12 @@ PROJ0, PROJUP, PROJDO, PROJ2, PROJ1, PROJ02 = 1, 2, 3, 4, 5, 6
 def projector(x, which):
     """Projector on a subspace of a spin-1/2 orbital: empty (PROJ0), spin up
     (PROJUP), spin down (PROJDO), doubly occupied (PROJ2), singly occupied
-    (PROJ1), empty or doubly occupied (PROJ02)."""
+    (PROJ1), empty or doubly occupied (PROJ02).
+
+    >>> c = snegfermionoperators("c")
+    >>> projector(c(1), PROJ1) == number(c(1)) - 2 * hubbard(c(1))
+    True
+    """
     orb = _fermion_orbital(x, "projector")
     _require_half(orb, "projector")
     nu, nd = number(orb, UP), number(orb, DO)
@@ -528,26 +687,48 @@ def projector(x, which):
 
 
 def projector0(x):
+    """Projector on the empty state of a spin-1/2 orbital,
+    :math:`(1 - n_\\uparrow)(1 - n_\\downarrow)`.
+
+    >>> c = snegfermionoperators("c")
+    >>> projector0(c(1)) + projector1(c(1)) + projector2(c(1))
+    1
+    """
     return projector(x, PROJ0)
 
 
 def projectorUP(x):
+    """Projector on the state with one spin-up electron of a spin-1/2 orbital,
+    :math:`n_\\uparrow (1 - n_\\downarrow)`."""
     return projector(x, PROJUP)
 
 
 def projectorDO(x):
+    """Projector on the state with one spin-down electron of a spin-1/2
+    orbital, :math:`n_\\downarrow (1 - n_\\uparrow)`."""
     return projector(x, PROJDO)
 
 
 def projector1(x):
+    """Projector on the singly occupied states of a spin-1/2 orbital,
+    :math:`n - 2 n_\\uparrow n_\\downarrow`.
+
+    >>> c = snegfermionoperators("c")
+    >>> projector1(c(1)) == projectorUP(c(1)) + projectorDO(c(1))
+    True
+    """
     return projector(x, PROJ1)
 
 
 def projector2(x):
+    """Projector on the doubly occupied state of a spin-1/2 orbital,
+    :math:`n_\\uparrow n_\\downarrow`."""
     return projector(x, PROJ2)
 
 
 def projector02(x):
+    """Projector on the empty and the doubly occupied state of a spin-1/2
+    orbital, the complement of :func:`projector1`."""
     return projector(x, PROJ02)
 
 

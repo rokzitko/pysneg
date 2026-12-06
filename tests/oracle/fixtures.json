@@ -133118,6 +133118,52 @@
 					]
 				}
 			]
+		},
+		"kd-step-01":{
+			"type":"list",
+			"items":[
+				{
+					"type":"scalar",
+					"value":"0"
+				},
+				{
+					"type":"scalar",
+					"value":"0"
+				},
+				{
+					"type":"scalar",
+					"value":"0"
+				},
+				{
+					"type":"scalar",
+					"value":"0"
+				},
+				{
+					"type":"scalar",
+					"value":"0"
+				}
+			]
+		},
+		"kd-step-02":{
+			"type":"list",
+			"items":[
+				{
+					"type":"scalar",
+					"value":"KroneckerDelta[k, q]*UnitStep[k]*UnitStep[q]"
+				},
+				{
+					"type":"scalar",
+					"value":"KroneckerDelta[k, q]*(UnitStep[k] + UnitStep[-q])"
+				},
+				{
+					"type":"scalar",
+					"value":"KroneckerDelta[k, q]*UnitStep[q]"
+				},
+				{
+					"type":"scalar",
+					"value":"UnitStep[-k1]*(KroneckerDelta[k1, k2]*KroneckerDelta[k3, k4]*UnitStep[-k3] + KroneckerDelta[k1, k4]*KroneckerDelta[k2, k3]*UnitStep[k3])"
+				}
+			]
 		}
 	}
 }

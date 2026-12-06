@@ -50,6 +50,10 @@ def berezin(x, *variables):
     for ``berezin(x, conj(z1), z1, conj(z2), z2, ...)``. The result is an
     operator expression; it may contain the Grassmann numbers that are not
     integrated over, and operators.
+
+    >>> xi, eta = sneggrassmanconstants("xi eta")
+    >>> berezin(xi, xi), berezin(eta * xi, xi), berezin(xi * eta, xi, eta)
+    (1, -eta, -1)
     """
     ops = []
     for v in variables:

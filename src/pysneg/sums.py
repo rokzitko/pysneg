@@ -112,7 +112,13 @@ def _declare(names, make):
 def sneglatticeindexes(names, size):
     """``R, R2 = sneglatticeindexes("R R2", Ns)`` declares summation indices
     that label the unit cells of a periodic lattice with ``Ns`` cells (a
-    positive integer or a symbol)."""
+    positive integer or a symbol).
+
+    >>> Ns = snegpositiveconstants("N_s")
+    >>> R = sneglatticeindexes("R", Ns)
+    >>> latticeindexQ(R), momentumindexQ(R), latticesize(R)
+    (True, False, N_s)
+    """
     return _declare([names] if isinstance(names, str) else names,
                     lambda n: LatticeIndex(n, "Lattice", size))
 
@@ -120,7 +126,14 @@ def sneglatticeindexes(names, size):
 def snegmomentumindexes(names, size):
     """``k, q = snegmomentumindexes("k q", Ns)`` declares summation indices
     that label the crystal momenta of a periodic lattice with ``Ns`` cells.
-    Momentum labels are defined modulo reciprocal-lattice vectors."""
+    Momentum labels are defined modulo reciprocal-lattice vectors.
+
+    >>> Ns = snegpositiveconstants("N_s")
+    >>> R = sneglatticeindexes("R", Ns)
+    >>> k, q = snegmomentumindexes("k q", Ns)
+    >>> sumSimplifyKD(sum(sp.exp(sp.I * (k - q) * R), R))
+    N_s*KroneckerDelta(k, q)
+    """
     return _declare([names] if isinstance(names, str) else names,
                     lambda n: LatticeIndex(n, "Momentum", size))
 
@@ -131,10 +144,14 @@ def sneglatticevectors(*names):
 
 
 def latticeindexQ(x):
+    """True if x is an index of unit cells declared with
+    :func:`sneglatticeindexes`."""
     return isinstance(x, LatticeIndex) and x.indextype == "Lattice"
 
 
 def momentumindexQ(x):
+    """True if x is a crystal momentum declared with
+    :func:`snegmomentumindexes`."""
     return isinstance(x, LatticeIndex) and x.indextype == "Momentum"
 
 
@@ -515,6 +532,16 @@ def sum(x, *indices, **kwargs):
     For any other first argument this is the built-in ``sum`` of Python, so
     that ``sum(list_of_expressions)`` keeps working after
     ``from pysneg import *``.
+
+    >>> c = snegfermionoperators("c")
+    >>> k, sigma = snegfreeindexes("k sigma")
+    >>> N = sum(c(CR, k, sigma) * c(AN, k, sigma), k, sigma)
+    >>> N
+    sum(c(CR, k, sigma)*c(AN, k, sigma), [k, sigma])
+    >>> komutator(N, c(CR, 1, UP))
+    c(CR, 1, UP)
+    >>> sum([1, 2, 3])
+    6
     """
     if not isinstance(x, Expr) and (kwargs or iterable(x)):
         # lists, generators, matrices, ...: sum of the elements
@@ -825,7 +852,14 @@ def sumMomentumCanonical(x):
 def sumSimplify(x):
     """Sum Kronecker deltas and lattice sums, bring summed lattice and
     momentum indices to the canonical form of :func:`sumMomentumCanonical`,
-    then simplify the summands."""
+    then simplify the summands.
+
+    >>> c = snegfermionoperators("c")
+    >>> k, q = snegfreeindexes("k q")
+    >>> D = sum(number(c(k)), k) - sum(number(c(q)), q)
+    >>> D == 0, sumSimplify(D)
+    (False, 0)
+    """
     x = sumCollect(sumMomentumCanonical(sumSimplifyKD(x)))
     return x.simplify() if isinstance(x, Expr) else sp.simplify(x)
 

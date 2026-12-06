@@ -267,7 +267,9 @@ def test_wick_theorem_for_operators(ns):
     assert wick(cs(CR, k1, UP) * cs(AN, k2, UP)) == \
         dd(cs(CR, k1, UP), cs(AN, k2, UP)) + KroneckerDelta(k1, k2) * th(-k1)
     w = wick(cs(AN, k1, UP) * cs(CR, k2, UP))
-    assert SimplifyKD(w - dd(cs(AN, k1, UP), cs(CR, k2, UP))) == KroneckerDelta(k1, k2) * th(k2)
+    # delta(k1, k2) theta(k2), which SimplifyKD writes with the first index
+    assert SimplifyKD(w - dd(cs(AN, k1, UP), cs(CR, k2, UP))) == KroneckerDelta(k1, k2) * th(k1)
+    assert SimplifyKD(w - dd(cs(AN, k1, UP), cs(CR, k2, UP)) - KroneckerDelta(k1, k2) * th(k2)) == 0
     # empty band: the canonical order is the normal order
     assert wick(c(AN, 1, UP) * c(CR, 1, UP)) == 1 - dd(c(CR, 1, UP), c(AN, 1, UP))
     assert wick(c(CR, 1, UP)) == dd(c(CR, 1, UP)) and wick(Expr(5)) == 5
@@ -371,6 +373,23 @@ def test_simplifykd(ns):
     assert SimplifyKD(th(k) ** 3) == th(k)
     assert SimplifyKD(KroneckerDelta(1, k) * th(-k)) == 0
     assert SimplifyKD(KroneckerDelta(k, -2) * th(-k) * q) == KroneckerDelta(k, -2) * q
+    # delta(k, q) theta(q) = delta(k, q) theta(k), for sums of terms as well
+    k1, k2, x = ns["k1"], ns["k2"], ns["x"]
+    kd = KroneckerDelta(k, q)
+    assert SimplifyKD(kd * (th(k) - th(q))) == 0
+    assert SimplifyKD(kd * th(-q) - kd * th(-k)) == 0
+    assert SimplifyKD(KroneckerDelta(k, -q) * (th(k) - th(-q))) == 0
+    assert SimplifyKD(kd * th(k) * th(q)) == kd * th(k)
+    assert SimplifyKD(kd * (th(k) + th(-q))) == kd
+    assert SimplifyKD(kd * KroneckerDelta(k1, q) * (th(k) - th(k1))) == 0
+    assert SimplifyKD(x * KroneckerDelta(k1, k2) * (th(-k1) - th(-k2))) == 0
+    # only step functions are rewritten, and only for a delta of two symbols
+    fn = sp.Function("fn")
+    assert SimplifyKD(kd * (fn(k) - fn(q))) == kd * (fn(k) - fn(q))
+    assert SimplifyKD(KroneckerDelta(k, q + 1) * th(k)) == KroneckerDelta(k, q + 1) * th(k)
+    assert SimplifyKD(th(k) - th(q)) == th(k) - th(q)
+    cs = ns["cs"]
+    assert SimplifyKD(vev(cs(AN, k, UP) * cs(CR, q, UP))) == kd * th(k)
 
 
 # --- Fock space ------------------------------------------------------------------------
@@ -996,6 +1015,58 @@ def test_quadratic_forms(ns):
         quadraticform(H0 + a(CR) * a(AN), modes + [a])              # mixed statistics
     with pytest.warns(UserWarning):
         quadraticform(z * f(CR, 1) * f(AN, 2), [f(1), f(2)])        # not Hermitian
+
+
+def test_quadratic_form_elementary_brackets(ns, monkeypatch):
+    """For sums of single operators quadraticform uses the elementary
+    (anti)commutators; the results are those of the products of expressions."""
+    from pysneg import quadratic
+    c, f, a, b = ns["c"], ns["f"], ns["a"], ns["b"]
+    t, eps, x, z, w = ns["t"], ns["eps"], ns["x"], ns["z"], ns["w"]
+    cs, HH, U = ns["cs"], ns["HH"], ns["U"]
+    zc, wc = sp.conjugate(z), sp.conjugate(w)
+    cases = [
+        (HH.subs(U, 0) + x, [c(1), c(2)], {}),
+        (z * f(CR, 1) * f(CR, 2) + zc * f(AN, 2) * f(AN, 1) + w * f(CR, 1) * f(AN, 2)
+         + wc * f(CR, 2) * f(AN, 1) + eps * number(f(2)), [f(1), f(2)], {}),
+        (0.3 * number(f(1)) - (1.7 + 0.2j) * f(CR, 1) * f(AN, 2) - (1.7 - 0.2j) * f(CR, 2) * f(AN, 1),
+         [f(1), f(2)], {}),
+        (eps * number(cs(1)) + t * hop(cs(1), cs(-1)) + x * bcs(cs(1)), [cs(1), cs(-1)], {}),
+        (eps * a(CR) * a(AN) + x * (a(CR) * b(CR) + a(AN) * b(AN)) + z * a(CR) * a(CR)
+         + zc * a(AN) * a(AN), [a, b], {}),
+        (eps * a(CR) * a(AN) + z * a(CR) + zc * a(AN), [a], {"linear": True}),
+        (eps * number(f(1)) - t * hop(f(1), f(2)), [f(1), f(2)], {"bdg": False}),
+        # modes that are linear combinations of operators
+        (eps * number(f(1)) - t * hop(f(1), f(2)),
+         [lambda ty: (f(ty, 1) + f(ty, 2)) / sqrt(2), lambda ty: (f(ty, 1) - f(ty, 2)) / sqrt(2)],
+         {"bdg": False}),
+        (eps * number(f(1)) - t * hop(f(1), f(2)),
+         [lambda ty: (f(ty, 1) + (I if ty == AN else -I) * f(ty, 2)) / sqrt(2),
+          lambda ty: (f(ty, 1) - (I if ty == AN else -I) * f(ty, 2)) / sqrt(2)], {}),
+        (Expr(0), [f(1)], {}),
+    ]
+    errors = [
+        (hubbard(c(1)) + number(c(1)), [c(1)]),                      # quartic
+        (number(f(1)) + number(f(3)), [f(1), f(2)]),                 # other operators
+        (number(f(1)) + (a(CR) + a(AN)) * f(CR, 1), [f(1)]),
+        (number(f(1)) + f(CR, 1) + f(AN, 1), [f(1)]),                # linear, fermions
+        (a(CR) * a(AN) + number(f(1)), [a]),
+    ]
+    fast = [quadraticform(H, modes, **kw) for H, modes, kw in cases]
+    messages = []
+    for H, modes in errors:
+        with pytest.raises(ValueError) as err:
+            quadraticform(H, modes)
+        messages.append(str(err.value))
+    monkeypatch.setattr(quadratic, "_single_terms", lambda expr, stat: None)
+    assert fast == [quadraticform(H, modes, **kw) for H, modes, kw in cases]
+    for (H, modes), message in zip(errors, messages):
+        with pytest.raises(ValueError) as err:
+            quadraticform(H, modes)
+        assert str(err.value) == message
+    # n_1 = (b^dag + a^dag)(b + a)/2 and the hopping is b^dag b - a^dag a for
+    # the bonding and antibonding combinations b, a
+    assert fast[7] == (sp.Matrix([[eps / 2 - t, eps / 2], [eps / 2, eps / 2 + t]]), 0)
 
 
 def test_bogoliubov_transformation(ns):

@@ -104,6 +104,14 @@ def fourier(expr, c, ck, x, k, indexposition=1, inverse=False, simplify=True):
     CR/AN. With ``inverse=True`` the momentum operators are transformed back
     to site operators. Lattice sums and momentum conservation are applied
     unless ``simplify=False``.
+
+    >>> f, fk = snegspinlessfermionoperators("f fk")
+    >>> t = snegrealconstants("t")
+    >>> Ns = snegpositiveconstants("N_s")
+    >>> R = sneglatticeindexes("R", Ns)
+    >>> k = snegmomentumindexes("k", Ns)
+    >>> fourier(-t * sum(hop(f(R), f(R + 1)), R), f, fk, R, k)
+    sum((-t*exp(I*k) - t*exp(-I*k))*fk(CR, k)*fk(AN, k), [k])
     """
     if not latticeindexQ(x):
         raise TypeError(f"{x!r} must be a declared lattice index")
@@ -173,6 +181,15 @@ def blochhamiltonian(H, orbitals, k, indexposition=1, check=True, orbitalpositio
     fermions varies fastest. ``orbitalpositions=[tau_a, ...]`` gives h in the
     convention :math:`c_{Ra} = N_s^{-1/2} \\sum_k e^{i k \\cdot (R + \\tau_a)}
     c_{ka}`. With ``check=True`` the translation invariance is verified.
+
+    >>> f, fk = snegspinlessfermionoperators("f fk")
+    >>> t = snegrealconstants("t")
+    >>> Ns = snegpositiveconstants("N_s")
+    >>> R = sneglatticeindexes("R", Ns)
+    >>> k = snegmomentumindexes("k", Ns)
+    >>> Hk = fourier(-t * sum(hop(f(R), f(R + 1)), R), f, fk, R, k)
+    >>> sp.simplify(blochhamiltonian(Hk, [fk], k)[0, 0].rewrite(sp.cos))
+    -2*t*cos(k)
     """
     _require_auto("blochhamiltonian", H)
     if not momentumindexQ(k):
@@ -328,7 +345,13 @@ def clusterhop(T, o1, o2, delta, dims, twist=None):
     """Hopping on a finite periodic cluster, :math:`\\sum_n c^\\dagger_{n,a}\\, T\\,
     d_{n+\\delta,b} + \\mathrm{h.c.}`; the site is the first index of the
     operators ``o1 = c(a)`` and ``o2 = d(b)``. T is a number or a matrix in
-    spin space; ``twist`` sets twisted boundary conditions."""
+    spin space; ``twist`` sets twisted boundary conditions.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> t = snegrealconstants("t")
+    >>> clusterhop(-t, f, f, 1, [3])
+    -t*f(CR, 0)*f(AN, 1) - t*f(CR, 0)*f(AN, 2) - t*f(CR, 1)*f(AN, 0) - t*f(CR, 1)*f(AN, 2) - t*f(CR, 2)*f(AN, 0) - t*f(CR, 2)*f(AN, 1)
+    """
     dims = [int(d) for d in dims]
     d = len(dims)
     delta = [int(x) for x in _vec(delta)]

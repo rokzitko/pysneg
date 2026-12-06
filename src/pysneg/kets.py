@@ -48,7 +48,11 @@ _KET = Species("ket", KET)
 
 
 def ket(*slots):
-    """The ket :math:`|i, j, \\ldots\\rangle`; ``None`` marks an unspecified slot."""
+    """The ket :math:`|i, j, \\ldots\\rangle`; ``None`` marks an unspecified slot.
+
+    >>> bra(1) * ket(1), bra(1) * ket(2), ket(1, None) * ket(None, 2)
+    (1, 0, ket(1, 2))
+    """
     return Expr._raw({(Op(_KET, 0, slots),): S.One})
 
 
@@ -137,15 +141,25 @@ def _spinketbra(matrix, s, pos):
 
 
 def spinketbraX(s, pos=(1,)):
-    """:math:`S^x` of a spin s in the bra-ket representation."""
+    """:math:`S^x` of a spin s in the bra-ket representation.
+
+    >>> spinketbraX(Rational(1, 2))
+    1/2*ket(-1/2)*bra(1/2) + 1/2*ket(1/2)*bra(-1/2)
+    """
     return _spinketbra(spinmatrixX, s, pos)
 
 
 def spinketbraY(s, pos=(1,)):
+    """:math:`S^y` of a spin s in the bra-ket representation."""
     return _spinketbra(spinmatrixY, s, pos)
 
 
 def spinketbraZ(s, pos=(1,)):
+    """:math:`S^z` of a spin s in the bra-ket representation.
+
+    >>> spinketbraZ(Rational(1, 2))
+    -1/2*ket(-1/2)*bra(-1/2) + 1/2*ket(1/2)*bra(1/2)
+    """
     return _spinketbra(spinmatrixZ, s, pos)
 
 
@@ -155,6 +169,7 @@ def spinketbraP(s, pos=(1,)):
 
 
 def spinketbraM(s, pos=(1,)):
+    """:math:`S^-` of a spin s in the bra-ket representation."""
     return _spinketbra(spinmatrixM, s, pos)
 
 
@@ -170,6 +185,13 @@ def spinketbraOPS(s, pos=(1,)):
 
 
 def spinketbraXYZ(s, pos=(1,)):
+    """The operators :math:`(S^x, S^y, S^z)` of a spin s in the bra-ket
+    representation.
+
+    >>> sx, sy, sz = spinketbraXYZ(1)
+    >>> komutator(sx, sy) == sp.I * sz
+    True
+    """
     return [f(s, pos) for f in (spinketbraX, spinketbraY, spinketbraZ)]
 
 
@@ -311,7 +333,11 @@ def quickDBLSZ(orbitals1, orbitals2, generator):
 def spinbasis(s, pos=(1,)):
     """Basis of one spin, ``[((m,), [ket(m)]), ...]`` with m = s, ..., -s, or
     of several spins ``[s1, s2, ...]`` (one slot each), with the subspaces
-    labelled by the total :math:`S^z` in increasing order."""
+    labelled by the total :math:`S^z` in increasing order.
+
+    >>> spinbasis(Rational(1, 2))
+    [((1/2,), [ket(1/2)]), ((-1/2,), [ket(-1/2)])]
+    """
     if isinstance(s, (list, tuple)):
         n = len(s)
         if n == 1:
@@ -420,7 +446,13 @@ def phononid(nph):
 
 def phononnumber(*args):
     """Number operator of an oscillator, ``phononnumber(nph)``, or of the
-    mode i of several, ``phononnumber(i, [nph1, nph2, ...])``."""
+    mode i of several, ``phononnumber(i, [nph1, nph2, ...])``.
+
+    >>> phononnumber(2)
+    ket(1)*bra(1) + 2*ket(2)*bra(2)
+    >>> komutator(phononminus(2), phononplus(2))
+    ket(0)*bra(0) + ket(1)*bra(1) - 2*ket(2)*bra(2)
+    """
     if len(args) == 2:
         return _mode(phononnumber, *args)
     return sum((i * ket(i) * bra(i) for i in range(int(args[0]) + 1)), Expr(0))

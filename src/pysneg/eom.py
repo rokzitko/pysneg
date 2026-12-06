@@ -38,7 +38,13 @@ def _bracket(a, b, odd):
 
 def liouvillian(a, h, n):
     """The list :math:`[A, [A, H], [[A, H], H], \\ldots]` with up to n
-    commutators."""
+    commutators.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> eps = snegrealconstants("epsilon")
+    >>> liouvillian(f(AN), eps * number(f()), 2)
+    [f(AN), epsilon*f(AN), epsilon**2*f(AN)]
+    """
     out = [as_expr(a).expand()]
     for _ in range(n):
         out.append(komutator(out[-1], h).expand())
@@ -99,6 +105,14 @@ def eomclosure(a, h, maxoperators=100):
     :math:`A = \\sum_i a_i O_i`. A ``ValueError`` is raised if more than
     ``maxoperators`` monomials are generated, as happens for interacting
     Hamiltonians on large systems.
+
+    >>> c = snegfermionoperators("c")
+    >>> eps, U = snegrealconstants("epsilon U")
+    >>> ops, M = eomclosure(c(AN, UP), eps * number(c()) + U * hubbard(c()))[:2]
+    >>> ops
+    [c(AN, UP), c(CR, DO)*c(AN, DO)*c(AN, UP)]
+    >>> print(M)
+    Matrix([[epsilon, U], [0, U + epsilon]])
     """
     _require_auto("eomclosure", a, h)
     _fermion_parity(a)
@@ -155,6 +169,12 @@ def greensfunction(a, b, h, z, average=avg, maxoperators=100):
     computed with the function ``average`` (see :func:`spectralmoments`);
     by default they remain symbolic. The result is exact for the given
     averages; it requires that the equations of motion close.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> eps = snegrealconstants("epsilon")
+    >>> z = snegcomplexconstants("z")
+    >>> greensfunction(f(AN), f(CR), eps * number(f()), z)
+    1/(-epsilon + z)
     """
     _require_auto("greensfunction", a, b, h)
     odd = _fermion_parity(a)
@@ -195,6 +215,12 @@ def lindbladadjoint(a, h, jumps):
     \\rho\\})`. The jump operators are given as a list of pairs
     ``[(g1, L1), (g2, L2), ...]``. The expression holds for jump operators
     and observables of either fermion parity.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> gamma = snegpositiveconstants("gamma")
+    >>> eps = snegrealconstants("epsilon")
+    >>> lindbladadjoint(number(f()), eps * number(f()), [(gamma, f(AN))])
+    -gamma*f(CR)*f(AN)
     """
     return _adjoint(a, h, _jumps(jumps))
 

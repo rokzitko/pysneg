@@ -25,7 +25,7 @@ from .sums import *  # noqa: F401,F403
 from .sw import *  # noqa: F401,F403
 from .vev import *  # noqa: F401,F403
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 __all__ = (core.__all__ + _vev.__all__ + ops.__all__ + fock.__all__
            + matrices.__all__ + latex.__all__ + basistools.__all__

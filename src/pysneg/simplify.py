@@ -608,6 +608,14 @@ def SnegSimplify(x):
     Operator strings that are not recognised appear unchanged. Only
     operators referred to the empty state (``ordering=EMPTY``) are
     examined.
+
+    >>> c = snegfermionoperators("c")
+    >>> t, U = snegrealconstants("t U")
+    >>> H = (-t * hop(c(1), c(2)) + U * hubbard(c(1))).expand()
+    >>> SnegSimplify(H)
+    U*hubbard(c(1)) - t*hop(c(1), c(2))
+    >>> releasehold(SnegSimplify(H)) == H
+    True
     """
     if isinstance(x, (list, tuple)):
         return type(x)(SnegSimplify(i) for i in x)

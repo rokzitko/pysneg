@@ -726,6 +726,14 @@ def schriefferwolff(H0, V, P, n, generator=False, simplify=sp.factor):
     then simplified with the function ``simplify`` (default
     ``sympy.factor``; None: no further simplification). ``sympy.simplify``
     can be very slow for the large rational functions of high orders.
+
+    >>> c = snegfermionoperators("c")
+    >>> t, U = snegrealconstants("t U")
+    >>> H0 = U * (hubbard(c(1)) + hubbard(c(2)))
+    >>> P = projector1(c(1)) * projector1(c(2))
+    >>> h = schriefferwolff(H0, -t * hop(c(1), c(2)), P, 2)
+    >>> (h[2] - 4 * t**2 / U * P * (spinspin(c(1), c(2)) - Rational(1, 4))).simplify()
+    0
     """
     _require_auto("schriefferwolff", H0, V)
     n = int(n)
@@ -790,7 +798,13 @@ def eigenoperators(O, H0):
     :math:`H_0`, :math:`[H_0, O_\\omega] = \\omega O_\\omega`: a list of pairs
     ``(omega, O_omega)``. :math:`H_0` must be diagonal in the occupation
     numbers of the local modes (see :func:`schriefferwolff`); O must not
-    contain symbolic sums."""
+    contain symbolic sums.
+
+    >>> c = snegfermionoperators("c")
+    >>> eps, U = snegrealconstants("epsilon U")
+    >>> eigenoperators(c(CR, UP), eps * number(c()) + U * hubbard(c()))
+    [(U + epsilon, -c(CR, DO)*c(CR, UP)*c(AN, DO)), (epsilon, c(CR, UP) + c(CR, DO)*c(CR, UP)*c(AN, DO))]
+    """
     _require_auto("eigenoperators", O, H0)
     O = as_expr(O)
     if O._summed():

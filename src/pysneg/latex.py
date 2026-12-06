@@ -78,6 +78,11 @@ def snegtex(x):
     Operators are typeset as :math:`c^\\dagger_{1\\uparrow}`: the spin
     projection of spin-1/2 fermions as an arrow that follows the other
     indices, names longer than one letter upright.
+
+    >>> c = snegfermionoperators("c")
+    >>> t = snegrealconstants("t")
+    >>> print(snegtex(-t * hop(c(1), c(2), UP)))
+    -t c^\\dagger_{1\\uparrow} c_{2\\uparrow} - t c^\\dagger_{2\\uparrow} c_{1\\uparrow}
     """
     x = as_expr(x)
     if not x.terms:

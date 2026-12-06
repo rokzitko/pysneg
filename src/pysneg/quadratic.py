@@ -30,8 +30,9 @@ import warnings
 import sympy as sp
 from sympy import S
 
-from .core import (AN, BOSON, CR, FERMION, Expr, Orbital, Species, _orbital,
-                   _require_auto, _single_op, antikomutator, as_expr, komutator)
+from .core import (AN, BOSON, CR, FERMION, Expr, Orbital, Species, _acmt, _cmt,
+                   _orbital, _require_auto, _single_op, antikomutator, as_expr,
+                   komutator)
 from .ops import _spins
 
 __all__ = [
@@ -95,6 +96,10 @@ def avg(x):
     The expectation value of a single fermion operator is 0, and
     ``conjugate(avg(x)) == avg(conj(x))``. Use :func:`replaceavg` to insert
     values.
+
+    >>> c = snegfermionoperators("c")
+    >>> avg(2 * number(c(1), UP) + 3)
+    2*<c(CR, 1, UP)*c(AN, 1, UP)> + 3
     """
     res = S.Zero
     for s, c in _nosums(x, "avg").items():
@@ -218,6 +223,17 @@ def _chop(x):
                         and abs(complex(c)) < _TOL else c)
 
 
+def _single_terms(x, stat):
+    """List of (operator, coefficient) if x is a sum of single fermion
+    (boson) operators with automatic ordering, otherwise None."""
+    out = []
+    for s, v in x.terms.items():
+        if len(s) != 1 or not s[0].auto or s[0].sp.kind != stat:
+            return None
+        out.append((s[0], v))
+    return out
+
+
 def _scalar(x, what):
     x = as_expr(x)
     if not x.is_scalar:
@@ -272,6 +288,14 @@ def quadraticform(H, modes, bdg=True, linear=False, check=True):
     and :math:`\\eta = (1, \\ldots, 1, -1, \\ldots, -1)` for bosons. A
     ``ValueError`` is raised if H is not a quadratic form of the modes; a
     warning is issued if the form is not Hermitian (``check=True``).
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> t, eps = snegrealconstants("t epsilon")
+    >>> M, E0 = quadraticform(eps * number(f(1)) - t * hop(f(1), f(2)), [f(1), f(2)])
+    >>> print(M[:2, :2])
+    Matrix([[epsilon, -t], [-t, 0]])
+    >>> E0
+    epsilon/2
     """
     _require_auto("quadraticform", H)
     modes, stat = _setup(modes)
@@ -281,10 +305,23 @@ def quadraticform(H, modes, bdg=True, linear=False, check=True):
     psid = [m(CR) for m in modes] + [m(AN) for m in modes]
     eta = _eta(stat, n)
     bracket = komutator if stat == BOSON else antikomutator
-    cols = [komutator(H, p).expand() for p in psid]
+    # The scalar term commutes with all operators; in a mean-field Hamiltonian
+    # it is a long sum of products of averages
+    Hop = Expr._raw({s: v for s, v in H.terms.items() if s})
+    cols = [komutator(Hop, p).expand() for p in psid]
+    # Sums of single operators: the bracket then follows from the elementary
+    # (anti)commutators, without products of expressions
+    elementary = _cmt if stat == BOSON else _acmt
+    lpsi = [_single_terms(p, stat) for p in psi]
     M = sp.zeros(2 * n, 2 * n)
-    for i in range(2 * n):
-        for j in range(2 * n):
+    for j in range(2 * n):
+        lcol = _single_terms(cols[j], stat)
+        for i in range(2 * n):
+            if lcol is not None and lpsi[i] is not None:
+                M[i, j] = sp.expand(eta[i] * eta[j] * sum(
+                    (a * b * elementary(o1, o2) for o1, a in lpsi[i] for o2, b in lcol),
+                    S.Zero))
+                continue
             M[i, j] = _scalar(
                 (bracket(psi[i], cols[j]) * (eta[i] * eta[j])).expand(),
                 "the Hamiltonian contains terms that are not quadratic in the "
@@ -538,7 +575,9 @@ def bogoliubov(M, modes, tol=1e-10, momentum=False):
     returned). Symbolic matrices are supported if they decompose into blocks
     of at most two indices, e.g. the BCS problem; the energies are then
     listed in the order of the modes and are not sorted, and a mode of
-    negative energy is not exchanged with its hole partner.
+    negative energy is not exchanged with its hole partner. Egs is then the
+    energy of the state annihilated by all quasiparticle operators, which is
+    the ground state only if all energies are non-negative.
 
     With ``momentum=True``, M is a Bloch BdG matrix :math:`H(k)` of
     :math:`\\Psi_k = (c_k, c_{-k}^\\dagger)` from
@@ -548,6 +587,15 @@ def bogoliubov(M, modes, tol=1e-10, momentum=False):
     lists the 2n diagonal elements of :math:`T^\\dagger H(k) T`: the
     energies of :math:`\\gamma_k` in increasing order, followed by
     :math:`-\\epsilon(-k)` (fermions) or :math:`\\epsilon(-k)` (bosons).
+
+    >>> c = snegfermionoperators("c")
+    >>> eps = snegrealconstants("epsilon")
+    >>> Delta = snegpositiveconstants("Delta")
+    >>> energies, T, Egs = bogoliubov(eps * number(c()) + Delta * bcs(c()), [c()])
+    >>> energies
+    [sqrt(Delta**2 + epsilon**2), sqrt(Delta**2 + epsilon**2)]
+    >>> Egs
+    epsilon - sqrt(Delta**2 + epsilon**2)
     """
     if isinstance(modes, str):
         eps, T, _ = _bogoliubov(M, _stat_name(modes), tol, bool(momentum))
@@ -743,6 +791,10 @@ def gaussianaverage(expr, M, modes, temperature, tol=1e-10, momentum=None, index
     averages are taken in the thermal state of :math:`\\tfrac12 \\Psi_k^\\dagger
     H(k) \\Psi_k` with :math:`\\Psi_k = (c_k, c_{-k}^\\dagger)`; ``expr``
     contains operators with the momenta k and -k.
+
+    >>> f = snegspinlessfermionoperators("f")
+    >>> round(gaussianaverage(number(f()), 0.5 * number(f()), [f()], 0.25), 6)
+    0.119203
     """
     import numpy as np
     if momentum is None:
@@ -821,6 +873,11 @@ def meanfield(H, channel="All"):
     (objects with the attributes ``sp``, ``t``, ``idx``) that returns True
     for the pairs to contract. Terms with an odd number of operators are not
     decoupled (a warning is issued).
+
+    >>> c = snegfermionoperators("c")
+    >>> U = snegrealconstants("U")
+    >>> meanfield(U * hubbard(c()), "Hartree")
+    -<c(CR, DO)*c(AN, DO)>*<c(CR, UP)*c(AN, UP)>*U + <c(CR, UP)*c(AN, UP)>*U*c(CR, DO)*c(AN, DO) + <c(CR, DO)*c(AN, DO)>*U*c(CR, UP)*c(AN, UP)
     """
     allowed = _channel(channel)
 
@@ -966,8 +1023,14 @@ def meanfieldsolve(Hmf, modes, init=None, temperature=0, mixing=0.5, tol=1e-10,
         missing = [o for o in a.ops if o not in idx]
         if missing:
             raise ValueError(f"the operator {missing[0]!r} is not one of the modes")
-    fM = sp.lambdify(avgs, M, "numpy")
-    fE = sp.lambdify(avgs, E0, "numpy")
+    # lambdify replaces each argument whose name is not a Python identifier
+    # separately, with a traversal of the whole matrix for each of them; the
+    # averages are therefore renamed here in one pass (M and E0 contain no
+    # other symbols)
+    xs = sp.symbols(f"x:{len(avgs)}")
+    ren = dict(zip(avgs, xs))
+    fM = sp.lambdify(xs, M.xreplace(ren), "numpy")
+    fE = sp.lambdify(xs, sp.sympify(E0).xreplace(ren), "numpy")
     nmat = np.diag([1.0] * n + [-1.0] * n)
 
     def matrix(vals):

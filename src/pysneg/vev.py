@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Expectation values in the reference state and Wick's theorem.
 
-The reference state |0> of each operator family is fixed by its ``ordering``:
+The reference state ``|0>`` of each operator family is fixed by its ``ordering``:
 the empty band (``EMPTY``, and also ``NONE``) or the filled Fermi sea
 (``SEA``). Bosonic families are always referred to their vacuum. Both states are Gaussian, so the
 expectation value of an operator string is the sum over all complete pairings
@@ -156,11 +156,19 @@ def _grassmann_value(x, value):
 
 
 def vev(x):
-    """Expectation value <0| x |0> in the reference state, as a SymPy scalar.
+    """Expectation value ``<0| x |0>`` in the reference state, as a SymPy scalar.
 
     Grassmann numbers are factors of the expectation value; if x contains
     them, the result is an operator expression (a polynomial in the
     Grassmann numbers).
+
+    >>> c = snegfermionoperators("c")
+    >>> vev(c(AN, 1, UP) * c(CR, 1, UP)), vev(number(c(1)))
+    (1, 0)
+    >>> cs = fermion("c", ordering=SEA)
+    >>> k = snegfreeindexes("k")
+    >>> vev(number(cs(k), UP))
+    Heaviside(-k)
     """
     if isinstance(x, (list, tuple)):
         return type(x)(vev(i) for i in x)
@@ -173,10 +181,14 @@ def vev(x):
 
 
 def vevwick(x):
-    """Expectation value <0| x |0> evaluated with Wick's theorem.
+    """Expectation value ``<0| x |0>`` evaluated with Wick's theorem.
 
     Equal to :func:`vev`; every string is expanded into complete pairings
     without using the canonical order as a shortcut.
+
+    >>> c = snegfermionoperators("c")
+    >>> vevwick(c(AN, 1, UP) * c(AN, 2, DO) * c(CR, 2, DO) * c(CR, 1, UP))
+    1
     """
     if isinstance(x, (list, tuple)):
         return type(x)(vevwick(i) for i in x)
@@ -189,18 +201,29 @@ def vevwick(x):
 
 
 def contraction(a, b):
-    """Contraction of two single operators, <0| a b |0>."""
+    """Contraction of two single operators, ``<0| a b |0>``.
+
+    >>> c = snegfermionoperators("c")
+    >>> contraction(c(AN, 1, UP), c(CR, 1, UP)), contraction(c(CR, 1, UP), c(AN, 1, UP))
+    (1, 0)
+    """
     from .core import _single_op
     return _contraction(_single_op(a), _single_op(b))
 
 
 def normalorder(x):
-    """x - <0| x |0>."""
+    """``x - <0| x |0>``.
+
+    >>> c = snegfermionoperators("c")
+    >>> normalorder(c(AN, 1, UP) * c(CR, 1, UP))
+    -c(CR, 1, UP)*c(AN, 1, UP)
+    """
     x = as_expr(x)
     return x - vev(x)
 
 
 def normalorderwick(x):
+    """``x - <0| x |0>``, with the expectation value evaluated by :func:`vevwick`."""
     x = as_expr(x)
     return x - vevwick(x)
 
@@ -298,6 +321,10 @@ def wick(x):
 
     Dropping the normal-ordered products gives :func:`vevwick`, and
     :func:`ddexpand` gives back the operator.
+
+    >>> a = snegbosonoperators("a")
+    >>> wick(a(AN) * a(CR))
+    1 + dd(a(CR)*a(AN))
     """
     if isinstance(x, (list, tuple)):
         return type(x)(wick(i) for i in x)
@@ -375,23 +402,61 @@ def ddexpand(x):
 
 
 def scalarproductop(a, b):
-    """<0| a^dag b |0> for two states given as operators acting on |0>."""
+    """``<0| a^dag b |0>`` for two states given as operators acting on ``|0>``."""
     return vevwick(as_expr(a).conj() * zeroonvac(b))
 
 
 def braketop(a, op, b):
-    """Matrix element <0| a^dag op b |0> (states in operator form)."""
+    """Matrix element ``<0| a^dag op b |0>`` (states in operator form)."""
     return vev(as_expr(a).conj() * as_expr(op) * as_expr(b))
 
 
 def expvop(op, a):
-    """Expectation value <0| a^dag op a |0>."""
+    """Expectation value ``<0| a^dag op a |0>``."""
     return braketop(a, op, a)
 
 
 def normop(a):
-    """Norm sqrt(<a|a>) of the state a|0>."""
+    """Norm ``sqrt(<a|a>)`` of the state ``a|0>``."""
     return sp.sqrt(scalarproductop(a, a))
+
+
+def _equate_steps(term):
+    """In a product with factors delta(k, q) or delta(k, -q) of two symbols,
+    write the step functions with one of the two: theta(q) -> theta(k) or
+    theta(-k), where k is the first of the two symbols in the standard
+    order. Chains of deltas are followed."""
+    factors = sp.Mul.make_args(term)
+    if not any(isinstance(f, sp.Heaviside) for f in factors):
+        return term
+    rep = {}                # symbol -> +-(its representative)
+
+    def resolve(e):
+        while True:
+            new = e.xreplace(rep)
+            if new == e:
+                return e
+            e = new
+
+    for f in factors:
+        if not isinstance(f, sp.KroneckerDelta):
+            continue
+        i, j = (resolve(a) for a in f.args)
+        pair = []
+        for a in (i, j):
+            sign, sym = (-1, -a) if a.could_extract_minus_sign() else (1, a)
+            if not sym.is_Symbol:
+                break
+            pair.append((sign, sym))
+        if len(pair) != 2 or pair[0][1] == pair[1][1]:
+            continue
+        (s1, a1), (s2, a2) = sorted(pair, key=lambda u: sp.default_sort_key(u[1]))
+        rep[a2] = s1 * s2 * a1          # s1 a1 = s2 a2
+    if not rep:
+        return term
+    out = [sp.Heaviside(resolve(f.args[0])) if isinstance(f, sp.Heaviside) else f
+           for f in factors]
+    return sp.Mul(*out)
 
 
 def SimplifyKD(x):
@@ -399,8 +464,13 @@ def SimplifyKD(x):
 
     Uses delta^n = delta, theta^n = theta, theta(k) theta(-k) = 0 and
     theta(k) + theta(-k) = 1 (levels exactly at the Fermi level are not
-    considered), delta(k, l) theta(k) theta(-l) = 0, and evaluates the
+    considered), delta(k, l) theta(k) theta(-l) = 0,
+    delta(k, l) theta(l) = delta(k, l) theta(k), and evaluates the
     cofactor of delta(k, n) at k = n for a number n.
+
+    >>> k, q = snegfreeindexes("k q")
+    >>> SimplifyKD(sp.KroneckerDelta(k, q) * (sp.Heaviside(k) - sp.Heaviside(q)))
+    0
     """
     if isinstance(x, Expr):
         return x.map_coeffs(SimplifyKD)
@@ -423,6 +493,7 @@ def SimplifyKD(x):
                     term = f * (term / f).subs(j, i)
         if term == 0:
             return S.Zero
+        term = _equate_steps(term)
         factors = sp.Mul.make_args(term)
         steps = [f.args[0] for f in factors if isinstance(f, sp.Heaviside)]
         deltas = [f.args for f in factors if isinstance(f, sp.KroneckerDelta)]
