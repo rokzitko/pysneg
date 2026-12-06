@@ -13,6 +13,7 @@ import re
 
 import pytest
 import sympy as sp
+from sympy.core.function import AppliedUndef, UndefinedFunction
 from sympy.parsing.mathematica import parse_mathematica
 
 from conftest import make_namespace
@@ -53,6 +54,10 @@ def scalar(text, ns):
     text = re.sub(r"\*\^(-?\d+)", r"*10^(\1)", text)
     e = parse_mathematica(text)
     e = e.xreplace({s: symbol(s, ns) for s in e.free_symbols})
+    # functions declared in the test namespace, e.g. the band energy epsf(k)
+    e = e.replace(lambda u: isinstance(u, AppliedUndef)
+                  and isinstance(ns.get(u.func.__name__), UndefinedFunction),
+                  lambda u: ns[u.func.__name__](*u.args))
     for name, fn in MATHEMATICA_FUNCTIONS.items():
         e = e.replace(lambda u, name=name: isinstance(u, sp.Function) and u.func.__name__ == name,
                       lambda u, fn=fn: fn(*u.args))

@@ -347,7 +347,7 @@ def _columns(cols, n):
     return np.array(list(cols) + [_phconj(x, n) for x in cols]).T
 
 
-def _bogoliubov_fermion(M, n, tol0):
+def _bogoliubov_fermion(M, n, tol0, mom=False):
     import numpy as np
     M = (M + M.conj().T) / 2
     vals, vecs = np.linalg.eigh(M)
@@ -357,6 +357,13 @@ def _bogoliubov_fermion(M, n, tol0):
     zero = [i for i, v in enumerate(vals) if abs(v) <= tol]
     if len(pos) > n or len(neg) > n:
         raise ValueError(f"the matrix does not have {n} eigenvalues of each sign")
+    if mom:
+        # zero modes are assigned to the particle columns first
+        part = pos + zero[:n - len(pos)]
+        hole = neg + zero[n - len(pos):]
+        part.sort(key=lambda i: vals[i])
+        hole.sort(key=lambda i: -vals[i])
+        return vals[part + hole], vecs[:, part + hole]
     cols = [vecs[:, i] for i in pos]
     eps = [vals[i] for i in pos]
     if zero:
@@ -380,7 +387,7 @@ def _bogoliubov_fermion(M, n, tol0):
     return np.array(eps)[order], _columns([cols[i] for i in order], n)
 
 
-def _bogoliubov_boson(M, n, tol0):
+def _bogoliubov_boson(M, n, tol0, mom=False):
     # Colpa, Physica A 93, 327 (1978): M = K^dagger K, W = K eta K^dagger,
     # T = K^-1 U |L|^(1/2) with the eigenvectors U and eigenvalues L of W.
     import numpy as np
@@ -394,18 +401,25 @@ def _bogoliubov_boson(M, n, tol0):
     W = K @ eta @ K.conj().T
     vals, vecs = np.linalg.eigh((W + W.conj().T) / 2)
     pos = [i for i, v in enumerate(vals) if v > 0]
-    if len(pos) != n:
+    neg = [i for i, v in enumerate(vals) if v < 0]
+    if len(pos) != n or len(neg) != n:
         raise ValueError("the bosonic BdG matrix is not positive definite "
                          "(dynamical instability or zero modes)")
+    if mom:
+        order = sorted(pos, key=lambda i: vals[i]) + sorted(neg, key=lambda i: -vals[i])
+        eps = np.abs(vals[order])
+        return eps, Ki @ vecs[:, order] @ np.diag(np.sqrt(eps))
     eps = vals[pos]
     cols = (Ki @ vecs[:, pos] @ np.diag(np.sqrt(eps))).T
     return eps, _columns(list(cols), n)
 
 
-def _bogoliubov_symbolic(M, n, boson):
+def _bogoliubov_symbolic(M, n, boson, mom=False):
     """Blocks of the graph of nonzero matrix elements, each with at most two
     indexes. Returns (eps, T, conjugate of T); the conjugate is formed
-    assuming real diagonal elements and real energies."""
+    assuming real diagonal elements and real energies. With mom, all 2n
+    eigenvectors are returned as columns (particle columns, then hole
+    columns) with the diagonal elements of T^dagger M T."""
     M = sp.Matrix(M)
     N = 2 * n
     comp = list(range(N))
@@ -461,6 +475,10 @@ def _bogoliubov_symbolic(M, n, boson):
     part = sorted((c for c in cols if c[0] == "p"), key=lambda c: c[1])
     if len(part) != n:
         raise ValueError(f"the matrix does not have {n} quasiparticle modes")
+    if mom:
+        both = part + sorted((c for c in cols if c[0] == "h"), key=lambda c: c[1])
+        return ([c[2] for c in both], sp.Matrix.hstack(*[c[3] for c in both]),
+                sp.Matrix.hstack(*[c[4] for c in both]))
 
     def rot(v):
         return sp.Matrix(list(v[n:]) + list(v[:n]))
@@ -481,25 +499,27 @@ def _ph_symmetric(M, n, boson):
     return all(_is_small(x) for x in tx + (-1 if boson else 1) * M)
 
 
-def _bogoliubov(M, stat, tol):
-    """(eps, T, conjugate of T); NumPy arrays for numerical matrices."""
+def _bogoliubov(M, stat, tol, mom=False):
+    """(eps, T, conjugate of T); NumPy arrays for numerical matrices. With
+    mom, M is a Bloch BdG matrix H(k)."""
     import numpy as np
     shape = np.shape(M) if isinstance(M, np.ndarray) else sp.Matrix(M).shape
     if shape[0] != shape[1] or shape[0] % 2:
         raise ValueError("the BdG matrix must be a square matrix of even dimension")
     n = shape[0] // 2
     boson = stat == BOSON
-    if not _ph_symmetric(M, n, boson):
+    if not mom and not _ph_symmetric(M, n, boson):
         raise ValueError("the matrix does not have the particle-hole symmetry of the "
-                         "BdG matrix of the modes (a, a^dagger)")
+                         "BdG matrix of the modes (a, a^dagger); for Bloch BdG matrices "
+                         "H(k) use momentum=True")
     num = _numeric(M)
     if num is None:
-        return _bogoliubov_symbolic(M, n, boson)
-    eps, T = (_bogoliubov_boson if boson else _bogoliubov_fermion)(num, n, tol)
+        return _bogoliubov_symbolic(M, n, boson, mom)
+    eps, T = (_bogoliubov_boson if boson else _bogoliubov_fermion)(num, n, tol, mom)
     return eps, T, T.conj()
 
 
-def bogoliubov(M, modes, tol=1e-10):
+def bogoliubov(M, modes, tol=1e-10, momentum=False):
     """Bogoliubov transformation of a quadratic Hamiltonian.
 
     ``bogoliubov(M, "fermion")`` or ``bogoliubov(M, "boson")`` takes the BdG
@@ -518,10 +538,22 @@ def bogoliubov(M, modes, tol=1e-10):
     of at most two indices, e.g. the BCS problem; the energies are then
     listed in the order of the modes and are not sorted, and a mode of
     negative energy is not exchanged with its hole partner.
+
+    With ``momentum=True``, M is a Bloch BdG matrix :math:`H(k)` of
+    :math:`\\Psi_k = (c_k, c_{-k}^\\dagger)` from
+    :func:`~pysneg.momentum.bdghamiltonian`, whose particle-hole symmetry
+    relates k and -k. All 2n columns of T are then eigenvectors of
+    :math:`H(k)` (fermions) or of :math:`\\eta H(k)` (bosons), and ``eps``
+    lists the 2n diagonal elements of :math:`T^\\dagger H(k) T`: the
+    energies of :math:`\\gamma_k` in increasing order, followed by
+    :math:`-\\epsilon(-k)` (fermions) or :math:`\\epsilon(-k)` (bosons).
     """
     if isinstance(modes, str):
-        eps, T, _ = _bogoliubov(M, _stat_name(modes), tol)
+        eps, T, _ = _bogoliubov(M, _stat_name(modes), tol, bool(momentum))
         return eps, T
+    if momentum:
+        raise ValueError("momentum=True requires a Bloch BdG matrix and the statistics "
+                         '("fermion" or "boson")')
     modes, stat = _setup(modes)
     Mq, E0 = quadraticform(M, modes)
     eps, T, _ = _bogoliubov(Mq, stat, tol)
@@ -579,13 +611,14 @@ def _occupation(stat, eps, temperature):
     return 1 / (x - 1) if stat == BOSON else 1 / (x + 1)
 
 
-def _correlation(M, stat, temperature, tol=_TOL):
+def _correlation(M, stat, temperature, tol=_TOL, mom=False):
     """Correlation matrix G_pq = <Psi_p Psi_q^dagger> at the given temperature.
 
     For fermions with a numerical M, G = (1 + exp(-M/T))^-1 directly (zero
     modes are half occupied at T = 0). Otherwise G = T D T^dagger with the
     occupations of the columns of T; at T = 0 symbolic quasiparticle
-    energies are assumed positive."""
+    energies of particle columns are assumed positive. With mom, M is a
+    Bloch BdG matrix H(k)."""
     import numpy as np
     num = _numeric(M)
     if stat == FERMION and num is not None:
@@ -596,12 +629,21 @@ def _correlation(M, stat, temperature, tol=_TOL):
         else:
             g = 1.0 / (1.0 + np.exp(-vals / float(temperature)))
         return vecs @ np.diag(g) @ vecs.conj().T
-    eps, T, Tc = _bogoliubov(M, stat, tol)
+    eps, T, Tc = _bogoliubov(M, stat, tol, mom)
+    n = len(eps) // 2 if mom else len(eps)
     if num is not None:
         occ = np.zeros(len(eps)) if temperature == 0 else 1.0 / (np.exp(eps / float(temperature)) - 1.0)
-        return T @ np.diag(np.concatenate([1 + occ, occ])) @ T.conj().T
+        d = np.concatenate([1 + occ[:n], occ[n:]] if mom else [1 + occ, occ])
+        return T @ np.diag(d) @ T.conj().T
     occ = [_occupation(stat, e, temperature) for e in eps]
-    d = [(1 + o if stat == BOSON else 1 - o) for o in occ] + occ
+    if not mom:
+        d = [(1 + o if stat == BOSON else 1 - o) for o in occ] + occ
+    elif stat == BOSON:
+        d = [1 + o for o in occ[:n]] + occ[n:]
+    elif temperature == 0:
+        d = [1] * n + [0] * n
+    else:
+        d = [1 - o for o in occ]
     return T * sp.diag(*d) * Tc.T
 
 
@@ -644,9 +686,32 @@ def _zero(c):
     return isinstance(c, (int, float, complex, sp.Basic)) and c == 0
 
 
-def _gaussian(expr, idx, G):
+def _bloch_index(modes):
+    """Positions (p, q) of the operators of Psi_k = (c_k, c_-k^dagger): the
+    operator is Psi_p or Psi_q^dagger (None otherwise)."""
+    idx = {}
+    for i, m in enumerate(modes):
+        try:
+            psi, psid = _single_op(m(AN)), _single_op(m(CR))
+        except ValueError:
+            raise ValueError("the modes must be single operators") from None
+        idx[psi] = (i, idx.get(psi, (None, None))[1])
+        idx[psid] = (idx.get(psid, (None, None))[0], i)
+    return idx
+
+
+def _gaussian(expr, idx, G, eta=None, boson=False):
     def con(o1, o2):
-        return G[idx[o1][0], idx[o2][1]]
+        (p1, q1), (p2, q2) = idx[o1], idx[o2]
+        if p1 is not None and q2 is not None:
+            return G[p1, q2]
+        if q1 is not None and p2 is not None:
+            # <Psi_q^dagger Psi_p> = delta_pq - G_pq (fermions) or
+            # G_pq - eta_p delta_pq (bosons)
+            if boson:
+                return G[p2, q1] - (eta[p2] if p2 == q1 else 0)
+            return (1 if p2 == q1 else 0) - G[p2, q1]
+        return 0
 
     res = S.Zero
     for s, c in _nosums(expr, "gaussianaverage").terms.items():
@@ -657,7 +722,7 @@ def _gaussian(expr, idx, G):
     return _number(res)
 
 
-def gaussianaverage(expr, M, modes, temperature, tol=1e-10):
+def gaussianaverage(expr, M, modes, temperature, tol=1e-10, momentum=None, indexposition=1):
     """Expectation value in the thermal state of a quadratic Hamiltonian.
 
     ``M`` is the BdG matrix of the modes (as returned by
@@ -668,20 +733,43 @@ def gaussianaverage(expr, M, modes, temperature, tol=1e-10):
     \\rangle` at the given temperature (:math:`k_B = 1`; ``temperature=0``
     is the ground state, with zero modes of fermions half occupied). The
     modes must be single operators.
+
+    With ``momentum=k`` (a declared momentum index), the system is
+    translation invariant: ``M`` is the Bloch BdG matrix :math:`H(k)` from
+    :func:`~pysneg.momentum.bdghamiltonian` or the momentum-space
+    Hamiltonian, and ``modes`` are orbital templates as in that function
+    (with the momentum at the index position ``indexposition``). The
+    averages are taken in the thermal state of :math:`\\tfrac12 \\Psi_k^\\dagger
+    H(k) \\Psi_k` with :math:`\\Psi_k = (c_k, c_{-k}^\\dagger)`; ``expr``
+    contains operators with the momenta k and -k.
     """
-    modes, stat = _setup(modes)
-    n = len(modes)
-    if isinstance(M, Expr):
-        M = quadraticform(M, modes)[0]
     import numpy as np
+    if momentum is None:
+        modes, stat = _setup(modes)
+        n = len(modes)
+        if isinstance(M, Expr):
+            M = quadraticform(M, modes)[0]
+        idx = _index(modes)
+    else:
+        from .momentum import _bdgmodes, bdghamiltonian
+        from .sums import momentumindexQ
+        if not momentumindexQ(momentum):
+            raise TypeError(f"{momentum!r} must be a declared momentum index")
+        orbitals = list(modes)
+        modes = _bdgmodes(orbitals, momentum, indexposition)
+        n = len(modes) // 2
+        stat = _statistics(modes[:n])
+        if isinstance(M, Expr):
+            M = bdghamiltonian(M, orbitals, momentum, indexposition=indexposition)[0]
+        idx = _bloch_index(modes)
     shape = np.shape(M) if isinstance(M, np.ndarray) else sp.Matrix(M).shape
     if shape != (2 * n, 2 * n):
         raise ValueError(f"the matrix dimension {shape} does not match {n} modes")
-    G = _correlation(M, stat, temperature, tol)
-    idx = _index(modes)
+    G = _correlation(M, stat, temperature, tol, momentum is not None)
+    eta, boson = _eta(stat, n), stat == BOSON
     if isinstance(expr, (list, tuple)):
-        return [_gaussian(e, idx, G) for e in expr]
-    return _gaussian(expr, idx, G)
+        return [_gaussian(e, idx, G, eta, boson) for e in expr]
+    return _gaussian(expr, idx, G, eta, boson)
 
 
 # --- mean-field decoupling --------------------------------------------------------

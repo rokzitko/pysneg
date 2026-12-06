@@ -45,6 +45,8 @@ def make_namespace():
     R, R2 = sneglatticeindexes("R R2", Ns)
     kk, pp, qq = snegmomentumindexes("kk pp qq", Ns)
     a1, a2 = sneglatticevectors("a1", "a2")
+    # real functions of an index: band energies and hybridisations
+    ns.update(epsf=sp.Function("epsf", real=True), vf=sp.Function("vf", real=True))
     ns.update(ck=fermion("ck"), fk=snegspinlessfermionoperators("fk"),
               bk=snegbosonoperators("bk"), Ns=Ns, R=R, R2=R2, kk=kk, pp=pp, qq=qq,
               a1=a1, a2=a2)

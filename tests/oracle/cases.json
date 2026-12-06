@@ -19,7 +19,8 @@
   "snegbosonoperators[bk]",
   "sneglatticeindexes[{R, R2}, Ns]",
   "snegmomentumindexes[{kk, pp, qq}, Ns]",
-  "sneglatticevectors[a1, a2]"
+  "sneglatticevectors[a1, a2]",
+  "snegrealfunctions[epsf, vf]"
  ],
  "cases": [
   {
@@ -3450,6 +3451,151 @@
    "id": "fr-24",
    "wl": "fourier[sum[x nc[a[CR, R], a[AN, R + a1]] + x nc[a[CR, R + a1], a[AN, R]], {R}], a -> bk, R -> kk]",
    "py": "fourier(sum(x*a(CR, R)*a(AN, R + a1) + x*a(CR, R + a1)*a(AN, R), R), a, bk, R, kk)"
+  },
+  {
+   "id": "sw-01",
+   "wl": "With[{e = eigenoperators[nc[c[CR,1,UP], c[AN,2,UP]] + nc[c[CR,2,DO], c[AN,1,DO]], (U (hubbard[c[1]] + hubbard[c[2]]))]}, {Total[e[[All, 2]]], Total[Map[#[[1]] #[[2]] &, e]], Total[Map[#[[1]]^2 #[[2]] &, e]], Length[e]}]",
+   "py": "(lambda e: [sum(o for w, o in e), sum(w*o for w, o in e), sum(w**2*o for w, o in e), len(e)])(eigenoperators(c(CR,1,UP)*c(AN,2,UP) + c(CR,2,DO)*c(AN,1,DO), (U*(hubbard(c(1)) + hubbard(c(2))))))"
+  },
+  {
+   "id": "sw-02",
+   "wl": "With[{e = eigenoperators[nc[S[1,4], c[CR,1,DO], c[AN,1,UP]] + nc[a[CR], d[AN,UP]], x S[1,3] + y nc[a[CR], a[AN]] + eps number[d[]] + t number[c[1]]]}, {Total[e[[All, 2]]], Total[Map[#[[1]] #[[2]] &, e]], Total[Map[#[[1]]^2 #[[2]] &, e]], Length[e]}]",
+   "py": "(lambda e: [sum(o for w, o in e), sum(w*o for w, o in e), sum(w**2*o for w, o in e), len(e)])(eigenoperators(S(1,sp_)*c(CR,1,DO)*c(AN,1,UP) + a(CR)*d(AN,UP), x*S(1,sz) + y*a(CR)*a(AN) + eps*number(d()) + t*number(c(1))))"
+  },
+  {
+   "id": "sw-03",
+   "wl": "With[{e = eigenoperators[X[1,\"0\",\"UP\"] + X[1,\"UP\",\"2\"] + nc[X[1,\"DO\",\"0\"], X[2,\"0\",\"2\"]], U X[1,\"2\",\"2\"] + eps X[1,\"UP\",\"UP\"] + x X[2,\"2\",\"2\"]]}, {Total[e[[All, 2]]], Total[Map[#[[1]] #[[2]] &, e]], Total[Map[#[[1]]^2 #[[2]] &, e]], Length[e]}]",
+   "py": "(lambda e: [sum(o for w, o in e), sum(w*o for w, o in e), sum(w**2*o for w, o in e), len(e)])(eigenoperators(X(1,\"0\",\"UP\") + X(1,\"UP\",\"2\") + X(1,\"DO\",\"0\")*X(2,\"0\",\"2\"), U*X(1,\"2\",\"2\") + eps*X(1,\"UP\",\"UP\") + x*X(2,\"2\",\"2\")))"
+  },
+  {
+   "id": "sw-04",
+   "wl": "schriefferwolff[(U (hubbard[c[1]] + hubbard[c[2]])), -t hop[c[1], c[2]], nc[projector1[c[1]], projector1[c[2]]], 4]",
+   "py": "schriefferwolff((U*(hubbard(c(1)) + hubbard(c(2)))), -t*hop(c(1), c(2)), projector1(c(1))*projector1(c(2)), 4)"
+  },
+  {
+   "id": "sw-05",
+   "wl": "schriefferwolff[(U (hubbard[c[1]] + hubbard[c[2]])), -t hop[c[1], c[2]], nc[projector1[c[1]], projector1[c[2]]], 2, \"Generator\" -> True]",
+   "py": "schriefferwolff((U*(hubbard(c(1)) + hubbard(c(2)))), -t*hop(c(1), c(2)), projector1(c(1))*projector1(c(2)), 2, generator=True)"
+  },
+  {
+   "id": "sw-06",
+   "wl": "schriefferwolff[U (X[1,\"2\",\"2\"] + X[2,\"2\",\"2\"]), fermionstox[-t hop[c[1], c[2]], c -> X], nc[X[1,\"UP\",\"UP\"] + X[1,\"DO\",\"DO\"], X[2,\"UP\",\"UP\"] + X[2,\"DO\",\"DO\"]], 2]",
+   "py": "schriefferwolff(U*(X(1,\"2\",\"2\") + X(2,\"2\",\"2\")), fermionstox(-t*hop(c(1), c(2)), c, X), (X(1,\"UP\",\"UP\") + X(1,\"DO\",\"DO\"))*(X(2,\"UP\",\"UP\") + X(2,\"DO\",\"DO\")), 2)"
+  },
+  {
+   "id": "sw-07",
+   "wl": "schriefferwolff[sum[epsf[k] (number[c[k], UP] + number[c[k], DO]), {k}] + eps number[d[]] + U hubbard[d[]], sum[vf[k] hop[c[k], d[]], {k}], projector1[d[]], 2]",
+   "py": "schriefferwolff(sum(epsf(k)*(number(c(k), UP) + number(c(k), DO)), k) + eps*number(d()) + U*hubbard(d()), sum(vf(k)*hop(c(k), d()), k), projector1(d()), 2)"
+  },
+  {
+   "id": "sw-08",
+   "wl": "schriefferwolff[U sum[hubbard[c[R]], {R}], -t sum[hop[c[R], c[R + 1]], {R}], {c, projector1}, 2]",
+   "py": "schriefferwolff(U*sum(hubbard(c(R)), R), -t*sum(hop(c(R), c(R + 1)), R), (c, projector1), 2)"
+  },
+  {
+   "id": "sw-09",
+   "wl": "schriefferwolff[U sum[hubbard[c[R]], {R}], -t sum[hop[c[R], c[R + 1]], {R}], {c, 1 - nc[number[#, UP], number[#, DO]] &}, 2]",
+   "py": "schriefferwolff(U*sum(hubbard(c(R)), R), -t*sum(hop(c(R), c(R + 1)), R), (c, lambda o: 1 - hubbard(o)), 2)"
+  },
+  {
+   "id": "sw-10",
+   "wl": "schriefferwolff[U Sum[hubbard[c[i]], {i, 3}], -t (hop[c[1], c[2]] + hop[c[2], c[3]]), nc @@ Table[1 - hubbard[c[i]], {i, 3}], 3]",
+   "py": "schriefferwolff(U*sum(hubbard(c(i)) for i in (1, 2, 3)), -t*(hop(c(1), c(2)) + hop(c(2), c(3))), (1 - hubbard(c(1)))*(1 - hubbard(c(2)))*(1 - hubbard(c(3))), 3)"
+  },
+  {
+   "id": "sw-11",
+   "wl": "schriefferwolff[eps number[d[]] + U hubbard[d[]] + x number[c[1]] + y (number[d[], UP] - number[d[], DO]), t hop[c[1], d[]], projector1[d[]], 3]",
+   "py": "schriefferwolff(eps*number(d()) + U*hubbard(d()) + x*number(c(1)) + y*(number(d(), UP) - number(d(), DO)), t*hop(c(1), d()), projector1(d()), 3)"
+  },
+  {
+   "id": "sw-12",
+   "wl": "schriefferwolff[U sum[hubbard[c[R]], {R}], -t sum[hop[c[R], c[R + a1]], {R}], {c, projector1}, 2]",
+   "py": "schriefferwolff(U*sum(hubbard(c(R)), R), -t*sum(hop(c(R), c(R + a1)), R), (c, projector1), 2)"
+  },
+  {
+   "id": "sw-13",
+   "wl": "Quiet[schriefferwolff[y nc[a[CR], a[AN]] + eps number[d[]] + U hubbard[d[]] + x number[c[1]], t nc[hop[c[1], d[]], a[CR] + a[AN]], projector1[d[]], 2], Part::partw]",
+   "py": "schriefferwolff(y*a(CR)*a(AN) + eps*number(d()) + U*hubbard(d()) + x*number(c(1)), t*hop(c(1), d())*(a(CR) + a(AN)), projector1(d()), 2)"
+  },
+  {
+   "id": "mo-01",
+   "wl": "bogoliubov[(First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]), \"Fermion\", \"Momentum\" -> True]",
+   "py": "list(bogoliubov(bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)), \"fermion\", momentum=True))"
+  },
+  {
+   "id": "mo-02",
+   "wl": "Simplify[gaussianaverage[{nc[ck[AN, -kk, DO], ck[AN, kk, UP]], number[ck[kk], UP], number[ck[-kk], DO], nc[number[ck[kk], UP], number[ck[-kk], DO]], nc[ck[CR, kk, UP], ck[AN, kk, DO]]}, (First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]), {ck}, 0, \"Momentum\" -> kk] /. {epsf[kk] -> 2/5, x -> 3/10}]",
+   "py": "[sp.simplify(sp.sympify(v).subs({epsf(kk): Rational(2,5), x: Rational(3,10)})) for v in gaussianaverage([ck(AN, -kk, DO)*ck(AN, kk, UP), number(ck(kk), UP), number(ck(-kk), DO), number(ck(kk), UP)*number(ck(-kk), DO), ck(CR, kk, UP)*ck(AN, kk, DO)], bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)), [ck], 0, momentum=kk)]"
+  },
+  {
+   "id": "mo-03",
+   "wl": "N[gaussianaverage[{nc[ck[AN, -kk, DO], ck[AN, kk, UP]], number[ck[kk], UP], number[ck[-kk], DO], nc[number[ck[kk], UP], number[ck[-kk], DO]], nc[ck[CR, kk, UP], ck[AN, kk, DO]]}, (First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]), {ck}, y, \"Momentum\" -> kk] /. {epsf[kk] -> 2/5, x -> 3/10, y -> 1/5}]",
+   "py": "[sp.sympify(v).subs({epsf(kk): Rational(2,5), x: Rational(3,10), y: Rational(1,5)}).evalf() for v in gaussianaverage([ck(AN, -kk, DO)*ck(AN, kk, UP), number(ck(kk), UP), number(ck(-kk), DO), number(ck(kk), UP)*number(ck(-kk), DO), ck(CR, kk, UP)*ck(AN, kk, DO)], bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)), [ck], y, momentum=kk)]"
+  },
+  {
+   "id": "mo-04",
+   "wl": "gaussianaverage[{nc[ck[AN, -kk, DO], ck[AN, kk, UP]], number[ck[kk], UP], number[ck[-kk], DO], nc[number[ck[kk], UP], number[ck[-kk], DO]], nc[ck[CR, kk, UP], ck[AN, kk, DO]]}, (First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]) /. {epsf[kk] -> 2/5, x -> 3/10}, {ck}, 1/5, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([ck(AN, -kk, DO)*ck(AN, kk, UP), number(ck(kk), UP), number(ck(-kk), DO), number(ck(kk), UP)*number(ck(-kk), DO), ck(CR, kk, UP)*ck(AN, kk, DO)], bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)).subs({epsf(kk): Rational(2,5), x: Rational(3,10)}), [ck], Rational(1,5), momentum=kk)"
+  },
+  {
+   "id": "mo-05",
+   "wl": "gaussianaverage[{nc[ck[AN, -kk, DO], ck[AN, kk, UP]], number[ck[kk], UP], number[ck[-kk], DO], nc[number[ck[kk], UP], number[ck[-kk], DO]], nc[ck[CR, kk, UP], ck[AN, kk, DO]]}, (First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]) /. {epsf[kk] -> 2/5, x -> 3/10}, {ck}, 0, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([ck(AN, -kk, DO)*ck(AN, kk, UP), number(ck(kk), UP), number(ck(-kk), DO), number(ck(kk), UP)*number(ck(-kk), DO), ck(CR, kk, UP)*ck(AN, kk, DO)], bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)).subs({epsf(kk): Rational(2,5), x: Rational(3,10)}), [ck], 0, momentum=kk)"
+  },
+  {
+   "id": "mo-06",
+   "wl": "gaussianaverage[{number[fk[kk]], number[fk[-kk]], nc[fk[CR, kk], fk[CR, -kk]]}, sum[-number[fk[kk]], {kk}], {fk}, 0, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([number(fk(kk)), number(fk(-kk)), fk(CR, kk)*fk(CR, -kk)], sum(-number(fk(kk)), kk), [fk], 0, momentum=kk)"
+  },
+  {
+   "id": "mo-07",
+   "wl": "bogoliubov[First[bdghamiltonian[sum[eps nc[bk[CR, kk], bk[AN, kk]] + x/2 (nc[bk[CR, kk], bk[CR, -kk]] + nc[bk[AN, -kk], bk[AN, kk]]), {kk}], {bk}, kk]], \"Boson\", \"Momentum\" -> True]",
+   "py": "list(bogoliubov(bdghamiltonian(sum(eps*bk(CR, kk)*bk(AN, kk) + x/2*(bk(CR, kk)*bk(CR, -kk) + bk(AN, -kk)*bk(AN, kk)), kk), [bk], kk)[0], \"boson\", momentum=True))"
+  },
+  {
+   "id": "mo-08",
+   "wl": "N[gaussianaverage[{nc[bk[CR, kk], bk[AN, kk]], nc[bk[AN, -kk], bk[AN, kk]], nc[bk[CR, -kk], bk[AN, -kk]], nc[bk[CR, kk], bk[CR, kk], bk[AN, kk], bk[AN, kk]]}, sum[eps nc[bk[CR, kk], bk[AN, kk]] + x/2 (nc[bk[CR, kk], bk[CR, -kk]] + nc[bk[AN, -kk], bk[AN, kk]]), {kk}], {bk}, 0, \"Momentum\" -> kk] /. {eps -> 1, x -> 3/5}]",
+   "py": "[sp.sympify(v).subs({eps: 1, x: Rational(3,5)}).evalf() for v in gaussianaverage([bk(CR, kk)*bk(AN, kk), bk(AN, -kk)*bk(AN, kk), bk(CR, -kk)*bk(AN, -kk), bk(CR, kk)*bk(CR, kk)*bk(AN, kk)*bk(AN, kk)], sum(eps*bk(CR, kk)*bk(AN, kk) + x/2*(bk(CR, kk)*bk(CR, -kk) + bk(AN, -kk)*bk(AN, kk)), kk), [bk], 0, momentum=kk)]"
+  },
+  {
+   "id": "mo-09",
+   "wl": "N[gaussianaverage[{nc[bk[CR, kk], bk[AN, kk]], nc[bk[AN, -kk], bk[AN, kk]], nc[bk[CR, -kk], bk[AN, -kk]], nc[bk[CR, kk], bk[CR, kk], bk[AN, kk], bk[AN, kk]]}, sum[eps nc[bk[CR, kk], bk[AN, kk]] + x/2 (nc[bk[CR, kk], bk[CR, -kk]] + nc[bk[AN, -kk], bk[AN, kk]]), {kk}], {bk}, y, \"Momentum\" -> kk] /. {eps -> 1, x -> 3/5, y -> 1/2}]",
+   "py": "[sp.sympify(v).subs({eps: 1, x: Rational(3,5), y: Rational(1,2)}).evalf() for v in gaussianaverage([bk(CR, kk)*bk(AN, kk), bk(AN, -kk)*bk(AN, kk), bk(CR, -kk)*bk(AN, -kk), bk(CR, kk)*bk(CR, kk)*bk(AN, kk)*bk(AN, kk)], sum(eps*bk(CR, kk)*bk(AN, kk) + x/2*(bk(CR, kk)*bk(CR, -kk) + bk(AN, -kk)*bk(AN, kk)), kk), [bk], y, momentum=kk)]"
+  },
+  {
+   "id": "mo-10",
+   "wl": "gaussianaverage[{nc[bk[CR, kk], bk[AN, kk]], nc[bk[AN, -kk], bk[AN, kk]], nc[bk[CR, -kk], bk[AN, -kk]], nc[bk[CR, kk], bk[CR, kk], bk[AN, kk], bk[AN, kk]]}, {{1, 3/5}, {3/5, 6/5}}, {bk}, 1/2, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([bk(CR, kk)*bk(AN, kk), bk(AN, -kk)*bk(AN, kk), bk(CR, -kk)*bk(AN, -kk), bk(CR, kk)*bk(CR, kk)*bk(AN, kk)*bk(AN, kk)], sp.Matrix([[5, 3], [3, 6]])/5, [bk], Rational(1,2), momentum=kk)"
+  },
+  {
+   "id": "mo-11",
+   "wl": "With[{r = bogoliubov[{{1, 1/5, 3/5, 0}, {1/5, 6/5, 0, 1/2}, {3/5, 0, 11/10, 1/5}, {0, 1/2, 1/5, 13/10}}, \"Boson\", \"Momentum\" -> True]}, {r[[1]], Abs[r[[2]]]^2}]",
+   "py": "(lambda r: [list(r[0]), (abs(r[1])**2).tolist()])(bogoliubov(sp.Matrix([[10, 2, 6, 0], [2, 12, 0, 5], [6, 0, 11, 2], [0, 5, 2, 13]])/10, \"boson\", momentum=True))"
+  },
+  {
+   "id": "mo-12",
+   "wl": "With[{r = bogoliubov[{{3/10, 1/5, 2/5, 0}, {1/5, 1/2, 0, 1/10}, {2/5, 0, -7/10, 1/5}, {0, 1/10, 1/5, -1/5}}, \"Fermion\", \"Momentum\" -> True]}, {r[[1]], Abs[r[[2]]]^2}]",
+   "py": "(lambda r: [list(r[0]), (abs(r[1])**2).tolist()])(bogoliubov(sp.Matrix([[3, 2, 4, 0], [2, 5, 0, 1], [4, 0, -7, 2], [0, 1, 2, -2]])/10, \"fermion\", momentum=True))"
+  },
+  {
+   "id": "mo-13",
+   "wl": "First[bogoliubov[{{0, 0}, {0, 0}}, \"Fermion\", \"Momentum\" -> True]]",
+   "py": "list(bogoliubov(sp.zeros(2, 2), \"fermion\", momentum=True)[0])"
+  },
+  {
+   "id": "mo-14",
+   "wl": "gaussianaverage[{number[bk[kk, \"A\"]], nc[bk[AN, -kk, \"B\"], bk[AN, kk, \"A\"]], nc[bk[CR, kk, \"B\"], bk[AN, kk, \"A\"]], number[bk[-kk, \"B\"]]}, {{1, 1/5, 3/5, 0}, {1/5, 6/5, 0, 1/2}, {3/5, 0, 11/10, 1/5}, {0, 1/2, 1/5, 13/10}}, {bk[\"A\"], bk[\"B\"]}, 1/3, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([number(bk(kk, \"A\")), bk(AN, -kk, \"B\")*bk(AN, kk, \"A\"), bk(CR, kk, \"B\")*bk(AN, kk, \"A\"), number(bk(-kk, \"B\"))], sp.Matrix([[10, 2, 6, 0], [2, 12, 0, 5], [6, 0, 11, 2], [0, 5, 2, 13]])/10, [bk(\"A\"), bk(\"B\")], Rational(1,3), momentum=kk)"
+  },
+  {
+   "id": "mo-15",
+   "wl": "gaussianaverage[{number[bk[kk, \"A\"]], nc[bk[AN, -kk, \"B\"], bk[AN, kk, \"A\"]], nc[bk[CR, kk, \"B\"], bk[AN, kk, \"A\"]], number[bk[-kk, \"B\"]]}, {{1, 1/5, 3/5, 0}, {1/5, 6/5, 0, 1/2}, {3/5, 0, 11/10, 1/5}, {0, 1/2, 1/5, 13/10}}, {bk[\"A\"], bk[\"B\"]}, 0, \"Momentum\" -> kk]",
+   "py": "gaussianaverage([number(bk(kk, \"A\")), bk(AN, -kk, \"B\")*bk(AN, kk, \"A\"), bk(CR, kk, \"B\")*bk(AN, kk, \"A\"), number(bk(-kk, \"B\"))], sp.Matrix([[10, 2, 6, 0], [2, 12, 0, 5], [6, 0, 11, 2], [0, 5, 2, 13]])/10, [bk(\"A\"), bk(\"B\")], 0, momentum=kk)"
+  },
+  {
+   "id": "mo-16",
+   "wl": "gaussianaverage[{nc[c[CR, 1, kk, UP], c[AN, 1, kk, UP]], nc[c[AN, 1, -kk, DO], c[AN, 1, kk, UP]]}, {{2/5, 0, 0, -3/10}, {0, 2/5, 3/10, 0}, {0, 3/10, -2/5, 0}, {-3/10, 0, 0, -2/5}}, {c[1]}, 1/5, \"Momentum\" -> kk, \"IndexPosition\" -> 2]",
+   "py": "gaussianaverage([c(CR, 1, kk, UP)*c(AN, 1, kk, UP), c(AN, 1, -kk, DO)*c(AN, 1, kk, UP)], sp.Matrix([[4, 0, 0, -3], [0, 4, 3, 0], [0, 3, -4, 0], [-3, 0, 0, -4]])/10, [c(1)], Rational(1,5), momentum=kk, indexposition=2)"
   }
  ]
 }

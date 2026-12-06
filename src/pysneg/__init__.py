@@ -6,7 +6,7 @@ A Python implementation of the core of the Mathematica package SNEG
 """
 
 from . import (basistools, core, eom, exactdiag, fock, kets, latex, matrices,
-               momentum, ops, quadratic, spin, sums, vev as _vev)
+               momentum, ops, quadratic, spin, sums, sw, vev as _vev)
 from .basistools import *  # noqa: F401,F403
 from .core import *  # noqa: F401,F403
 from .eom import *  # noqa: F401,F403
@@ -20,12 +20,13 @@ from .ops import *  # noqa: F401,F403
 from .quadratic import *  # noqa: F401,F403
 from .spin import *  # noqa: F401,F403
 from .sums import *  # noqa: F401,F403
+from .sw import *  # noqa: F401,F403
 from .vev import *  # noqa: F401,F403
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = (core.__all__ + _vev.__all__ + ops.__all__ + fock.__all__
            + matrices.__all__ + latex.__all__ + basistools.__all__
            + exactdiag.__all__ + quadratic.__all__ + eom.__all__
            + spin.__all__ + kets.__all__ + sums.__all__
-           + momentum.__all__)
+           + momentum.__all__ + sw.__all__)

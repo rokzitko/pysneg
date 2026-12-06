@@ -212,6 +212,14 @@ def blochhamiltonian(H, orbitals, k, indexposition=1, check=True, orbitalpositio
     return h.xreplace({kx: k})
 
 
+def _bdgmodes(orbitals, q, p):
+    """Modes of Psi_q = (c_q, ..., c^dagger_-q, ...): functions t -> operator
+    of t = CR, AN."""
+    up = [m for o in orbitals for m in _blochmodes(o, q, p)]
+    down = [m for o in orbitals for m in _blochmodes(o, -q, p)]
+    return up + [lambda t, m=m: m(OpType(1 - int(t))) for m in down]
+
+
 def bdghamiltonian(H, orbitals, k, indexposition=1, check=True):
     """BdG Hamiltonian in momentum space: returns ``(H(k), E0)`` with
     :math:`H = \\tfrac12 \\sum_k \\Psi_k^\\dagger H(k) \\Psi_k + E_0` for a
@@ -225,9 +233,7 @@ def bdghamiltonian(H, orbitals, k, indexposition=1, check=True):
     p = indexposition
 
     def modes(q):
-        up = [m for o in orbitals for m in _blochmodes(o, q, p)]
-        down = [m for o in orbitals for m in _blochmodes(o, -q, p)]
-        return up + [lambda t, m=m: m(OpType(1 - int(t))) for m in down]
+        return _bdgmodes(orbitals, q, p)
     mk = modes(kx)
     n = len(mk) // 2
     stat = _statistics(mk[:n])

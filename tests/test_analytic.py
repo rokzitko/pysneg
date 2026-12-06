@@ -610,6 +610,142 @@ def test_schrieffer_wolff_for_matrices(ns):
         schriefferwolffmatrix(sp.diag(0, D), [[0, v], [v, 0]], [0, 0], 2)
 
 
+def _fock(ops):
+    """All product states of the given creation operators (as operators to
+    be applied to the vacuum) and their occupation numbers."""
+    states, occs = [], list(itertools.product((0, 1), repeat=len(ops)))
+    for occ in occs:
+        st = Expr(1)
+        for o, n in zip(ops, occ):
+            if n:
+                st = st * o
+        states.append(st)
+    return states, occs
+
+
+def test_schrieffer_wolff_for_operators(ns):
+    c, d, a = ns["c"], ns["d"], ns["a"]
+    t, U, eps, x, y = ns["t"], ns["U"], ns["eps"], ns["x"], ns["y"]
+    # Hubbard dimer at half filling: J = 4 t^2/U, and the singlet energy
+    # (U - sqrt(U^2 + 16 t^2))/2 = -4 t^2/U + 16 t^4/U^3 - ...
+    H0 = U * (hubbard(c(1)) + hubbard(c(2)))
+    V = -t * hop(c(1), c(2))
+    P = projector1(c(1)) * projector1(c(2))
+    heis = P * (spinspin(c(1), c(2)) - Rational(1, 4))
+    h, gens = schriefferwolff(H0, V, P, 4, generator=True)
+    assert h[0] == 0 and h[1] == 0 and h[3] == 0
+    assert h[2] == 4 * t**2 / U * heis
+    assert (h[4] + 16 * t**4 / U**3 * heis).simplify() == 0
+    u = sp.Symbol("u", positive=True)
+    series = sp.series((u - sp.sqrt(u**2 + 16 * t**2)) / 2, t, 0, 6).removeO()
+    assert sp.simplify(-4 * t**2 / u + 16 * t**4 / u**3 - series) == 0      # S.S - 1/4 = -1
+    S1 = gens[0]
+    assert conj(S1) == -S1
+    assert komutator(H0, S1) == V - P * V * P - (1 - P) * V * (1 - P)
+    assert P * S1 * P == 0
+    assert schriefferwolff(H0, V, P, 2)[2] == h[2]
+    assert schriefferwolff(H0, V, P, 0) == [0]
+    # eigenoperators of the Hubbard atom
+    Hat = eps * number(d()) + U * hubbard(d())
+    eo = eigenoperators(d(CR, UP), Hat)
+    assert sorted((w for w, _ in eo), key=str) == sorted((eps, eps + U), key=str)
+    assert sum(o for _, o in eo) == d(CR, UP)
+    for w, o in eo:
+        assert (komutator(Hat, o) - w * o).simplify() == 0
+    # Anderson impurity coupled to one level, with a magnetic field on the
+    # impurity as a part of the perturbation (so that the third order does
+    # not vanish): the terms agree with the matrix form of the transformation
+    HA = Hat + x * number(c(1))
+    VA = t * hop(c(1), d())
+    VZ = VA + y * (number(d(), UP) - number(d(), DO))
+    states, occs = _fock([d(CR, UP), d(CR, DO), c(CR, 1, UP), c(CR, 1, DO)])
+    pind = [i for i, o in enumerate(occs) if o[0] + o[1] == 1]
+    assert len(pind) == 8
+    vals = {eps: -1, U: 3, x: Rational(1, 5), y: Rational(1, 7), t: 1}
+    num = lambda e: np.array(sp.Matrix(matrixrepresentationop(e, states)).subs(vals), dtype=float)  # noqa: E731
+    ref = schriefferwolffmatrix(num(HA), num(VZ), pind, 3)
+    hA = schriefferwolff(HA, VZ, projector1(d()), 3)
+    q = [i for i in range(16) if i not in pind]
+    for m, r in zip(hA, ref):
+        m = num(m)
+        assert np.allclose(m[np.ix_(pind, pind)], r, atol=1e-12)
+        assert not m[np.ix_(q, pind)].any() and not m[np.ix_(q, q)].any()
+    assert np.abs(ref[2]).max() > 0.1 and np.abs(ref[3]).max() > 0.01
+    # Kondo exchange coupling: E(triplet) - E(singlet) = J
+    h2 = schriefferwolff(HA, VA, projector1(d()), 2)[2]
+    two = [c(CR, 1, UP) * d(CR, UP), c(CR, 1, UP) * d(CR, DO), c(CR, 1, DO) * d(CR, UP)]
+    M = sp.Matrix(matrixrepresentationop(h2, two))
+    J = 2 * t**2 * (1 / (x - eps) + 1 / (eps + U - x))
+    assert sp.simplify(M[0, 0] - (M[1, 1] - M[1, 2]) - J) == 0
+    assert sp.simplify(J - 2 * U * t**2 / ((x - eps) * (eps + U - x))) == 0
+    # boson-assisted hybridisation (the energy denominators contain the
+    # boson energy), compared with the matrix form for two electrons and up
+    # to two bosons; the rows of the states without bosons are not affected
+    # by the truncation
+    HB = HA + y * a(CR) * a(AN)
+    VB = VA * (a(CR) + a(AN))
+    hB = schriefferwolff(HB, VB, projector1(d()), 2)[2]
+    pairs = [(s, o) for s, o in zip(states, occs) if sum(o) == 2]
+    st = [a(CR)**n / sp.sqrt(sp.factorial(n)) * s for n in range(3) for s, _ in pairs]
+    numb = lambda e: np.array(sp.Matrix(matrixrepresentationop(e, st)).subs(vals), dtype=float)  # noqa: E731
+    pb = [i for i in range(len(st)) if pairs[i % 6][1][0] + pairs[i % 6][1][1] == 1]
+    refb = schriefferwolffmatrix(numb(HB), numb(VB), pb, 2)[2]
+    low = [k for k, i in enumerate(pb) if i < 6]
+    assert np.allclose(numb(hB)[np.ix_(pb, pb)][low], refb[low], atol=1e-12)
+    assert np.abs(refb[low]).max() > 0.1 and np.abs(refb[low][:, len(low):]).max() > 0.1
+    # X-operators: the same exchange coupling for the Hubbard dimer
+    X = ns["X"]
+    hX = schriefferwolff(U * (X(1, "2", "2") + X(2, "2", "2")), fermionstox(V, c, X),
+                         (X(1, "UP", "UP") + X(1, "DO", "DO")) * (X(2, "UP", "UP") + X(2, "DO", "DO")), 2)[2]
+    assert (hX - fermionstox(h[2], c, X)).simplify() == 0
+    # errors
+    with pytest.raises(ValueError):
+        schriefferwolff(H0, V, number(c(1)), 2)                    # P^2 != P
+    with pytest.raises(ValueError):
+        schriefferwolff(eps * (number(d()) + number(c(1))), VA, projector1(d()), 2)      # resonance
+    with pytest.raises(ValueError):
+        schriefferwolff(H0, V, P, -1)
+
+
+def test_schrieffer_wolff_on_lattices(ns):
+    c, t, U, x, R, a1, a2 = ns["c"], ns["t"], ns["U"], ns["x"], ns["R"], ns["a1"], ns["a2"]
+    H0 = U * sum(hubbard(c(R)), R)
+
+    def heis(i, j):
+        return projector1(c(i)) * projector1(c(j)) * (spinspin(c(i), c(j)) - Rational(1, 4))
+
+    # Heisenberg model with anisotropic exchange on the square lattice
+    V = -t * sum(hop(c(R), c(R + a1)) + x * hop(c(R), c(R + a2)), R)
+    h = schriefferwolff(H0, V, (c, projector1), 2)
+    assert h[0] == 0 and h[1] == 0
+    J = 4 * t**2 / U
+    sites = list(itertools.product(range(3), repeat=2))
+    ref = sum(J * heis((i, j), ((i + 1) % 3, j)) + J * x**2 * heis((i, j), (i, (j + 1) % 3)) for i, j in sites)
+    assert (sumCluster(h[2], (3, 3), {a1: (1, 0), a2: (0, 1)}) - ref).simplify() == 0
+    # t-J model on a chain: the lattice result on a three-site ring agrees
+    # with the transformation for explicit sites on the states without
+    # doubly occupied sites
+    V1 = -t * sum(hop(c(R), c(R + 1)), R)
+    nodouble = lambda o: 1 - hubbard(o)  # noqa: E731
+    hl = schriefferwolff(H0, V1, (c, nodouble), 2)
+    Pr = nodouble(c(0)) * nodouble(c(1)) * nodouble(c(2))
+    he = schriefferwolff(U * (hubbard(c(0)) + hubbard(c(1)) + hubbard(c(2))), clusterhop(-t, c, c, 1, (3,)), Pr, 2)
+    states, occs = _fock([c(CR, i, sg) for i in range(3) for sg in (UP, DO)])
+    states = [s for s, o in zip(states, occs) if all(o[2 * i] + o[2 * i + 1] < 2 for i in range(3))]
+    assert len(states) == 27
+    for m, r in zip(hl[1:], he[1:]):
+        ml = sp.Matrix(matrixrepresentationop(sumCluster(m, (3,)), states))
+        mr = sp.Matrix(matrixrepresentationop(r, states))
+        assert not mr.is_zero_matrix and (ml - mr).applyfunc(sp.simplify).is_zero_matrix
+    # errors
+    with pytest.raises(ValueError):
+        schriefferwolff(H0, V1, (c, projector1), 3)                 # rules: up to second order
+    with pytest.raises(ValueError):
+        schriefferwolff(H0, sum(c(CR, R, UP) + c(AN, R, UP), R), (c, projector1), 2)    # odd V
+    with pytest.raises(ValueError):
+        schriefferwolff(H0, -t * hop(c(1), c(2)), (c, projector1), 2)                   # no lattice sum
+
+
 # --- equations of motion, Green's functions, Lindblad equation ---------------
 
 def test_avg_symbols(ns):
@@ -1252,6 +1388,93 @@ def test_bdg_hamiltonian_in_momentum_space(ns):
     hb = hb.applyfunc(lambda e: sp.simplify(e.rewrite(sp.cos)))
     assert hb == sp.Matrix([[eps, 2 * x * sp.cos(kk)], [2 * x * sp.cos(kk), eps]])
     assert E0b == -Ns * eps / 2
+
+
+def test_bloch_bdg_matrices(ns):
+    c, a, b, ck, bk, fk = ns["c"], ns["a"], ns["b"], ns["ck"], ns["bk"], ns["fk"]
+    eps, x, y, kk, R, epsf = ns["eps"], ns["x"], ns["y"], ns["kk"], ns["R"], ns["epsf"]
+    vals = {epsf(kk): Rational(2, 5), x: Rational(3, 10)}
+    flt = lambda l, v={}: np.array([complex(sp.sympify(z).subs(v).evalf()) for z in l])  # noqa: E731
+    # BCS model: pairs (k up, -k down)
+    HB = sum(epsf(kk) * number(ck(kk)) - x * (ck(CR, kk, UP) * ck(CR, -kk, DO) + ck(AN, -kk, DO) * ck(AN, kk, UP)), kk)
+    hk, E0 = bdghamiltonian(HB, [ck], kk)
+    assert sumSimplify(E0 - sum(epsf(kk), kk)) == 0
+    hk = hk.subs(epsf(-kk), epsf(kk))
+    E = sp.sqrt(x**2 + epsf(kk)**2)
+    en, T = bogoliubov(hk, "fermion", momentum=True)
+    assert en == [E, E, -E, -E]
+    assert (T.T * hk * T - sp.diag(*en)).subs(vals).applyfunc(sp.simplify).is_zero_matrix   # T is real
+    assert (T.T * T - sp.eye(4)).subs(vals).applyfunc(sp.simplify).is_zero_matrix
+    obs = [ck(AN, -kk, DO) * ck(AN, kk, UP), number(ck(kk), UP), number(ck(-kk), DO),
+           number(ck(kk), UP) * number(ck(-kk), DO), ck(CR, kk, UP) * ck(AN, kk, DO)]
+    # ground state: Delta/(2E), v^2 = (1 - xi/E)/2, <n n> = v^2
+    g0 = [sp.simplify(sp.sympify(v).subs(vals)) for v in gaussianaverage(obs, hk, [ck], 0, momentum=kk)]
+    assert g0 == [Rational(3, 10), Rational(1, 10), Rational(1, 10), Rational(1, 10), 0]
+    assert np.allclose(flt(gaussianaverage(obs, hk.subs(vals), [ck], 0, momentum=kk)), [0.3, 0.1, 0.1, 0.1, 0])
+    # T > 0: the anomalous average is Delta tanh(E/2T)/(2E)
+    F = gaussianaverage(obs[0], hk, [ck], y, momentum=kk)
+    assert abs(flt([F - x * sp.tanh(E / (2 * y)) / (2 * E)], {**vals, y: Rational(1, 5)})[0]) < 1e-14
+    sym = flt(gaussianaverage(obs, hk, [ck], y, momentum=kk), {**vals, y: Rational(1, 5)})
+    num = flt(gaussianaverage(obs, hk.subs(vals), [ck], Rational(1, 5), momentum=kk))
+    assert np.allclose(sym, num)
+    # the same averages from the pair of modes (k up, -k down) as explicit modes
+    Hpair = Rational(2, 5) * number(c(1)) - Rational(3, 10) * (c(CR, 1, UP) * c(CR, 1, DO) + c(AN, 1, DO) * c(AN, 1, UP))
+    pair = flt(gaussianaverage([c(AN, 1, DO) * c(AN, 1, UP), number(c(1), UP), hubbard(c(1))], Hpair, [c(1)], Rational(1, 5)))
+    assert np.allclose(pair, [num[0], num[1], num[3]])
+    # the Hamiltonian in place of the matrix; k and -k are different modes
+    assert np.allclose(flt(gaussianaverage([number(fk(kk)), number(fk(-kk)), fk(CR, kk) * fk(CR, -kk)],
+                                           sum(-number(fk(kk)), kk), [fk], 0, momentum=kk)), [1, 1, 0])
+    # bosons: pairs (k, -k)
+    HBB = sum(eps * bk(CR, kk) * bk(AN, kk) + x / 2 * (bk(CR, kk) * bk(CR, -kk) + bk(AN, -kk) * bk(AN, kk)), kk)
+    mk = bdghamiltonian(HBB, [bk], kk)[0]
+    assert mk == sp.Matrix([[eps, x], [x, eps]])
+    en, T = bogoliubov(mk, "boson", momentum=True)
+    Eb = sp.sqrt(eps**2 - x**2)
+    assert en == [Eb, Eb]
+    bv = {eps: 1, x: Rational(3, 5)}
+    assert (T.T * mk * T - sp.diag(*en)).subs(bv).applyfunc(sp.simplify).is_zero_matrix
+    assert (T.T * sp.diag(1, -1) * T - sp.diag(1, -1)).subs(bv).applyfunc(sp.simplify).is_zero_matrix
+    bobs = [bk(CR, kk) * bk(AN, kk), bk(AN, -kk) * bk(AN, kk), bk(CR, -kk) * bk(AN, -kk)]
+    two = [a(CR) * a(AN), b(AN) * a(AN), b(CR) * b(AN)]
+    H2 = a(CR) * a(AN) + b(CR) * b(AN) + Rational(3, 5) * (a(CR) * b(CR) + a(AN) * b(AN))
+    for temp in (0, Rational(1, 2)):
+        ref = flt(gaussianaverage(two, H2, [a, b], temp))
+        assert np.allclose(flt(gaussianaverage(bobs, mk.subs(bv), [bk], temp, momentum=kk)), ref)
+        assert np.allclose(flt(gaussianaverage(bobs, mk, [bk], temp, momentum=kk), bv), ref)
+    assert np.isclose(ref[0], (1 / 0.8) / np.tanh(0.8) / 2 - 0.5)         # (eps/E) coth(E/2T)/2 - 1/2
+    # numerical Bloch matrices of two orbitals
+    Mb = np.array([[10, 2, 6, 0], [2, 12, 0, 5], [6, 0, 11, 2], [0, 5, 2, 13]]) / 10
+    en, T = bogoliubov(Mb, "boson", momentum=True)
+    eta = np.diag([1, 1, -1, -1])
+    assert np.allclose(T.conj().T @ Mb @ T, np.diag(en)) and np.allclose(T.conj().T @ eta @ T, eta)
+    assert en[0] <= en[1] and en[2] <= en[3] and np.all(en > 0)
+    assert np.allclose(sorted(np.linalg.eigvals(eta @ Mb).real), sorted([-en[2], -en[3], en[0], en[1]]))
+    Mf = np.array([[3, 2, 4, 0], [2, 5, 0, 1], [4, 0, -7, 2], [0, 1, 2, -2]]) / 10
+    en, T = bogoliubov(Mf, "fermion", momentum=True)
+    assert np.allclose(T.conj().T @ Mf @ T, np.diag(en)) and np.allclose(T.conj().T @ T, np.eye(4))
+    assert 0 < en[0] <= en[1] and 0 > en[2] >= en[3]
+    assert list(bogoliubov(sp.zeros(2, 2), "fermion", momentum=True)[0]) == [0, 0]
+    # H(k) with xi(k) != xi(-k) is not a BdG matrix of modes (a, a^dagger)
+    Mk = np.array([[3, 4], [4, -5]]) / 10
+    with pytest.raises(ValueError):
+        bogoliubov(Mk, "fermion")
+    en, T = bogoliubov(Mk, "fermion", momentum=True)
+    assert np.allclose(en, np.linalg.eigvalsh(Mk)[::-1])
+    # errors
+    with pytest.raises(ValueError):
+        bogoliubov(np.eye(2), "fermion", momentum=True)                  # two positive eigenvalues
+    with pytest.raises(ValueError):
+        bogoliubov(np.array([[1, 2], [2, 1]]), "boson", momentum=True)   # unstable
+    with pytest.raises(ValueError):
+        bogoliubov(HB, [ck], momentum=True)
+    with pytest.raises(TypeError):
+        gaussianaverage(1, mk, [bk], 0, momentum=R)                      # not a momentum index
+    with pytest.raises(ValueError):
+        gaussianaverage(bk(CR, 2 * kk) * bk(AN, 2 * kk), mk, [bk], 0, momentum=kk)
+    with pytest.raises(ValueError):
+        gaussianaverage(1, Mb, [bk], 0, momentum=kk)                     # dimension
+    with pytest.raises(ValueError):
+        gaussianaverage(sum(number(fk(kk)), kk), sum(-number(fk(kk)), kk), [fk], 0, momentum=kk)
 
 
 def test_finite_clusters_in_momentum_space(ns):

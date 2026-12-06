@@ -20,9 +20,10 @@ This version covers
 - occupation-number vectors, bases with good charge and spin quantum
   numbers, and matrix representations of operators (symbolic or sparse
   numerical);
-- bases with isospin and parity quantum numbers, the Schrieffer-Wolff
-  transformation for matrices, thermal averages and the Lehmann
-  representation by exact diagonalisation;
+- bases with isospin and parity quantum numbers, thermal averages and the
+  Lehmann representation by exact diagonalisation;
+- the Schrieffer-Wolff transformation for operator expressions (with
+  projectors, also for lattice sums) and for matrices;
 - equations of motion, Green's functions and spectral moments, and the
   Lindblad master equation;
 - quadratic forms, Bogoliubov transformations, averages in Gaussian states,
@@ -32,8 +33,7 @@ This version covers
 - symbolic sums over indices, Fourier transformation to momentum space,
   Bloch and BdG Hamiltonians, and finite periodic clusters.
 
-Not included (see [Scope](#scope)): the operator form of the
-Schrieffer-Wolff transformation, Grassmann numbers, and normal-ordered
+Not included (see [Scope](#scope)): Grassmann numbers and normal-ordered
 products as objects.
 
 ## Installation
@@ -235,11 +235,109 @@ states), `decomposevc`, `decomposeop`, `transformbasis`, `lrmap` and
 
 ## Schrieffer-Wolff transformation
 
-`schriefferwolffmatrix(H0, V, pind, n)` eliminates the coupling between a
-low-energy subspace P (basis states `pind`) and its complement to order $n$
-in $V$, and returns the contributions of order $0, \ldots, n$ to the
-effective Hamiltonian in P. For the half-filled Hubbard dimer, with P
-spanned by the singly occupied configurations
+For $H = H_0 + V$ and a projector $P$ that commutes with $H_0$
+($Q = 1 - P$), the transformation $H_\mathrm{eff} = e^{S} H e^{-S}$ with an
+anti-Hermitian, block-off-diagonal generator $S = S_1 + S_2 + \ldots$
+($S_n$ of order $n$ in $V$) removes the coupling between the subspaces of
+$P$ and $Q$ order by order. `schriefferwolff(H0, V, P, n)` returns the list
+$[P H_0 P,\ P V P,\ P H_\mathrm{eff}^{(2)} P, \ldots,
+P H_\mathrm{eff}^{(n)} P]$ of operator expressions. In lowest order,
+$[H_0, S_1] = P V Q + Q V P$ and
+$H_\mathrm{eff}^{(2)} = \tfrac12 P [S_1, V] P$.
+
+The projector is written with number operators, e.g. `projector1(d())` for
+a singly occupied impurity level. The modes that appear in $P$ or in the
+interaction terms of $H_0$ (products of number operators) are the *local*
+modes: $H_0$ must be diagonal in their occupation numbers, and all other
+operators of $V$ must be eigenoperators of the rest of $H_0$,
+$[H_0, o] = \lambda o$ (free band electrons, phonons, spin operators in a
+field). Energy denominators that vanish (a resonance between $P$ and $Q$)
+raise an error. For the half-filled Hubbard dimer:
+
+```python
+>>> from sympy import Rational
+>>> H0 = U * (hubbard(c(1)) + hubbard(c(2)))
+>>> V = -t * hop(c(1), c(2))
+>>> P = projector1(c(1)) * projector1(c(2))
+>>> h = schriefferwolff(H0, V, P, 4)
+>>> heis = P * (spinspin(c(1), c(2)) - Rational(1, 4))
+>>> h[1], h[3], (h[2] - 4 * t**2 / U * heis).simplify(), (h[4] + 16 * t**4 / U**3 * heis).simplify()
+(0, 0, 0, 0)
+```
+
+The second-order term is the Heisenberg exchange
+$J (\mathbf{S}_1 \cdot \mathbf{S}_2 - \tfrac14)$ with $J = 4t^2/U$, and
+the fourth-order term has the same form with the coefficient
+$-16 t^4/U^3$, in agreement with the expansion of the exact singlet energy
+$(U - \sqrt{U^2 + 16 t^2})/2$. With `generator=True` the generators are
+returned as well:
+
+```python
+>>> h, (S1, S2) = schriefferwolff(H0, V, P, 2, generator=True)
+>>> komutator(H0, S1) == V - P * V * P - (1 - P) * V * (1 - P), conj(S1) == -S1
+(True, True)
+```
+
+For the Anderson impurity coupled to a level of energy $\epsilon_c$, the
+second order in the subspace of the singly occupied impurity is the Kondo
+exchange with
+$J = 2V^2 [1/(\epsilon_c - \epsilon) + 1/(\epsilon + U - \epsilon_c)]$,
+potential scattering, and a constant:
+
+```python
+>>> epsc, V = snegrealconstants("epsilon_c V")
+>>> H0 = eps * number(d()) + U * hubbard(d()) + epsc * number(c(1))
+>>> Pd = projector1(d())
+>>> h2 = schriefferwolff(H0, V * hop(d(), c(1)), Pd, 2)[2]
+>>> J = 2 * V**2 * (1 / (epsc - eps) + 1 / (eps + U - epsc))
+>>> K = V**2 / 2 * (1 / (epsc - eps) - 1 / (eps + U - epsc))
+>>> (h2 - Pd * (J * spinspin(d(), c(1)) + K * number(c(1)) - V**2 / (epsc - eps))).simplify()
+0
+```
+
+A band is written with a [symbolic sum](#symbolic-sums),
+`sum(epsk(k) * number(c(k)), k)` with `sum(Vk(k) * hop(d(), c(k)), k)` as
+the perturbation; the result then contains double sums over the momenta.
+`eigenoperators(O, H0)` gives the decomposition of an operator into
+eigenoperators of $H_0$ that the transformation is based on, e.g.
+$d^\dagger_\uparrow = d^\dagger_\uparrow (1 - n_\downarrow) +
+d^\dagger_\uparrow n_\downarrow$ with the energies $\epsilon$ and
+$\epsilon + U$:
+
+```python
+>>> eigenoperators(d(CR, UP), eps * number(d()) + U * hubbard(d()))
+[(U + epsilon, -d(CR, DO)*d(CR, UP)*d(AN, DO)), (epsilon, d(CR, UP) + d(CR, DO)*d(CR, UP)*d(AN, DO))]
+```
+
+For a translation-invariant Hamiltonian written as sums over a lattice
+index (see [Momentum space and lattices](#momentum-space-and-lattices)),
+the projector can be given as a rule `(c, f)`: the local projector
+`f(c(R))` on every site. This form is available to second order. The
+Hubbard chain at half filling gives the Heisenberg chain, and the rule
+`(c, lambda o: 1 - hubbard(o))` (no doubly occupied sites) the $t$-$J$
+model with its three-site terms:
+
+```python
+>>> R = sneglatticeindexes("R", snegpositiveconstants("N_s"))
+>>> h = schriefferwolff(U * sum(hubbard(c(R)), R), -t * sum(hop(c(R), c(R + 1)), R),
+...                     (c, projector1), 2)
+>>> bond = projector1(c(R)) * projector1(c(R + 1)) * (spinspin(c(R), c(R + 1)) - Rational(1, 4))
+>>> sumSimplify(h[2] - sum(4 * t**2 / U * bond, R))
+0
+```
+
+The projectors in the result act on the sites of each term; the result is
+to be used in the subspace in which all sites are projected. The projector
+and $H_0$ can also be written with diagonal X-operators. The coefficients
+are combined into single fractions and passed to `simplify` (default
+`sympy.factor`; `sympy.simplify` gives more compact expressions in low
+orders but is slow for the large rational functions of higher orders).
+
+`schriefferwolffmatrix(H0, V, pind, n)` is the same transformation for
+matrices: it eliminates the coupling between a subspace P (basis states
+`pind`) and its complement to order $n$ in $V$, and returns the
+contributions of order $0, \ldots, n$ to the effective Hamiltonian in P.
+For the dimer, with P spanned by the singly occupied configurations
 $|\!\uparrow, \downarrow\rangle$ and $|\!\downarrow, \uparrow\rangle$:
 
 ```python
@@ -255,14 +353,9 @@ Matrix([[-2*t**2/U, 2*t**2/U], [2*t**2/U, -2*t**2/U]])
 Matrix([[-1/4, 1/2], [1/2, -1/4]])
 ```
 
-The second-order term is the Heisenberg exchange
-$J (\mathbf{S}_1 \cdot \mathbf{S}_2 - \tfrac14)$ with $J = 4t^2/U$; the
-fourth-order term `terms[4]` has the same form with the coefficient
-$-16 t^4/U^3$, in agreement with the expansion of the exact singlet energy
-$(U - \sqrt{U^2 + 16 t^2})/2$. The matrices can be symbolic (with diagonal
-`H0`) or numerical. The indices in `pind` are counted from 0. The operator
-form `schriefferwolff` of SNEG, which works with projectors and operator
-expressions, is not implemented.
+This is again the Heisenberg exchange; `terms[4]` has the same form with
+the coefficient $-16 t^4/U^3$. The matrices can be symbolic (with diagonal
+`H0`) or numerical. The indices in `pind` are counted from 0.
 
 ## Finite temperature
 
@@ -628,6 +721,34 @@ returns $(H(k), E_0)$ with $H = \tfrac12 \sum_k \Psi_k^\dagger H(k) \Psi_k
 [-2*I*Delta*sin(k),  mu + 2*t*cos(k)]]), -N_s*mu/2)
 ```
 
+The particle-hole symmetry of $H(k)$ relates $k$ and $-k$, so $H(k)$ is in
+general not a BdG matrix of modes $(a, a^\dagger)$.
+`bogoliubov(Hk, "fermion", momentum=True)` diagonalises it without this
+assumption and returns all $2n$ diagonal elements of $T^\dagger H(k) T$:
+the energies of the quasiparticles $\gamma_k$, followed by
+$-\epsilon(-k)$ (fermions) or $\epsilon(-k)$ (bosons).
+`gaussianaverage(X, Hk, orbitals, T, momentum=k)` gives averages of
+operators with the momenta $k$ and $-k$ in the thermal state of
+$\tfrac12 \Psi_k^\dagger H(k) \Psi_k$; the second argument can also be the
+momentum-space Hamiltonian. For the BCS model,
+
+```python
+>>> xi = sp.Function("xi", real=True)
+>>> HB = sum(xi(k) * number(ck(k)) - Delta * (ck(CR, k, UP) * ck(CR, -k, DO)
+...                                           + ck(AN, -k, DO) * ck(AN, k, UP)), k)
+>>> hk = bdghamiltonian(HB, [ck], k)[0].subs(xi(-k), xi(k))
+>>> bogoliubov(hk, "fermion", momentum=True)[0]
+[sqrt(Delta**2 + xi(k)**2), sqrt(Delta**2 + xi(k)**2), -sqrt(Delta**2 + xi(k)**2), -sqrt(Delta**2 + xi(k)**2)]
+>>> averages = gaussianaverage([ck(AN, -k, DO) * ck(AN, k, UP), number(ck(k), UP)],
+...                            hk, [ck], 0, momentum=k)
+>>> [sp.simplify(v.subs({xi(k): Rational(2, 5), Delta: Rational(3, 10)})) for v in averages]
+[3/10, 1/10]
+```
+
+i.e. $\langle c_{-k\downarrow} c_{k\uparrow} \rangle = \Delta/2E$ and
+$v_k^2 = (1 - \xi_k/E)/2$ with $E = 1/2$; at $T > 0$ the anomalous average
+is $\Delta \tanh(E/2T)/2E$.
+
 Finite periodic clusters with $L_1 \times L_2 \times \cdots$ sites have
 integer site labels $n = 0, \ldots, L - 1$ (tuples in more than one
 dimension) and momentum labels $m$ with $k = (2\pi m + \theta)/L$.
@@ -697,6 +818,10 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `lindbladadjoint[A, H, {{g1, L1}, {g2, L2}}]` | `lindbladadjoint(A, H, [(g1, L1), (g2, L2)])` |
 | `quadraticform[H, modes, "BdG" -> False]` | `quadraticform(H, modes, bdg=False)` |
 | `bogoliubov[M, "Fermion"]` | `bogoliubov(M, "fermion")` |
+| `bogoliubov[Hk, "Fermion", "Momentum" -> True]` | `bogoliubov(Hk, "fermion", momentum=True)` |
+| `gaussianaverage[X, Hk, {ck}, T, "Momentum" -> k]` | `gaussianaverage(X, Hk, [ck], T, momentum=k)` |
+| `schriefferwolff[H0, V, P, n, "Generator" -> True]` | `schriefferwolff(H0, V, P, n, generator=True)` |
+| `schriefferwolff[H0, V, {c, projector1}, 2]` | `schriefferwolff(H0, V, (c, projector1), 2)` |
 | `expr /. bogoliubovrules[T, modes, g]` | `replaceops(expr, bogoliubovrules(T, modes, g))` |
 | `meanfieldsolve[H, modes, {avg[x] -> v}, "Temperature" -> T]` | `meanfieldsolve(H, modes, {avg(x): v}, temperature=T)` |
 | `Function[t, (c[t, 1] + c[t, 2])/Sqrt[2]]` as a mode | `lambda t: (c(t, 1) + c(t, 2))/sqrt(2)` |
@@ -737,16 +862,19 @@ Differences in behaviour:
   `makematricesbzop`), not with occupation-number vectors.
 - `basistensorproduct` concatenates the quantum numbers of the two factors
   by default; SNEG nests them.
+- `schriefferwolff` simplifies the coefficients with `sympy.factor` by
+  default (SNEG: `Simplify`). With a projector rule `(c, f)`, the local
+  projectors of a term act on the sites of that term. SNEG 2.2.2 gives the
+  diagonal terms of bonds in different directions with the projectors of
+  all these sites; the two forms agree in the projected subspace.
 
 ## Scope
 
 The following parts of SNEG are not implemented: Grassmann numbers, the
-`NONE` ordering, `wick` and `dd` (normal-ordered products as objects), the
-operator form of the Schrieffer-Wolff transformation (`schriefferwolff`),
+`NONE` ordering, `wick` and `dd` (normal-ordered products as objects),
 symbolic spin-component indices (`snegspincomponentindexes`, `levicivita`),
-kets combined with occupation-number vectors, user-defined contraction
-rules for kets, and the `"Momentum"` options of `bogoliubov` and
-`gaussianaverage`. The functions for equations of motion, quadratic forms
+kets combined with occupation-number vectors, and user-defined contraction
+rules for kets. The functions for equations of motion, quadratic forms
 and mean-field theory work with explicit, finite sets of modes; symbolic
 sums are not accepted there (use `bdghamiltonian` or `sumCluster`).
 
@@ -760,7 +888,7 @@ The tests in `tests/test_analytic.py` check exact identities and known
 results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/cases.json` lists equivalent inputs for both systems and
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2. Of
-the 683 cases, 300 are products, conjugates, commutators and expectation
+the 712 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after
