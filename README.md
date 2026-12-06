@@ -29,14 +29,16 @@ This version covers
 - quadratic forms, Bogoliubov transformations, averages in Gaussian states,
   and mean-field decoupling with a self-consistent solver;
 - Wick's theorem for operators, with normal-ordered products as objects;
+- operators without automatic ordering, Grassmann numbers with Berezin
+  integration, and coherent states of fermionic modes;
 - spin operators of any size, also with symbolic Cartesian components,
   Majorana fermions, Hubbard X-operators, and Dirac bras and kets with spin
   and phonon bases;
 - symbolic sums over indices, Fourier transformation to momentum space,
   Bloch and BdG Hamiltonians, and finite periodic clusters.
 
-Not included (see [Scope](#scope)): Grassmann numbers and operators without
-a reference state (the `NONE` ordering).
+Not included (see [Scope](#scope)): exponentials of operators and some
+auxiliary functions of SNEG.
 
 ## Installation
 
@@ -250,6 +252,47 @@ sum(epsilon(k)*Heaviside(-k), [k]) + sum(epsilon(k)*dd(c(CR, k, UP)*c(AN, k, UP)
 For levels of definite sign and for the empty band the canonical order of a
 product is already its normal order, and `wick` only marks it as such;
 contractions arise for levels of undetermined sign.
+
+### Operators without automatic ordering
+
+A family declared with `ordering=NONE` is not brought to the canonical
+order. Products of its operators are kept as they are written, and other
+fermion (boson) operators are not moved past them; only
+$(c^\dagger)^2 = c^2 = 0$ is applied to adjacent identical fermion
+operators. The reference state is the empty band, so that `vev`, `vevwick`,
+`wick`, `ap` and the matrix representations give the same results as for an
+ordered family. This keeps an expression in a chosen form, for instance to
+follow a derivation step by step:
+
+```python
+>>> e = snegspinlessfermionoperators("e", ordering=NONE)
+>>> x = e(AN, 1) * e(CR, 1) * e(AN, 2) * e(CR, 2)
+>>> x, vev(x)
+(e(AN, 1)*e(CR, 1)*e(AN, 2)*e(CR, 2), 1)
+>>> wick(e(AN, 1) * e(CR, 1))
+1 - dd(e(CR, 1)*e(AN, 1))
+```
+
+Equal operators can now have different forms, and `==` compares the forms.
+`withordering(expr)` writes the expression with the ordered family of the
+same name (as declared by `snegspinlessfermionoperators("e")`) and brings
+it to the canonical order, which is unique:
+
+```python
+>>> withordering(x)
+1 - e(CR, 1)*e(AN, 1) - e(CR, 2)*e(AN, 2) - e(CR, 1)*e(CR, 2)*e(AN, 1)*e(AN, 2)
+>>> e(AN, 1) * e(CR, 1) == 1 - e(CR, 1) * e(AN, 1)
+False
+>>> withordering(e(AN, 1) * e(CR, 1)) == withordering(1 - e(CR, 1) * e(AN, 1))
+True
+```
+
+`withordering(expr, SEA)` uses the Fermi sea as the reference state of the
+ordered family. The functions that read the structure of ordered products
+(`quadraticform`, `blochhamiltonian`, `bdghamiltonian`, `spectralmoments`,
+`eomclosure`, `greensfunction`, `lindbladclosure`, `schriefferwolff`,
+`eigenoperators`) raise an error for operators without automatic ordering;
+apply `withordering` first.
 
 ## Isospin and parity
 
@@ -664,6 +707,77 @@ X^{2\uparrow}$), `xoperator(c(j), a, b)` is a single X-operator in terms of
 fermions, and `xtospin` maps the singly occupied sector to spin-1/2
 operators.
 
+## Grassmann numbers and coherent states
+
+`sneggrassmanconstants` declares Grassmann numbers, anticommuting constants
+with $\xi\eta = -\eta\xi$ and $\xi^2 = 0$. They anticommute with fermionic
+operators (fermions, Majorana operators, X-operators that change the
+fermion parity) and commute with bosons, spins, bras and kets; in products
+they are moved to the left of the operators. The conjugate $\bar\xi$,
+`conj(xi)`, is an independent generator, and
+$\overline{\xi\eta} = \bar\eta\bar\xi$.
+
+```python
+>>> xi, eta = sneggrassmanconstants("xi eta")
+>>> xi * eta + eta * xi, xi * xi, c(CR, 1, UP) * xi, conj(xi * eta)
+(0, 0, -xi*c(CR, 1, UP), conj(eta)*conj(xi))
+>>> vev(c(AN, 1, UP) * xi * c(CR, 1, UP))
+-xi
+```
+
+Expectation values keep the Grassmann numbers as factors; the result is
+then an operator expression without operators instead of a SymPy scalar.
+
+`berezin(x, v1, v2, ...)` is the Berezin integral
+$\int dv_1 \int dv_2 \cdots\, x$, defined by $\int d\xi\, 1 = 0$ and
+$\int d\xi\, \xi = 1$. The variable is moved to the left of its term, next
+to the differential, before it is removed, $\int d\xi\, \eta\xi = -\eta$,
+and the integral over the last variable is evaluated first:
+
+```python
+>>> berezin(xi, xi), berezin(eta * xi, xi), berezin(xi * eta, xi, eta)
+(1, -eta, -1)
+```
+
+`grassmanexp(x)` is the exponential function, a finite series because the
+Grassmann part of x is nilpotent. With this convention the Gaussian
+integral is
+$\int \prod_i d\bar\xi_i\, d\xi_i\, \exp(-\sum_{ij} \bar\xi_i A_{ij} \xi_j) = \det A$:
+
+```python
+>>> a11, a12, a21, a22 = sp.symbols("a11 a12 a21 a22")
+>>> action = (a11 * conj(xi) * xi + a12 * conj(xi) * eta
+...           + a21 * conj(eta) * xi + a22 * conj(eta) * eta)
+>>> berezin(grassmanexp(-action), conj(xi), xi, conj(eta), eta)
+a11*a22 - a12*a21
+```
+
+`coh(xi, f())` is the operator that creates the coherent state of a
+fermionic mode from the reference state,
+$|\xi\rangle = e^{-\bar\xi\xi/2} e^{-\xi f^\dagger} |0\rangle
+= (1 + \tfrac12 \xi\bar\xi - \xi f^\dagger)|0\rangle$. It is an eigenstate
+of the annihilation operator, $f|\xi\rangle = \xi|\xi\rangle$, with the
+overlaps $\langle\eta|\xi\rangle = \exp(-\bar\eta\eta/2 - \bar\xi\xi/2
++ \bar\eta\xi)$ and the resolution of the identity
+$\int d\bar\xi\, d\xi\, |\xi\rangle\langle\xi| = 1$, where
+$|0\rangle\langle 0| = f f^\dagger$:
+
+```python
+>>> s = coh(xi, f())
+>>> s
+1 + 1/2*xi*conj(xi) - xi*f(CR)
+>>> zeroonvac(f(AN) * s) == zeroonvac(xi * s)
+True
+>>> vev(conj(coh(eta, f())) * s) == grassmanexp(
+...     -conj(eta) * eta / 2 - conj(xi) * xi / 2 + conj(eta) * xi)
+True
+>>> berezin(s * f(AN) * f(CR) * conj(s), conj(xi), xi)
+1
+```
+
+Grassmann numbers have no matrix representation; `ap` and the matrix
+functions raise an error for them.
+
 ## Bras, kets and phonons
 
 `ket(i, j, ...)` and `bra(i, j, ...)` are Dirac kets and bras with one slot
@@ -719,6 +833,29 @@ Oscillators with at most `nph` quanta are described by `phononbasis`,
 for the Holstein model. The cutoff appears in the commutator:
 `komutator(phononminus(2), phononplus(2))` is
 `ket(0)*bra(0) + ket(1)*bra(1) - 2*ket(2)*bra(2)`.
+
+By default the kets are orthonormal. `addbraketrule(rule)` defines other
+scalar products: `rule(b, k)` receives the slots of the bra and of the ket
+and returns $\langle b|k\rangle$, or `None` for a pair that it does not
+cover, which is then passed to the rules defined before and finally to the
+default. The rules apply in operator products, in `ap` and `scalarproductvc`
+for vectors with kets, and in the matrix representations.
+`clearbraketrules()` removes them. For the coherent states of an
+oscillator, written here as `ket("coh", alpha)`,
+$\langle\alpha|\beta\rangle = \exp(-|\alpha|^2/2 - |\beta|^2/2 +
+\bar\alpha\beta)$:
+
+```python
+>>> @addbraketrule
+... def overlap(b, k):
+...     if b[0] == "coh" and k[0] == "coh":
+...         return sp.exp(-abs(b[1])**2 / 2 - abs(k[1])**2 / 2 + sp.conjugate(b[1]) * k[1])
+>>> bra("coh", 1) * ket("coh", 2), bra("coh", 1) * ket("coh", 1), bra("n", 1) * ket("n", 2)
+(exp(-1/2), 1, 0)
+>>> clearbraketrules()
+>>> bra("coh", 1) * ket("coh", 2)
+0
+```
 
 ## Symbolic sums
 
@@ -903,6 +1040,7 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `nc[a, b]`, `a ~nc~ b` | `a * b` or `nc(a, b)` |
 | `number[c[1]]`, `hop[c[1], c[2]]` | `number(c(1))`, `hop(c(1), c(2))` |
 | `ordering[c] = SEA` | `c = fermion("c", ordering=SEA)` |
+| `ordering[c] = NONE` | `c = fermion("c", ordering=NONE)`; `withordering(expr)` for the canonical form |
 | `snegfermionoperators[{g, 3/2}]` | `g = fermion("g", spin=Rational(3, 2))` |
 | `hamiltonian[Hubbard, c[], n, U, t, eps]` | `hamiltonian_hubbard(c(), n, U, t, eps)` |
 | `hubbard[sites]` (threads over lists) | `[hubbard(s) for s in sites]` |
@@ -930,6 +1068,10 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `vc[1, 0, ket[1/2]]` | `vc(1, 0, ket(Rational(1, 2)))` |
 | `dd[nc[a, b]]` | `dd(a*b)`; `dd(a, b)` for the sequence `a`, `b` as given |
 | `wick[x] /. dd[_] -> 0`, `wick[x] /. dd -> f` | `ddreplace(wick(x), lambda X: 0)`, `ddreplace(wick(x), f)` |
+| `sneggrassmanconstants[z, w]` | `z, w = sneggrassmanconstants("z w")` |
+| `nc[int[z], x]`, `nc[int[z], nc[int[w], x]]` | `berezin(x, z)`, `berezin(x, z, w)` |
+| `coh[z, c[]]` (a state, with `VACUUM`) | `coh(z, c())` (an operator, acting on the reference state) |
+| `DownValues[braketrule] = Prepend[DownValues[braketrule], rule]` | `addbraketrule(rule)`; `clearbraketrules()` |
 | `snegspincomponentindexes[a, b]`, `S[1, a]` | `a, b = snegspincomponentindexes("a b")`, `S(1, a)` |
 | `sum[expr, {k, sigma}]` | `sum(expr, k, sigma)` |
 | `sneglatticeindexes[{R}, Ns]` | `R = sneglatticeindexes("R", Ns)` |
@@ -950,6 +1092,29 @@ Differences in behaviour:
   are different families, whose operators anticommute.
 - `vev` and `vevwick` return SymPy scalars. They give the same result;
   `vev` uses the canonical order where that suffices.
+- Operators without automatic ordering (`ordering=NONE`) follow SNEG:
+  products are kept as written. In addition, `vev` evaluates their products
+  (SNEG: `vevwick` only), `vevwick` evaluates products that mix them with
+  ordered families (SNEG 2.2.2 returns some of these partly unevaluated),
+  and inside `dd` their operators are sorted like all others. `zeroonvac`
+  drops the terms whose rightmost fermion or rightmost boson operator
+  annihilates the reference state. `withordering` has no counterpart in
+  SNEG.
+- Grassmann numbers are sorted by name, the generators before the
+  conjugates. `vev` of an expression with Grassmann numbers is an operator
+  expression. `berezin` with several variables is the nested integral
+  $\int dv_1 (\int dv_2 \cdots)$, the SNEG form
+  `nc[int[v1], nc[int[v2], x]]`. The flattened SNEG product
+  `nc[int[v1], int[v2], x]` does not count the measures as anticommuting
+  factors and can differ from it in sign (the Gaussian integral over two
+  pairs gives $-\det A$ there). `grassmanexp` evaluates the exponential
+  (SNEG keeps `Exp` unevaluated). `coh` returns an operator instead of a
+  state with the placeholder `VACUUM`, is defined for fermionic modes only,
+  and accepts any odd element of the algebra as the label. `wick` and `dd`
+  move Grassmann numbers out of the normal-ordered products.
+- Scalar products of bras and kets are customised with functions
+  (`addbraketrule`) instead of pattern rules for `braketrule`. The function
+  that was added last is tried first.
 - `UnitStep` corresponds to SymPy's `Heaviside`.
 - The current Fock space is set by `makebasis` and by the basis generators,
   as in SNEG; vectors keep a reference to the space they were created in.
@@ -984,9 +1149,26 @@ Differences in behaviour:
 
 ## Scope
 
-The following parts of SNEG are not implemented: Grassmann numbers, the
-`NONE` ordering, and user-defined contraction rules for kets
-(`braketrule`). Normal-ordered products are defined for fermion and boson
+The following parts of SNEG are not implemented:
+
+- exponentials of operators (`Exp` in products, `snegSeries`), and with
+  them coherent states of bosonic modes; the placeholder `VACUUM` for the
+  reference state;
+- the operators `hopphi`, `spinfliphopphi`, `current`, `currentphi`,
+  `genanhop`, `projectorE`, `projectorO`, `projectorEphi`, `projectorOphi`;
+- the basis functions `quickDBL`, `quickDBLSZ`, `SU2basistensorproduct`,
+  `mapbasis`, `appendquantumnumber`, `spinlessbasis`, `removestates`,
+  `remove1state`, `fixspin`, `fixspinket`, `spindown` (operator form;
+  `spindownvc` is available) and `snegold2newrules`;
+- `SnegSimplify`, `asciitosneg`, `snegtoascii`, `showbzmat`,
+  `FactorSeparableSumCustom`, `sumAbstractIndex`, `sumNameIndex`;
+- functions that only make sense in Mathematica: the predicates
+  (`fermionQ`, ...; use the attributes of the families, e.g.
+  `c.is_fermion`), the lists of declared symbols, the rule objects
+  (`rulesumFactor`, ...), `sneglinearoperator`, `snegAssuming`, `block`,
+  `scalar`, and the output formatting.
+
+Normal-ordered products are defined for fermion and boson
 operators. The functions for equations of motion, quadratic forms
 and mean-field theory work with explicit, finite sets of modes; symbolic
 sums are not accepted there (use `bdghamiltonian` or `sumCluster`).
@@ -1003,7 +1185,7 @@ results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2 with
 the corrections made after that release (the section "Unreleased" of its
 `CHANGELOG.md`). Of
-the 768 cases, 300 are products, conjugates, commutators and expectation
+the 827 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after

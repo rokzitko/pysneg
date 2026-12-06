@@ -2,8 +2,8 @@
 """Expectation values in the reference state and Wick's theorem.
 
 The reference state |0> of each operator family is fixed by its ``ordering``:
-the empty band (``EMPTY``) or the filled Fermi sea (``SEA``). Bosonic families
-are always referred to their vacuum. Both states are Gaussian, so the
+the empty band (``EMPTY``, and also ``NONE``) or the filled Fermi sea
+(``SEA``). Bosonic families are always referred to their vacuum. Both states are Gaussian, so the
 expectation value of an operator string is the sum over all complete pairings
 of products of two-operator expectation values (Wick's theorem).
 
@@ -23,8 +23,9 @@ import functools
 import sympy as sp
 from sympy import S
 
-from .core import (DD, EMPTY, FERMION, SUM, Expr, Op, Species, _accumulate,
-                   _annihilates_reference, _insert, _pair_delta, as_expr, zeroonvac)
+from .core import (DD, FERMION, GRASSMANN, SEA, SUM, Expr, Op, Species, _accumulate,
+                   _annihilates_reference, _insert, _pair_delta, _product, as_expr,
+                   zeroonvac)
 
 __all__ = [
     "vev", "vevwick", "contraction", "normalorder", "normalorderwick",
@@ -42,7 +43,7 @@ def _contraction(a: Op, b: Op):
     d = _pair_delta(a, b)
     if d == 0:
         return S.Zero
-    if a.sp.ordering == EMPTY:
+    if a.sp.ordering != SEA:
         # <0| c c^dag |0> = delta, <0| c^dag c |0> = 0
         return d if a.t == 1 else S.Zero
     # Fermi sea: level k is empty for k > 0 and occupied for k < 0.
@@ -107,7 +108,7 @@ def _vev_string(s):
     if _has_dd(s):
         return _dd_value(s, _vev_string)
     _check_canonical(s)
-    if all(o.role is not None for o in s):
+    if all(o.auto and o.role is not None for o in s):
         # A non-empty canonically ordered string either annihilates the
         # reference state on the right or its conjugate does on the left.
         return S.Zero
@@ -130,11 +131,42 @@ def _summed_term(s, c, value):
     return ScalarSum(c * value(ops), *bound) if bound else c * value(ops)
 
 
+def _has_grassmann(x):
+    return any(o.sp.kind == GRASSMANN for s in x.terms for o in s)
+
+
+def _gsplit(s):
+    """Split a canonically ordered string into the prefix (the marker of a
+    symbolic sum and the Grassmann numbers) and the operators."""
+    n = 0
+    while n < len(s) and s[n].sp.kind in (SUM, GRASSMANN):
+        n += 1
+    return s[:n], s[n:]
+
+
+def _grassmann_value(x, value):
+    """Expectation value of an expression with Grassmann numbers, which are
+    factors of the result (an operator expression without operators)."""
+    res = {}
+    for s, c in x.terms.items():
+        pre, ops = _gsplit(s)
+        _accumulate(res, pre, c * value(ops))
+    from .grassmann import _collect
+    return _collect(res)
+
+
 def vev(x):
-    """Expectation value <0| x |0> in the reference state, as a SymPy scalar."""
+    """Expectation value <0| x |0> in the reference state, as a SymPy scalar.
+
+    Grassmann numbers are factors of the expectation value; if x contains
+    them, the result is an operator expression (a polynomial in the
+    Grassmann numbers).
+    """
     if isinstance(x, (list, tuple)):
         return type(x)(vev(i) for i in x)
     x = as_expr(x)
+    if _has_grassmann(x):
+        return _grassmann_value(x, _vev_string)
     if x._summed():
         return sp.Add(*[_summed_term(s, c, _vev_string) for s, c in x.terms.items()])
     return sp.Add(*[c * _vev_string(s) for s, c in x.terms.items()])
@@ -149,6 +181,8 @@ def vevwick(x):
     if isinstance(x, (list, tuple)):
         return type(x)(vevwick(i) for i in x)
     x = as_expr(x)
+    if _has_grassmann(x):
+        return _grassmann_value(x, _wick_string)
     if x._summed():
         return sp.Add(*[_summed_term(s, c, _wick_string) for s, c in x.terms.items()])
     return sp.Add(*[c * _wick_string(s) for s, c in x.terms.items()])
@@ -223,22 +257,27 @@ def dd(*factors):
     :func:`ddexpand` for the explicit operator, and :func:`ddreplace` to
     replace the normal-ordered products by a function of their contents.
     """
-    cur = {((), ()): S.One}  # {(summation marker, operators): coefficient}
+    # {(summation marker, Grassmann numbers, operators): coefficient}
+    cur = {((), (), ()): S.One}
     for f in factors:
         nxt = {}
-        for (m1, s1), c1 in cur.items():
+        for (m1, g1, s1), c1 in cur.items():
             for s2, c2 in as_expr(f).terms.items():
                 m2 = ()
                 if s2 and s2[0].sp.kind == SUM:
                     m2, s2 = s2[:1], s2[1:]
                 if m1 and m2:
                     raise ValueError("dd: at most one factor can be a symbolic sum")
-                _accumulate(nxt, (m1 or m2, s1 + s2), c1 * c2)
+                g2, s2 = _gsplit(s2)
+                if len(g2) % 2 and sum(o.parity for o in s1) % 2:
+                    c2 = -c2  # Grassmann numbers moved to the left of the operators
+                _accumulate(nxt, (m1 or m2, g1 + g2, s1 + s2), c1 * c2)
         cur = nxt
     res = {}
-    for (m, s), c in cur.items():
-        for t, d in _insert(m, Op(_DD, 0, s)).items():
-            _accumulate(res, t, c * d)
+    for (m, g, s), c in cur.items():
+        for pre, e in _product(m, g).items():
+            for t, d in _insert(pre, Op(_DD, 0, s)).items():
+                _accumulate(res, t, c * d * e)
     return Expr._raw(res)
 
 
@@ -264,7 +303,7 @@ def wick(x):
         return type(x)(wick(i) for i in x)
     res = {}
     for s, c in as_expr(x).terms.items():
-        marker, ops = (s[:1], s[1:]) if s and s[0].sp.kind == SUM else ((), s)
+        marker, ops = _gsplit(s)
         if _has_dd(ops):
             if len(ops) != 1:
                 raise ValueError("wick: the expression contains products with normal-ordered "

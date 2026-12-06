@@ -34,6 +34,14 @@ adjacent bras and kets are contracted.
 band (``ordering=EMPTY``, the default) these are the operators ``c(CR, ...)``;
 for the Fermi sea (``ordering=SEA``) they are ``c(CR, k, ...)`` with ``k > 0``
 and ``c(AN, k, ...)`` with ``k < 0``.
+
+Fermion and boson families declared with ``ordering=NONE`` are not reordered:
+their products are kept as they are written, and no other operator of the
+same statistics is moved past them. The reference state is the empty band.
+
+Grassmann numbers (``sneggrassmanconstants``) are anticommuting constants.
+They are stored as factors of the operator strings, to the left of all
+operators.
 """
 
 from __future__ import annotations
@@ -46,7 +54,7 @@ import sympy as sp
 from sympy import S
 
 __all__ = [
-    "CR", "AN", "UP", "DO", "EMPTY", "SEA", "OpType",
+    "CR", "AN", "UP", "DO", "EMPTY", "SEA", "NONE", "OpType",
     "SpinIndex", "SPININDEXx", "SPININDEXy", "SPININDEXz", "SPININDEXp", "SPININDEXm",
     "Species", "Orbital", "Op", "Expr", "Label",
     "fermion", "spinless_fermion", "boson", "majorana", "spinoperator",
@@ -54,6 +62,7 @@ __all__ = [
     "snegmajoranaoperators", "snegspinoperators", "snegxoperators",
     "snegrealconstants", "snegpositiveconstants", "snegintegerconstants",
     "snegcomplexconstants", "snegfreeindexes",
+    "sneggrassmanconstants", "grassmanQ", "withordering",
     "SpinComponentIndex", "snegspincomponentindexes", "levicivita",
     "nc", "conj", "pow", "komutator", "commutator", "antikomutator",
     "anticommutator", "superkomutator", "supercommutator",
@@ -84,6 +93,8 @@ UP = 1
 #: Reference states that define which operators are creation-like.
 EMPTY = "EMPTY"
 SEA = "SEA"
+#: No automatic reordering; the reference state is the empty band.
+NONE = "NONE"
 
 class SpinIndex(enum.IntEnum):
     """Component of a spin operator, the last index of ``S(j..., t)``:
@@ -115,10 +126,13 @@ XOP = "xoperator"
 KET = "ket"
 SUM = "sum"
 DD = "dd"
+GRASSMANN = "grassmann"
 #: Order of the kinds in a canonically ordered string. The marker of a
 #: symbolic sum (SUM) is the first element of the strings of a summed term.
 #: A normal-ordered product (DD) is not moved past other operators.
-_KINDRANK = {SUM: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4, KET: 5, DD: 6}
+#: Grassmann numbers stand to the left of all operators.
+_KINDRANK = {SUM: -2, GRASSMANN: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4,
+             KET: 5, DD: 6}
 _CANONICAL = (FERMION, BOSON)
 
 
@@ -344,10 +358,12 @@ class Species:
                  size=None, states=None, parities=None):
         if kind not in _KINDRANK:
             raise ValueError(f"unknown operator kind {kind!r}")
-        if ordering not in (EMPTY, SEA):
-            raise ValueError("ordering must be EMPTY or SEA")
-        if kind != FERMION and ordering != EMPTY:
+        if ordering not in (EMPTY, SEA, NONE):
+            raise ValueError("ordering must be EMPTY, SEA or NONE")
+        if kind != FERMION and ordering == SEA:
             raise ValueError("only fermionic operators support ordering=SEA")
+        if kind not in _CANONICAL and ordering != EMPTY:
+            raise ValueError("ordering=NONE is available for fermion and boson operators")
         self.name = str(name)
         self.kind = kind
         self.spin = sp.nsimplify(sp.sympify(spin)) if kind == FERMION else None
@@ -488,7 +504,7 @@ class Op:
     dots.
     """
 
-    __slots__ = ("sp", "t", "idx", "role", "key", "_hash", "std")
+    __slots__ = ("sp", "t", "idx", "role", "key", "_hash", "std", "auto")
 
     def __init__(self, species, t, idx=()):
         self.sp = species
@@ -499,6 +515,8 @@ class Op:
         self._hash = hash((species, self.t, self.idx))
         #: True for the canonical fermions and bosons.
         self.std = species.kind in _CANONICAL
+        #: True if the operator is brought to the canonical order automatically.
+        self.auto = self.std and species.ordering != NONE
         self.role = self._role() if self.std else None
         role = self.t if self.role is None else self.role
         self.key = (_KINDRANK[species.kind], role, species._id, self.t,
@@ -507,7 +525,7 @@ class Op:
     def _role(self):
         """0 if the operator creates an excitation of the reference state,
         1 if it annihilates one, None if this cannot be decided."""
-        if self.sp.ordering == EMPTY:
+        if self.sp.ordering != SEA:
             return self.t
         # Fermi sea: the first index k labels the level; k > 0 is above the
         # Fermi level, k < 0 below.
@@ -533,7 +551,7 @@ class Op:
 
     def dagger(self):
         kind = self.sp.kind
-        if self.std or kind == KET:
+        if self.std or kind == KET or kind == GRASSMANN:
             return Op(self.sp, 1 - self.t, self.idx)
         if kind == SPIN:
             c = self.idx[-1]
@@ -550,7 +568,7 @@ class Op:
     def parity(self):
         """1 if the operator changes the fermion parity, else 0."""
         kind = self.sp.kind
-        if kind == FERMION or kind == MAJORANA:
+        if kind == FERMION or kind == MAJORANA or kind == GRASSMANN:
             return 1
         if kind == XOP:
             p = self.sp.parities
@@ -603,6 +621,8 @@ class Op:
             return f"{self.sp.name}({', '.join(map(str, self.idx))})"
         if kind == DD:
             return f"dd({'*'.join(map(repr, self.idx))})"
+        if kind == GRASSMANN:
+            return f"conj({self.sp.name})" if self.t else self.sp.name
         idx = list(map(str, self.idx))
         if (self.sp.kind == FERMION and not self.sp.spinless and idx
                 and self.sp.spin == sp.Rational(1, 2) and self.idx[-1] in (0, 1)):
@@ -661,7 +681,7 @@ def _insert(s, op):
             return _insert_dd(s, op)
         return {(op,): S.One}
     last = s[-1]
-    if not (last.std and op.std):
+    if not (last.auto and op.auto):
         return _insert_general(s, op)
     if not last.key > op.key:
         if last == op and op.sp.kind == FERMION:
@@ -854,6 +874,34 @@ def _combine(i1, i2):
     return tuple(b if a is None else a for a, b in zip(i1, i2))
 
 
+#: User-defined scalar products of bras and kets; see addbraketrule.
+_BRAKETRULES = []
+
+
+def _braket_value(bidx, kidx):
+    """Scalar product <b|k> of a bra and a ket whose slots are specified in
+    the same positions: the first user-defined rule that applies, else the
+    product of the Kronecker deltas of the specified slots."""
+    if _BRAKETRULES:
+        # String labels are passed to the rules as strings, integers as
+        # SymPy integers (exact arithmetic in the rules).
+        def slot(i):
+            if isinstance(i, Label):
+                return i.name
+            return sp.Integer(i) if isinstance(i, int) else i
+        b = tuple(slot(i) for i in bidx)
+        k = tuple(slot(i) for i in kidx)
+        for rule in _BRAKETRULES:
+            v = rule(b, k)
+            if v is not None:
+                return _sympify_scalar(v)
+    d = S.One
+    for a, b in zip(bidx, kidx):
+        if a is not None:
+            d = d * _delta(a, b)
+    return d
+
+
 def _merge_ket(s, op):
     """Contraction <b|k>, direct products |k1>|k2> and <b1|<b2|, and tensor
     products |k1><b1| |k2><b2| of operators that act on different slots."""
@@ -861,10 +909,7 @@ def _merge_ket(s, op):
     if last.t == 1 and op.t == 0:
         if not _pairpattern(last.idx, op.idx):
             return None
-        d = S.One
-        for a, b in zip(last.idx, op.idx):
-            if a is not None:
-                d = d * _delta(a, b)
+        d = _braket_value(last.idx, op.idx)
         return {} if d == 0 else {rest: d}
     if last.t == op.t:
         if not _compatible(last.idx, op.idx):
@@ -888,7 +933,12 @@ def _merge_sum(s, op):
     return {s[:-1] + (Op(op.sp, 0, sorted(bound, key=_index_key)),): S.One}
 
 
+def _merge_grassmann(s, op):
+    return {} if s[-1] == op else None  # the square of a Grassmann number is zero
+
+
 _MERGE = {SPIN: _merge_spin, XOP: _merge_x, MAJORANA: _merge_majorana, KET: _merge_ket,
+          GRASSMANN: _merge_grassmann,
           SUM: _merge_sum}
 
 
@@ -925,7 +975,13 @@ def _insert_general(s, op):
     kl, ko = last.sp.kind, op.sp.kind
     if ko == DD:
         return _insert_dd(s, op)
-    if kl == DD and ko != SUM:
+    if kl == DD and ko != SUM and ko != GRASSMANN:
+        return {s + (op,): S.One}
+    if kl == ko and kl in _CANONICAL:
+        # One of the two operators belongs to a family without automatic
+        # ordering (NONE): no exchange. The Pauli principle still holds.
+        if kl == FERMION and last == op:
+            return {}
         return {s + (op,): S.One}
     if kl == ko:
         merged = _MERGE[kl](s, op)
@@ -1314,9 +1370,10 @@ def spinless_fermion(name, ordering=EMPTY):
     return Species(name, FERMION, spin=0, spinless=True, ordering=ordering)
 
 
-def boson(name):
-    """Declare a family of bosonic operators ``name(CR|AN, j...)``."""
-    return Species(name, BOSON)
+def boson(name, ordering=EMPTY):
+    """Declare a family of bosonic operators ``name(CR|AN, j...)``. With
+    ``ordering=NONE`` the products are not reordered."""
+    return Species(name, BOSON, ordering=ordering)
 
 
 def majorana(name):
@@ -1362,8 +1419,86 @@ def snegspinlessfermionoperators(*names, ordering=EMPTY):
     return _declare(names, lambda n: spinless_fermion(n, ordering=ordering))
 
 
-def snegbosonoperators(*names):
-    return _declare(names, boson)
+def snegbosonoperators(*names, ordering=EMPTY):
+    return _declare(names, lambda n: boson(n, ordering=ordering))
+
+
+def sneggrassmanconstants(*names):
+    """``z, w = sneggrassmanconstants("z w")`` declares Grassmann numbers:
+    anticommuting constants, ``z*w == -w*z`` and ``z*z == 0``.
+
+    They anticommute with fermionic operators (fermions, Majorana operators,
+    X-operators that change the fermion parity) and commute with all other
+    operators; in products they are moved to the left of the operators. The
+    conjugate ``conj(z)`` is an independent generator of the algebra, with
+    ``conj(z*w) == conj(w)*conj(z)``.
+    """
+    return _declare(names, lambda n: Expr._from_string((Op(Species(n, GRASSMANN), 0, ()),)))
+
+
+def _require_auto(what, *exprs):
+    """Reject operators without automatic ordering in functions that read
+    the structure of canonically ordered products."""
+    for x in exprs:
+        if not isinstance(x, Expr):
+            continue
+        for s in x.terms:
+            for o in s:
+                if o.std and not o.auto:
+                    raise ValueError(
+                        f"{what} requires operators with automatic ordering; "
+                        f"{o.sp.name} is declared with ordering=NONE (see withordering)")
+
+
+def grassmanQ(x):
+    """True if x is a Grassmann number, ``z`` or ``conj(z)``."""
+    if not isinstance(x, Expr) or len(x.terms) != 1:
+        return False
+    (s, c), = x.terms.items()
+    return len(s) == 1 and c == 1 and s[0].sp.kind == GRASSMANN
+
+
+def _reorder_op(o, ordering):
+    """The operator o with the families of ordering NONE replaced by
+    families of the same name with the given ordering."""
+    if o.sp.kind == DD:
+        return Op(o.sp, 0, tuple(_reorder_op(i, ordering) for i in o.idx))
+    if not o.std or o.sp.ordering != NONE:
+        return o
+    spc = Species(o.sp.name, o.sp.kind, spin=o.sp.spin if o.sp.kind == FERMION else 0,
+                  spinless=o.sp.spinless, ordering=ordering)
+    return Op(spc, o.t, o.idx)
+
+
+def withordering(x, ordering=EMPTY):
+    """Write the operators of the families declared with ``ordering=NONE``
+    as operators of families with the same names and the given ordering,
+    ``EMPTY`` (default) or ``SEA``, and bring the products to the canonical
+    order.
+
+    Products of operators without automatic ordering are kept as written,
+    so that equal operators can have different forms. The result of
+    ``withordering`` is unique: two expressions x and y are equal as
+    operators if ``withordering(x) == withordering(y)``. The new families
+    are equal to those declared by ``fermion(name)`` or ``boson(name)``.
+    """
+    if isinstance(x, (list, tuple)):
+        return type(x)(withordering(i, ordering) for i in x)
+    if ordering == NONE:
+        raise ValueError("the ordering must be EMPTY or SEA")
+    x = as_expr(x)
+    res = Expr(0)
+    for s, c in x.terms.items():
+        if not any(o.sp.kind == DD or (o.std and o.sp.ordering == NONE) for o in s):
+            res = res + Expr._raw({s: c})
+            continue
+        marker, ops = (s[:1], s[1:]) if s[0].sp.kind == SUM else ((), s)
+        term = Expr._raw(dict(_normal_order(tuple(_reorder_op(o, ordering) for o in ops)))) * c
+        if marker:
+            from .sums import sum as symsum
+            term = symsum(term, *marker[0].idx)
+        res = res + term
+    return res
 
 
 def snegmajoranaoperators(*names):
@@ -1631,7 +1766,13 @@ def _annihilates_reference(s):
 
 
 def zeroonvac(x):
-    """Drop the terms that vanish when applied to the reference state."""
+    """Drop the terms that vanish when applied to the reference state.
+
+    A term is dropped if its rightmost fermion operator or its rightmost
+    boson operator annihilates the reference state. For canonically ordered
+    products this finds all such terms; products of operators without
+    automatic ordering (``ordering=NONE``) can keep terms that vanish.
+    """
     x = as_expr(x)
     return Expr._raw({s: c for s, c in x.terms.items()
                       if not _annihilates_reference(s)})

@@ -18,7 +18,7 @@ from sympy.parsing.mathematica import parse_mathematica
 
 from conftest import make_namespace
 from pysneg import (Expr, OpType, ScalarSum, SimplifyKD, SpinComponentIndex, SpinIndex, bra,
-                    dd, ket, levicivita, sumSimplify, vc)
+                    conj, dd, ket, levicivita, sumSimplify, vc)
 from pysneg import sum as symsum
 from pysneg.core import Species
 from pysneg.sums import LatticeIndex, _like, _root
@@ -34,6 +34,7 @@ MATHEMATICA_FUNCTIONS = {
     "KroneckerDelta": sp.KroneckerDelta,
     "UnitStep": sp.Heaviside,
     "Conjugate": sp.conjugate,
+    "Abs": sp.Abs,
     "blochphase": lambda k, x: sp.exp(sp.I * sp.expand(k * x)),
     "sum": lambda a, it: ScalarSum(a, *it),
     "levicivita": levicivita,
@@ -94,6 +95,9 @@ def build_op(o, ns):
     if name in ("ket", "bra"):
         slots = [None if a == "Null" else scalar(a, ns) for a in o["args"]]
         return (ket if name == "ket" else bra)(*slots)
+    if "conj" in o:
+        # Grassmann number
+        return conj(ns[name]) if o["conj"] else ns[name]
     species = ns[name]
     assert isinstance(species, Species)
     # State labels of X-operators can be strings.

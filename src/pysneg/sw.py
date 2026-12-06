@@ -40,7 +40,7 @@ import sympy as sp
 from sympy import S
 
 from .core import (EMPTY, FERMION, SUM, XOP, Expr, Op, Species, _accumulate, _index_key,
-                   _norm_index, _normal_order, _product, as_expr, komutator)
+                   _norm_index, _normal_order, _product, _require_auto, as_expr, komutator)
 from .sums import (LatticeIndex, LatticeVector, _add_sum_term, _marker, _mul_terms, _rename,
                    _split, sum as symsum, sumCollect, sumSimplifyKD)
 
@@ -727,6 +727,7 @@ def schriefferwolff(H0, V, P, n, generator=False, simplify=sp.factor):
     ``sympy.factor``; None: no further simplification). ``sympy.simplify``
     can be very slow for the large rational functions of high orders.
     """
+    _require_auto("schriefferwolff", H0, V)
     n = int(n)
     if n < 0:
         raise ValueError("the order must be a non-negative integer")
@@ -790,6 +791,7 @@ def eigenoperators(O, H0):
     ``(omega, O_omega)``. :math:`H_0` must be diagonal in the occupation
     numbers of the local modes (see :func:`schriefferwolff`); O must not
     contain symbolic sums."""
+    _require_auto("eigenoperators", O, H0)
     O = as_expr(O)
     if O._summed():
         raise ValueError("expressions with symbolic sums are not supported; decompose "

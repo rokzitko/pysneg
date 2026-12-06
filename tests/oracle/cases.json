@@ -21,7 +21,14 @@
   "snegmomentumindexes[{kk, pp, qq}, Ns]",
   "sneglatticevectors[a1, a2]",
   "snegrealfunctions[epsf, vf]",
-  "snegspincomponentindexes[spa, spb, spc]"
+  "snegspincomponentindexes[spa, spb, spc]",
+  "snegfermionoperators[cn]",
+  "ordering[cn] = NONE",
+  "snegspinlessfermionoperators[fn]",
+  "ordering[fn] = NONE",
+  "snegbosonoperators[bn]",
+  "ordering[bn] = NONE",
+  "sneggrassmanconstants[gz, gw, gu]"
  ],
  "cases": [
   {
@@ -3889,6 +3896,308 @@
    "id": "sw-13",
    "wl": "schriefferwolff[y nc[a[CR], a[AN]] + eps number[d[]] + U hubbard[d[]] + x number[c[1]], t nc[hop[c[1], d[]], a[CR] + a[AN]], projector1[d[]], 2]",
    "py": "schriefferwolff(y*a(CR)*a(AN) + eps*number(d()) + U*hubbard(d()) + x*number(c(1)), t*hop(c(1), d())*(a(CR) + a(AN)), projector1(d()), 2)"
+  },
+  {
+   "id": "no-01",
+   "wl": "nc[cn[AN,1,UP], cn[CR,1,UP]]",
+   "py": "cn(AN,1,UP)*cn(CR,1,UP)"
+  },
+  {
+   "id": "no-02",
+   "wl": "{nc[cn[CR,1,UP], cn[CR,1,UP]], nc[cn[CR,1,UP], cn[AN,2,UP], cn[CR,1,UP]]}",
+   "py": "[cn(CR,1,UP)*cn(CR,1,UP), cn(CR,1,UP)*cn(AN,2,UP)*cn(CR,1,UP)]"
+  },
+  {
+   "id": "no-03",
+   "wl": "nc[d[AN,1,UP], cn[CR,1,UP], d[CR,1,UP]]",
+   "py": "d(AN,1,UP)*cn(CR,1,UP)*d(CR,1,UP)"
+  },
+  {
+   "id": "no-04",
+   "wl": "nc[cn[CR,1,UP], d[AN,1,UP], d[CR,1,UP]]",
+   "py": "cn(CR,1,UP)*d(AN,1,UP)*d(CR,1,UP)"
+  },
+  {
+   "id": "no-05",
+   "wl": "nc[fn[CR,1], cn[CR,1,UP], fn[AN,1]]",
+   "py": "fn(CR,1)*cn(CR,1,UP)*fn(AN,1)"
+  },
+  {
+   "id": "no-06",
+   "wl": "nc[cn[CR,1,UP], b[CR], cn[AN,1,UP], b[AN]]",
+   "py": "cn(CR,1,UP)*b(CR)*cn(AN,1,UP)*b(AN)"
+  },
+  {
+   "id": "no-07",
+   "wl": "nc[bn[AN], bn[CR]]",
+   "py": "bn(AN)*bn(CR)"
+  },
+  {
+   "id": "no-08",
+   "wl": "nc[b[AN], bn[AN], b[CR], bn[CR]]",
+   "py": "b(AN)*bn(AN)*b(CR)*bn(CR)"
+  },
+  {
+   "id": "no-09",
+   "wl": "nc[d[CR,1,UP], bn[CR], d[AN,1,UP]]",
+   "py": "d(CR,1,UP)*bn(CR)*d(AN,1,UP)"
+  },
+  {
+   "id": "no-10",
+   "wl": "nc[cn[CR,1,UP], S[1,3], cn[AN,1,UP]]",
+   "py": "cn(CR,1,UP)*S(1,sz)*cn(AN,1,UP)"
+  },
+  {
+   "id": "no-11",
+   "wl": "nc[cn[CR,1,UP], mj[1], cn[AN,1,UP]]",
+   "py": "cn(CR,1,UP)*mj(1)*cn(AN,1,UP)"
+  },
+  {
+   "id": "no-12",
+   "wl": "{vevwick[nc[cn[AN,1,UP], cn[CR,1,UP]]], vevwick[nc[cn[CR,1,UP], cn[AN,1,UP]]]}",
+   "py": "[vev(cn(AN,1,UP)*cn(CR,1,UP)), vevwick(cn(CR,1,UP)*cn(AN,1,UP))]"
+  },
+  {
+   "id": "no-13",
+   "wl": "vevwick[nc[cn[AN,1,UP], cn[AN,2,UP], cn[CR,2,UP], cn[CR,1,UP]]]",
+   "py": "vev(cn(AN,1,UP)*cn(AN,2,UP)*cn(CR,2,UP)*cn(CR,1,UP))"
+  },
+  {
+   "id": "no-14",
+   "wl": "vevwick[nc[cn[AN,k,UP], cn[CR,q,UP], cn[AN,k1,DO], cn[CR,k2,DO]]]",
+   "py": "vevwick(cn(AN,k,UP)*cn(CR,q,UP)*cn(AN,k1,DO)*cn(CR,k2,DO))"
+  },
+  {
+   "id": "no-15",
+   "wl": "wick[nc[cn[AN,1,UP], cn[CR,1,UP], cn[AN,2,UP], cn[CR,2,UP]]]",
+   "py": "wick(cn(AN,1,UP)*cn(CR,1,UP)*cn(AN,2,UP)*cn(CR,2,UP))"
+  },
+  {
+   "id": "no-16",
+   "wl": "conj[nc[cn[AN,1,UP], cn[CR,2,UP], bn[AN], bn[AN], bn[CR]]]",
+   "py": "conj(cn(AN,1,UP)*cn(CR,2,UP)*bn(AN)*bn(AN)*bn(CR))"
+  },
+  {
+   "id": "no-17",
+   "wl": "{komutator[cn[AN,1,UP], cn[CR,1,UP]], antikomutator[cn[AN,1,UP], cn[CR,1,UP]]}",
+   "py": "[komutator(cn(AN,1,UP), cn(CR,1,UP)), antikomutator(cn(AN,1,UP), cn(CR,1,UP))]"
+  },
+  {
+   "id": "no-18",
+   "wl": "{vev[nc[bn[AN], bn[CR]]], vev[nc[bn[AN], bn[AN], bn[CR], bn[CR]]], vevwick[nc[bn[AN], bn[AN], bn[CR], bn[CR]]]}",
+   "py": "[vev(bn(AN)*bn(CR)), vev(bn(AN)*bn(AN)*bn(CR)*bn(CR)), vevwick(bn(AN)*bn(AN)*bn(CR)*bn(CR))]"
+  },
+  {
+   "id": "no-19",
+   "wl": "{number[cn[1]], hop[cn[1], cn[2]], hubbard[cn[1]], spinspin[cn[1], cn[2]]}",
+   "py": "[number(cn(1)), hop(cn(1), cn(2)), hubbard(cn(1)), spinspin(cn(1), cn(2))]"
+  },
+  {
+   "id": "no-20",
+   "wl": "pow[nc[cn[CR,1,UP], cn[AN,1,UP]], 2]",
+   "py": "pow(cn(CR,1,UP)*cn(AN,1,UP), 2)"
+  },
+  {
+   "id": "no-21",
+   "wl": "makebasis[{cn[1]}]; ap[nc[cn[AN,1,UP], cn[CR,1,UP]] + x nc[cn[CR,1,DO], cn[CR,1,UP]], vc[0,0]]",
+   "py": "ap(cn(AN,1,UP)*cn(CR,1,UP) + x*cn(CR,1,DO)*cn(CR,1,UP), vc(0,0))",
+   "py_setup": "makebasis([cn(1)])"
+  },
+  {
+   "id": "no-22",
+   "wl": "makebasis[{cn[1]}]; matrixrepresentationvc[nc[cn[AN,1,UP], cn[CR,1,UP]] + x nc[cn[CR,1,DO], cn[AN,1,DO]] + y nc[cn[CR,1,UP], cn[AN,1,DO]], {vc[0,0], vc[1,0], vc[0,1], vc[1,1]}]",
+   "py": "matrixrepresentationvc(cn(AN,1,UP)*cn(CR,1,UP) + x*cn(CR,1,DO)*cn(AN,1,DO) + y*cn(CR,1,UP)*cn(AN,1,DO), [vc(0,0), vc(1,0), vc(0,1), vc(1,1)])",
+   "py_setup": "makebasis([cn(1)])"
+  },
+  {
+   "id": "no-23",
+   "wl": "{contraction[cn[AN,1,UP], cn[CR,1,UP]], contraction[cn[CR,1,UP], cn[AN,1,UP]], contraction[bn[AN], bn[CR]], contraction[cn[AN,k,UP], cn[CR,q,UP]]}",
+   "py": "[contraction(cn(AN,1,UP), cn(CR,1,UP)), contraction(cn(CR,1,UP), cn(AN,1,UP)), contraction(bn(AN), bn(CR)), contraction(cn(AN,k,UP), cn(CR,q,UP))]"
+  },
+  {
+   "id": "no-24",
+   "wl": "zeroonvac[nc[cn[CR,1,UP], cn[AN,1,UP]] + nc[cn[AN,1,UP], cn[CR,1,UP]] + nc[bn[CR], bn[AN]] + nc[bn[AN], bn[CR]]]",
+   "py": "zeroonvac(cn(CR,1,UP)*cn(AN,1,UP) + cn(AN,1,UP)*cn(CR,1,UP) + bn(CR)*bn(AN) + bn(AN)*bn(CR))"
+  },
+  {
+   "id": "no-25",
+   "wl": "{nc[cn[AN,1,UP], cn[AN,1,UP], cn[CR,1,UP]], nc[cn[AN,1,UP], 2 k, cn[CR,1,UP]]}",
+   "py": "[cn(AN,1,UP)*cn(AN,1,UP)*cn(CR,1,UP), cn(AN,1,UP)*2*k*cn(CR,1,UP)]"
+  },
+  {
+   "id": "no-26",
+   "wl": "dd[nc[cn[AN,1,UP], cn[CR,1,UP]]]",
+   "py": "dd(cn(AN,1,UP)*cn(CR,1,UP))"
+  },
+  {
+   "id": "no-27",
+   "wl": "komutator[-t hop[cn[1], cn[2]] + U hubbard[cn[1]], cn[CR,1,UP]]",
+   "py": "komutator(-t*hop(cn(1), cn(2)) + U*hubbard(cn(1)), cn(CR,1,UP))"
+  },
+  {
+   "id": "no-28",
+   "wl": "vevwick[nc[conj[nc[cn[CR,1,UP], cn[CR,2,DO]]], -t hop[cn[1], cn[2]] + U hubbard[cn[1]] + eps number[cn[2]], nc[cn[CR,1,UP], cn[CR,2,DO]]]]",
+   "py": "vev(conj(cn(CR,1,UP)*cn(CR,2,DO))*(-t*hop(cn(1), cn(2)) + U*hubbard(cn(1)) + eps*number(cn(2)))*cn(CR,1,UP)*cn(CR,2,DO))"
+  },
+  {
+   "id": "no-29",
+   "wl": "vev[nc[bn[AN], c[AN,1,UP], c[CR,1,UP], bn[CR]]]",
+   "py": "vev(bn(AN)*c(AN,1,UP)*c(CR,1,UP)*bn(CR))"
+  },
+  {
+   "id": "no-30",
+   "wl": "matrixrepresentationop[-t hop[cn[1], cn[2]] + eps number[cn[1]], {cn[CR,1,UP], cn[CR,2,UP]}]",
+   "py": "matrixrepresentationop(-t*hop(cn(1), cn(2)) + eps*number(cn(1)), [cn(CR,1,UP), cn(CR,2,UP)])"
+  },
+  {
+   "id": "no-31",
+   "wl": "nc[sum[nc[cn[CR,k,UP], cn[AN,k,UP]], {k}], cn[CR,q,UP]]",
+   "py": "sum(cn(CR,k,UP)*cn(AN,k,UP), k)*cn(CR,q,UP)"
+  },
+  {
+   "id": "no-32",
+   "wl": "nc[fn[AN,1], fn[CR,2], fn[CR,1], f[CR,1], fn[AN,2]]",
+   "py": "fn(AN,1)*fn(CR,2)*fn(CR,1)*f(CR,1)*fn(AN,2)"
+  },
+  {
+   "id": "gr-01",
+   "wl": "{nc[gw, gz], nc[gz, gw], nc[gz, gz], nc[gz, gw, gz], conj[gz], nc[conj[gz], gz], nc[gz, conj[gz]]}",
+   "py": "[gw*gz, gz*gw, gz*gz, gz*gw*gz, conj(gz), conj(gz)*gz, gz*conj(gz)]"
+  },
+  {
+   "id": "gr-02",
+   "wl": "{nc[c[CR,1,UP], gz], nc[a[CR], gz], nc[S[1,3], gz], nc[mj[1], gz], nc[X[1,\"0\",\"UP\"], gz], nc[X[1,\"UP\",\"UP\"], gz]}",
+   "py": "[c(CR,1,UP)*gz, a(CR)*gz, S(1,sz)*gz, mj(1)*gz, X(1,\"0\",\"UP\")*gz, X(1,\"UP\",\"UP\")*gz]"
+  },
+  {
+   "id": "gr-03",
+   "wl": "{conj[nc[gz, gw]], conj[nc[gz, c[CR,1,UP]]], conj[conj[gz]], conj[z nc[gz, gw]]}",
+   "py": "[conj(gz*gw), conj(gz*c(CR,1,UP)), conj(conj(gz)), conj(z*gz*gw)]"
+  },
+  {
+   "id": "gr-04",
+   "wl": "{nc[gz, 2 x, gw], nc[x gz + gw, c[CR,1,UP]], Expand[nc[gz + gw, gz - gw]]}",
+   "py": "[gz*2*x*gw, (x*gz + gw)*c(CR,1,UP), (gz + gw)*(gz - gw)]"
+  },
+  {
+   "id": "gr-05",
+   "wl": "{komutator[gz, gw], antikomutator[gz, gw], antikomutator[gz, c[CR,1,UP]], komutator[nc[gz, gw], c[CR,1,UP]]}",
+   "py": "[komutator(gz, gw), antikomutator(gz, gw), antikomutator(gz, c(CR,1,UP)), komutator(gz*gw, c(CR,1,UP))]"
+  },
+  {
+   "id": "gr-06",
+   "wl": "{nc[int[gz], 1], nc[int[gz], gz], nc[int[gz], gw, gz], nc[int[gz], gw], nc[int[gz], nc[int[gw], gz, gw]], nc[int[gw], nc[int[gz], gz, gw]], nc[int[gz], c[CR,1,UP], gz]}",
+   "py": "[berezin(1, gz), berezin(gz, gz), berezin(gw*gz, gz), berezin(gw, gz), berezin(gz*gw, gz, gw), berezin(gz*gw, gw, gz), berezin(c(CR,1,UP)*gz, gz)]"
+  },
+  {
+   "id": "gr-07",
+   "wl": "nc[int[conj[gz]], nc[int[gz], 1 - x nc[conj[gz], gz]]]",
+   "py": "berezin(1 - x*conj(gz)*gz, conj(gz), gz)"
+  },
+  {
+   "id": "gr-08",
+   "wl": "{vev[nc[gz, c[AN,1,UP], c[CR,1,UP]]], vev[gz], vev[nc[gz, gw]], vevwick[nc[gz, c[AN,1,UP], c[CR,1,UP]]], vev[nc[c[AN,1,UP], gz, c[CR,1,UP]]]}",
+   "py": "[vev(gz*c(AN,1,UP)*c(CR,1,UP)), vev(gz), vev(gz*gw), vevwick(gz*c(AN,1,UP)*c(CR,1,UP)), vev(c(AN,1,UP)*gz*c(CR,1,UP))]"
+  },
+  {
+   "id": "gr-09",
+   "wl": "coh[gz, f[]] /. VACUUM -> 1",
+   "py": "coh(gz, f)"
+  },
+  {
+   "id": "gr-10",
+   "wl": "Expand[nc[f[AN], coh[gz, f[]]] - nc[gz, coh[gz, f[]]]]",
+   "py": "zeroonvac(f(AN)*coh(gz, f) - gz*coh(gz, f))"
+  },
+  {
+   "id": "gr-11",
+   "wl": "{Expand[nc[conj[coh[gz, f[]]], coh[gz, f[]]]], Expand[nc[conj[coh[gw, f[]]], coh[gz, f[]]]]}",
+   "py": "[vev(conj(coh(gz, f))*coh(gz, f)), vev(conj(coh(gw, f))*coh(gz, f))]"
+  },
+  {
+   "id": "gr-12",
+   "wl": "{pow[nc[gz, gw], 2], pow[gz + gw, 2], pow[1 + nc[gz, gw], 3]}",
+   "py": "[pow(gz*gw, 2), pow(gz + gw, 2), pow(1 + gz*gw, 3)]"
+  },
+  {
+   "id": "gr-13",
+   "wl": "{2 gz, x nc[gz, gw], nc[gu, gz, gw, c[CR,1,UP], gz], nc[c[AN,1,UP], gu, c[CR,1,UP], gw, conj[gz]]}",
+   "py": "[2*gz, x*gz*gw, gu*gz*gw*c(CR,1,UP)*gz, c(AN,1,UP)*gu*c(CR,1,UP)*gw*conj(gz)]"
+  },
+  {
+   "id": "gr-14",
+   "wl": "{nc[gz, c[AN,1,UP], gw, c[CR,1,UP]], zeroonvac[nc[gz, c[CR,1,UP]] + nc[gz, c[AN,1,UP]]]}",
+   "py": "[gz*c(AN,1,UP)*gw*c(CR,1,UP), zeroonvac(gz*c(CR,1,UP) + gz*c(AN,1,UP))]"
+  },
+  {
+   "id": "gr-15",
+   "wl": "{coh[gz, c[UP]] /. VACUUM -> 1, Expand[nc[c[AN, UP], coh[gz, c[UP]]] - nc[gz, coh[gz, c[UP]]]]}",
+   "py": "[coh(gz, c(UP)), zeroonvac(c(AN,UP)*coh(gz, c(UP)) - gz*coh(gz, c(UP)))]"
+  },
+  {
+   "id": "gr-16",
+   "wl": "{nc[int[gz], nc[int[gw], gw, gz]], nc[int[gu], nc[int[gw], nc[int[gz], gz, gu, gw]]], nc[int[gw], gz, gw, gu], nc[int[gz], 2 x + nc[gz, gw] + 3 gz]}",
+   "py": "[berezin(gw*gz, gz, gw), berezin(gz*gu*gw, gu, gw, gz), berezin(gz*gw*gu, gw), berezin(2*x + gz*gw + 3*gz, gz)]"
+  },
+  {
+   "id": "gr-17",
+   "wl": "nc[int[conj[gz]], nc[int[gz], Expand[nc[1 - x nc[conj[gz], gz], 1 + nc[conj[gz], gw], 1 + nc[conj[gu], gz]]]]]",
+   "py": "berezin((1 - x*conj(gz)*gz)*(1 + conj(gz)*gw)*(1 + conj(gu)*gz), conj(gz), gz)"
+  },
+  {
+   "id": "gr-18",
+   "wl": "{nc[mj[1], gz, mj[2], gw], nc[ket[1], gz], nc[bra[1], gz, ket[1]]}",
+   "py": "[mj(1)*gz*mj(2)*gw, ket(1)*gz, bra(1)*gz*ket(1)]"
+  },
+  {
+   "id": "gr-19",
+   "wl": "{nc[gz, sum[nc[c[CR,k,UP], c[AN,k,UP]], {k}], gw], nc[sum[c[CR,k,UP], {k}], gz]}",
+   "py": "[gz*sum(c(CR,k,UP)*c(AN,k,UP), k)*gw, sum(c(CR,k,UP), k)*gz]"
+  },
+  {
+   "id": "gr-20",
+   "wl": "vevwick[nc[gz, cs[CR,-1,UP], gw, cs[AN,-1,UP]]]",
+   "py": "vevwick(gz*cs(CR,-1,UP)*gw*cs(AN,-1,UP))"
+  },
+  {
+   "id": "gr-21",
+   "wl": "{nc[cn[AN,1,UP], gz, cn[CR,1,UP]], vevwick[nc[gz, conj[gw], cn[AN,1,UP], cn[CR,1,UP]]], nc[bn[AN], gz, bn[CR], fn[CR,1], gw]}",
+   "py": "[cn(AN,1,UP)*gz*cn(CR,1,UP), vevwick(gz*conj(gw)*cn(AN,1,UP)*cn(CR,1,UP)), bn(AN)*gz*bn(CR)*fn(CR,1)*gw]"
+  },
+  {
+   "id": "gr-22",
+   "wl": "nc[int[conj[gz]], nc[int[gz], nc[int[conj[gw]], nc[int[gw], Expand[nc[1 - x nc[conj[gz], gz] - z nc[conj[gz], gw], 1 - y nc[conj[gw], gw] - w nc[conj[gw], gz]]]]]]]",
+   "py": "berezin((1 - x*conj(gz)*gz - z*conj(gz)*gw)*(1 - y*conj(gw)*gw - w*conj(gw)*gz), conj(gz), gz, conj(gw), gw)"
+  },
+  {
+   "id": "bk-01",
+   "wl": "Module[{dv = DownValues[braketrule], r}, DownValues[braketrule] = Prepend[dv, HoldPattern[braketrule[bra[coherent[a_]], ket[coherent[b_]]]] :> Exp[-Abs[a]^2/2 - Abs[b]^2/2 + Conjugate[a] b]]; r = ({nc[bra[coherent[1]], ket[coherent[2]]], nc[bra[1], ket[2]], nc[bra[1], ket[1]], nc[bra[coherent[x]], ket[coherent[z]]]}); DownValues[braketrule] = dv; r]",
+   "py": "[bra(coherent(1))*ket(coherent(2)), bra(1)*ket(2), bra(1)*ket(1), bra(coherent(x))*ket(coherent(z))]",
+   "py_setup": "coherent = sp.Function('coherent')\ndef overlap(b, k):\n    if len(b) == 1 and getattr(b[0], 'func', None) == coherent and getattr(k[0], 'func', None) == coherent:\n        u, v = b[0].args[0], k[0].args[0]\n        return sp.exp(-abs(u)**2/2 - abs(v)**2/2 + sp.conjugate(u)*v)\naddbraketrule(overlap)\n"
+  },
+  {
+   "id": "bk-02",
+   "wl": "Module[{dv = DownValues[braketrule], r}, DownValues[braketrule] = Prepend[dv, HoldPattern[braketrule[bra[coherent[a_]], ket[coherent[b_]]]] :> Exp[-Abs[a]^2/2 - Abs[b]^2/2 + Conjugate[a] b]]; r = (makebasis[{f[]}]; {scalarproductvc[vc[1, ket[coherent[1]]], vc[1, ket[coherent[2]]]], scalarproductvc[vc[1, ket[coherent[1]]], vc[0, ket[coherent[2]]]]}); DownValues[braketrule] = dv; r]",
+   "py": "[scalarproductvc(vc(1, ket(coherent(1))), vc(1, ket(coherent(2)))), scalarproductvc(vc(1, ket(coherent(1))), vc(0, ket(coherent(2))))]",
+   "py_setup": "coherent = sp.Function('coherent')\ndef overlap(b, k):\n    if len(b) == 1 and getattr(b[0], 'func', None) == coherent and getattr(k[0], 'func', None) == coherent:\n        u, v = b[0].args[0], k[0].args[0]\n        return sp.exp(-abs(u)**2/2 - abs(v)**2/2 + sp.conjugate(u)*v)\naddbraketrule(overlap)\nmakebasis([f()])\n"
+  },
+  {
+   "id": "bk-03",
+   "wl": "Module[{dv = DownValues[braketrule], r}, DownValues[braketrule] = Prepend[dv, HoldPattern[braketrule[bra[coherent[a_]], ket[coherent[b_]]]] :> Exp[-Abs[a]^2/2 - Abs[b]^2/2 + Conjugate[a] b]]; r = (makebasis[{f[]}]; ap[nc[f[CR], bra[coherent[z]]], vc[0, ket[coherent[w]]] + 2 vc[1, ket[coherent[w]]]]); DownValues[braketrule] = dv; r]",
+   "py": "ap(f(CR)*bra(coherent(z)), vc(0, ket(coherent(w))) + 2*vc(1, ket(coherent(w))))",
+   "py_setup": "coherent = sp.Function('coherent')\ndef overlap(b, k):\n    if len(b) == 1 and getattr(b[0], 'func', None) == coherent and getattr(k[0], 'func', None) == coherent:\n        u, v = b[0].args[0], k[0].args[0]\n        return sp.exp(-abs(u)**2/2 - abs(v)**2/2 + sp.conjugate(u)*v)\naddbraketrule(overlap)\nmakebasis([f()])\n"
+  },
+  {
+   "id": "bk-04",
+   "wl": "Module[{dv = DownValues[braketrule], r}, DownValues[braketrule] = Prepend[dv, HoldPattern[braketrule[bra[coherent[a_]], ket[coherent[b_]]]] :> Exp[-Abs[a]^2/2 - Abs[b]^2/2 + Conjugate[a] b]]; r = (makebasis[{f[]}]; matrixrepresentationvc[number[f[]], {vc[1, ket[coherent[0]]], vc[1, ket[coherent[1]]], vc[0, ket[coherent[1]]]}]); DownValues[braketrule] = dv; r]",
+   "py": "matrixrepresentationvc(number(f()), [vc(1, ket(coherent(0))), vc(1, ket(coherent(1))), vc(0, ket(coherent(1)))])",
+   "py_setup": "coherent = sp.Function('coherent')\ndef overlap(b, k):\n    if len(b) == 1 and getattr(b[0], 'func', None) == coherent and getattr(k[0], 'func', None) == coherent:\n        u, v = b[0].args[0], k[0].args[0]\n        return sp.exp(-abs(u)**2/2 - abs(v)**2/2 + sp.conjugate(u)*v)\naddbraketrule(overlap)\nmakebasis([f()])\n"
+  },
+  {
+   "id": "bk-05",
+   "wl": "Module[{dv = DownValues[braketrule], r}, DownValues[braketrule] = Prepend[dv, HoldPattern[braketrule[bra[coherent[a_]], ket[coherent[b_]]]] :> Exp[-Abs[a]^2/2 - Abs[b]^2/2 + Conjugate[a] b]]; r = (nc[ket[coherent[x]], bra[coherent[1]], ket[coherent[2]], bra[coherent[y]], ket[coherent[y]]]); DownValues[braketrule] = dv; r]",
+   "py": "ket(coherent(x))*bra(coherent(1))*ket(coherent(2))*bra(coherent(y))*ket(coherent(y))",
+   "py_setup": "coherent = sp.Function('coherent')\ndef overlap(b, k):\n    if len(b) == 1 and getattr(b[0], 'func', None) == coherent and getattr(k[0], 'func', None) == coherent:\n        u, v = b[0].args[0], k[0].args[0]\n        return sp.exp(-abs(u)**2/2 - abs(v)**2/2 + sp.conjugate(u)*v)\naddbraketrule(overlap)\n"
   }
  ]
 }

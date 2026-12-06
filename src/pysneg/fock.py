@@ -26,7 +26,8 @@ from __future__ import annotations
 import sympy as sp
 from sympy import Rational, S
 
-from .core import CR, DO, KET, UP, Expr, Op, _orbital, _sympify_scalar, as_expr
+from .core import (CR, DO, GRASSMANN, KET, UP, Expr, Op, _orbital, _sympify_scalar,
+                   as_expr)
 
 __all__ = [
     "FockSpace", "State", "makebasis", "mbfunc", "current_space",
@@ -389,6 +390,9 @@ def _compile(expr, space):
         for o in reversed(s):
             if o.sp.kind == KET:
                 continue
+            if o.sp.kind == GRASSMANN:
+                raise ValueError("Grassmann numbers cannot be applied to "
+                                 "occupation-number vectors")
             p = space.position(o)
             steps.append((1 << (n - 1 - p), o.t, n - p))
         out.append((c, steps, kets))

@@ -46,6 +46,10 @@ def _op(o):
     if kind == "majorana":
         sub = ",".join(_index(i) for i in o.idx)
         return _name(o.sp) + ("_{" + sub + "}" if sub else "")
+    if kind == "grassmann":
+        # a number: typeset as a symbol, xi as \\xi
+        n = sp.latex(sp.Symbol(o.sp.name))
+        return "\\bar{" + n + "}" if o.t else n
     if kind == "dd":
         # normal-ordered product
         return "{:}" + " ".join(_op(i) for i in o.idx) + "{:}"

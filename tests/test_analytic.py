@@ -1750,3 +1750,249 @@ def test_finite_clusters_in_momentum_space(ns):
         assert s[0].idx == s[1].idx
         assert sp.simplify(sp.expand_complex(
             e + 2 * t * (sp.cos(2 * sp.pi * m1 / 2) + sp.cos(2 * sp.pi * m2 / 3)))) == 0
+
+
+# --- operators without automatic ordering, Grassmann numbers, bra-ket rules ------
+
+def test_operators_without_automatic_ordering(ns):
+    c, d, a, b, cn, fn, bn = (ns[n] for n in ("c", "d", "a", "b", "cn", "fn", "bn"))
+    k, q, x = ns["k"], ns["q"], ns["x"]
+    cno, bno = fermion("cn"), boson("bn")     # ordered families of the same names
+    assert snegfermionoperators("cn", ordering=NONE) == cn
+    assert snegbosonoperators("bn", ordering=NONE) == bn and bn != bno
+    # products are kept as written; the Pauli principle holds for adjacent operators
+    p = cn(AN, 1, UP) * cn(CR, 1, UP)
+    assert repr(p) == "cn(AN, 1, UP)*cn(CR, 1, UP)" and p != 1 - cn(CR, 1, UP) * cn(AN, 1, UP)
+    assert cn(CR, 1, UP) * cn(CR, 1, UP) == 0 and cn(AN, k, DO) * cn(AN, k, DO) == 0
+    assert repr(bn(AN) * bn(CR)) == "bn(AN)*bn(CR)"
+    assert repr(cn(AN, 1, UP) * fn(AN, 1) * cn(CR, 1, UP)) == "cn(AN, 1, UP)*fn(AN, 1)*cn(CR, 1, UP)"
+    # ordered operators are not moved past them, but are ordered among themselves
+    assert cn(AN, 1, UP) * d(AN, 1, UP) * d(CR, 1, UP) == \
+        cn(AN, 1, UP) - cn(AN, 1, UP) * d(CR, 1, UP) * d(AN, 1, UP)
+    assert repr(d(AN, 1, UP) * cn(AN, 1, UP)) == "d(AN, 1, UP)*cn(AN, 1, UP)"
+    # operators of other kinds commute with them as usual
+    assert repr(cn(AN, 1, UP) * bn(CR) * b(AN)) == "bn(CR)*b(AN)*cn(AN, 1, UP)"
+    assert conj(cn(AN, 1, UP) * cn(CR, 2, DO) * bn(AN)) == bn(CR) * cn(AN, 2, DO) * cn(CR, 1, UP)
+    assert isannihilation(cn(AN, 1, UP)) and iscreation(bn(CR))
+    assert zeroonvac(p + cn(CR, 1, UP) * cn(AN, 1, UP) + bn(AN) * bn(CR) + bn(CR) * bn(AN)) == \
+        p + bn(AN) * bn(CR)
+    # withordering gives the unique canonical form in terms of ordered families
+    assert withordering(p) == 1 - cno(CR, 1, UP) * cno(AN, 1, UP)
+    assert withordering(bn(AN) * bn(CR)) == 1 + bno(CR) * bno(AN)
+    assert withordering(cn(AN, k, UP) * cn(CR, q, UP)) == \
+        KroneckerDelta(k, q) - cno(CR, q, UP) * cno(AN, k, UP)
+    assert withordering([p, 2 * x]) == [withordering(p), 2 * x]
+    assert withordering(sum(cn(AN, k, UP) * cn(CR, k, UP), k) * cn(CR, q, UP)) == \
+        sum(cno(AN, k, UP) * cno(CR, k, UP), k) * cno(CR, q, UP)
+    with pytest.raises(ValueError):
+        withordering(p, NONE)
+    # reference state: the empty band; vev uses Wick's theorem
+    assert vev(p) == 1 and vev(cn(CR, 1, UP) * cn(AN, 1, UP)) == 0
+    assert vev(bn(AN) * bn(AN) * bn(CR) * bn(CR)) == 2
+    assert vev(cn(AN, k, UP) * cn(CR, q, UP)) == KroneckerDelta(k, q)
+    assert contraction(cn(AN, 1, UP), cn(CR, 1, UP)) == 1
+    # products of families with and without automatic ordering
+    assert vevwick(cn(AN, 1, UP) * d(AN, 1, UP) * d(CR, 1, UP) * cn(CR, 1, UP)) == 1
+    # the Fermi sea as the reference state of the ordered family
+    lvl = cn(AN, -1, UP) * cn(CR, -1, UP)
+    assert vev(lvl) == 1 and vev(withordering(lvl, SEA)) == 0
+    assert vev(withordering(cn(CR, -1, UP) * cn(AN, -1, UP), SEA)) == 1
+
+    # random products: the algebra agrees with that of the ordered families
+    rng = random.Random(11)
+    pairs = [(cn(t, j, s), cno(t, j, s)) for t in (CR, AN) for j in (1, 2) for s in (UP, DO)]
+    pairs += [(bn(t), bno(t)) for t in (CR, AN)]
+    pairs += [(o, o) for o in (d(CR, 1, UP), d(AN, 1, UP), a(CR), a(AN))]
+
+    def rand(n):
+        u, v = Expr(1), Expr(1)
+        for _ in range(n):
+            o, oo = rng.choice(pairs)
+            u, v = u * o, v * oo
+        return u, v
+
+    nonzero = 0
+    for _ in range(120):
+        (u1, v1), (u2, v2) = rand(rng.randint(1, 5)), rand(rng.randint(1, 4))
+        z = rng.randint(-2, 2)
+        assert withordering(u1) == v1
+        assert withordering(u1 * u2 + z * u2) == v1 * v2 + z * v2
+        assert withordering(komutator(u1, u2)) == komutator(v1, v2)
+        assert withordering(conj(u1)) == conj(v1)
+        assert vev(u1 * u2) == vev(v1 * v2) == vevwick(u1 * u2)
+        assert vev(conj(u1) * u1) == vev(conj(v1) * v1)
+        assert withordering(ddexpand(wick(u1))) == v1
+        # zeroonvac drops only terms that vanish on the reference state
+        assert zeroonvac(withordering(zeroonvac(u1 * u2))) == zeroonvac(v1 * v2)
+        nonzero += vev(conj(u1) * u1) != 0
+    assert nonzero > 20
+
+    # vectors and matrix representations do not depend on the ordering
+    H = lambda f: -hop(f(1), f(2)) + 3 * hubbard(f(1)) + x * f(AN, 1, UP) * f(CR, 2, UP) * f(AN, 2, UP) * f(CR, 1, UP)
+    makebasis([cn(1), cn(2)])
+    bn_ = [st for _, sts in qszbasisvc([cn(1), cn(2)]) for st in sts]
+    mn = matrixrepresentationvc(H(cn), bn_)
+    makebasis([cno(1), cno(2)])
+    bo = [st for _, sts in qszbasisvc([cno(1), cno(2)]) for st in sts]
+    assert mn == matrixrepresentationvc(H(cno), bo)
+    makebasis([cn(1), cn(2)])
+    assert mn == matrixrepresentationop(H(cn), [vc2ops(st) for st in bn_])
+
+    # functions that read the structure of ordered products reject the operators
+    for f in (lambda: quadraticform(hop(cn(1), cn(2)), [cn(1), cn(2)]),
+              lambda: eomclosure(cn(AN, 1, UP), number(cn(1))),
+              lambda: spectralmoments(cn(AN, 1, UP), cn(CR, 1, UP), number(cn(1)), 1),
+              lambda: schriefferwolff(hubbard(cn(1)), hop(cn(1), c(2)), projector1(cn(1)), 2),
+              lambda: eigenoperators(cn(CR, 1, UP), hubbard(cn(1)))):
+        with pytest.raises(ValueError, match="ordering=NONE"):
+            f()
+    assert quadraticform(withordering(hop(cn(1), cn(2))), [cno(1), cno(2)], bdg=False)[1] == 0
+    # declarations
+    with pytest.raises(ValueError):
+        Species("m", "majorana", ordering=NONE)
+    with pytest.raises(ValueError):
+        boson("b", ordering=SEA)
+
+
+def test_grassmann_numbers(ns):
+    c, f, a, S, mj, X, x, k = (ns[n] for n in ("c", "f", "a", "S", "mj", "X", "x", "k"))
+    z, w, u = ns["gz"], ns["gw"], ns["gu"]
+    zb, wb = conj(z), conj(w)
+    assert sneggrassmanconstants("gz") == z
+    # algebra
+    assert z * w == -w * z and z * z == 0 and zb * zb == 0 and (z + w) ** 2 == 0
+    assert z * zb == -zb * z and z * zb != 0
+    assert conj(zb) == z and conj(z * w) == wb * zb and conj(sp.I * x * z) == -sp.I * x * zb
+    assert (1 + z * w) ** 3 == 1 + 3 * z * w
+    assert grassmanQ(z) and grassmanQ(zb) and not grassmanQ(z * w) and not grassmanQ(2 * z)
+    assert not grassmanQ(x) and not grassmanQ(c(CR, 1, UP))
+    assert komutator(z, w) == 2 * z * w and antikomutator(z, w) == 0
+    # they anticommute with fermionic operators and commute with the others
+    assert c(CR, 1, UP) * z == -z * c(CR, 1, UP) and antikomutator(z, c(AN, 1, UP)) == 0
+    assert mj(1) * z == -z * mj(1) and X(1, "0", "UP") * z == -z * X(1, "0", "UP")
+    assert a(CR) * z == z * a(CR) and S(1, SPININDEXz) * z == z * S(1, SPININDEXz)
+    assert X(1, "UP", "UP") * z == z * X(1, "UP", "UP") and ket(1) * z == z * ket(1)
+    assert komutator(z * w, c(CR, 1, UP)) == 0
+    assert c(AN, 1, UP) * z * c(CR, 1, UP) * w == -z * w * c(AN, 1, UP) * c(CR, 1, UP)
+    assert sum(c(CR, k, UP), k) * z == -z * sum(c(CR, k, UP), k)
+    assert conj(z * c(CR, 1, UP)) == c(AN, 1, UP) * zb == -zb * c(AN, 1, UP)
+    assert repr(zb * z * f(CR)) == "-gz*conj(gz)*f(CR)"
+    assert snegtex(zb * z * f(CR)) == "-gz \\bar{gz} f^\\dagger"
+    xi = sneggrassmanconstants("xi")
+    assert snegtex(conj(xi) * xi) == "-\\xi \\bar{\\xi}"
+    # expectation values: the Grassmann numbers are factors
+    assert vev(z * c(AN, 1, UP) * c(CR, 1, UP)) == z and vev(c(AN, 1, UP) * z * c(CR, 1, UP)) == -z
+    assert vev(z * w) == z * w and vevwick(2 * z + x) == 2 * z + x
+    assert vev(sum(z * c(AN, k, UP) * c(CR, k, UP) * w, k)) == sum(Expr(1), k) * z * w
+    assert zeroonvac(z * c(CR, 1, UP) + w * c(AN, 1, UP)) == z * c(CR, 1, UP)
+    assert wick(z * f(AN) * f(CR)) == z - z * dd(f(CR), f(AN))
+    assert ddexpand(wick(z * f(AN) * w * f(CR))) == z * f(AN) * w * f(CR)
+    assert dd(z * f(AN), w * f(CR)) == -z * w * dd(f(AN), f(CR))
+    assert vev(z * dd(f(AN), f(CR))) == 0
+
+    # Berezin integration
+    assert berezin(1, z) == 0 and berezin(z, z) == 1 and berezin(x + 3 * z, z) == 3
+    assert berezin(w * z, z) == -w and berezin(w, z) == 0
+    assert berezin(z * w, z, w) == -1 and berezin(w * z, z, w) == 1    # int dz (int dw ...)
+    assert berezin(z * w, z, w) == berezin(berezin(z * w, w), z)
+    assert berezin(z * w, z, w) == -berezin(z * w, w, z)
+    assert berezin(f(CR) * z, z) == -f(CR) and berezin(a(CR) * z, z) == a(CR)
+    assert berezin(zb * z, zb) == z
+    with pytest.raises(ValueError):
+        berezin(z, x)
+    with pytest.raises(ValueError):
+        berezin(z, z * w)
+    # translation invariance, int dz f(z + w) = int dz f(z)
+    assert berezin(x + 3 * (z + w), z) == berezin(x + 3 * z, z)
+    # exponentials end after a finite number of terms
+    assert grassmanexp(-x * zb * z) == 1 - x * zb * z
+    assert grassmanexp(2 + z * w) == sp.exp(2) * (1 + z * w)
+    assert grassmanexp(z + w) == 1 + z + w + (z + w) ** 2 / 2 == 1 + z + w
+    assert grassmanexp(z * f(CR)) == 1 + z * f(CR)
+    with pytest.raises(ValueError):
+        grassmanexp(f(CR))
+    # Gaussian integrals: int prod_i dzb_i dz_i exp(-zb A z) = det A,
+    # and with sources: det A exp(etab A^-1 eta) for n = 1
+    zs = sneggrassmanconstants("t1 t2 t3")
+    for n in (1, 2, 3):
+        A = sp.Matrix(n, n, lambda i, j: sp.Symbol(f"A{i}{j}"))
+        action = Expr(0)
+        for i in range(n):
+            for j in range(n):
+                action = action + conj(zs[i]) * A[i, j] * zs[j]
+        measure = [v for i in range(n) for v in (conj(zs[i]), zs[i])]
+        assert sp.expand(berezin(grassmanexp(-action), *measure).as_scalar() - A.det()) == 0
+    assert berezin(grassmanexp(-x * zb * z + zb * w + wb * z), zb, z) == x * grassmanexp(wb * w / x)
+
+    # coherent states of a fermionic mode
+    cz, cw = coh(z, f), coh(w, f)
+    assert cz == 1 + z * zb / 2 - z * f(CR)
+    assert cz == grassmanexp(-zb * z / 2) * grassmanexp(-z * f(CR))
+    assert zeroonvac(f(AN) * cz) == zeroonvac(z * cz)             # c|z> = z|z>
+    assert vev(conj(cz) * cz) == 1
+    assert vev(conj(cw) * cz) == grassmanexp(-wb * w / 2 - zb * z / 2 + wb * z)
+    # resolution of the identity, int dzb dz |z><z| = 1
+    P0 = f(AN) * f(CR)                                            # |0><0|
+    assert berezin(cz * P0 * conj(cz), zb, z) == 1
+    # trace of an operator, tr A = int dzb dz <-z|A|z>
+    A = x + 3 * number(f())
+    assert berezin(vev(conj(coh(-z, f)) * A * cz), zb, z) == 2 * x + 3
+    assert coh(z, c(1, UP)) == 1 + z * zb / 2 - z * c(CR, 1, UP)
+    with pytest.raises(ValueError):
+        coh(z, a)
+    with pytest.raises(ValueError):
+        coh(x, f)
+    with pytest.raises(ValueError):
+        coh(z * w, f)
+    # the label can be any odd element of the algebra
+    assert zeroonvac(f(AN) * coh(2 * z - w, f)) == zeroonvac((2 * z - w) * coh(2 * z - w, f))
+    # no matrix representation
+    makebasis([f()])
+    with pytest.raises(ValueError, match="Grassmann"):
+        ap(z * f(CR), vacuum())
+
+
+def test_user_defined_braket_rules(ns):
+    f, z, w, x = ns["f"], ns["z"], ns["w"], ns["x"]
+    coherent = sp.Function("coherent")
+
+    def overlap(b, k):
+        # coherent states of a harmonic oscillator
+        if len(b) == 1 and getattr(b[0], "func", None) == coherent \
+                and getattr(k[0], "func", None) == coherent:
+            u, v = b[0].args[0], k[0].args[0]
+            return sp.exp(-abs(u) ** 2 / 2 - abs(v) ** 2 / 2 + sp.conjugate(u) * v)
+
+    before = bra(coherent(1)) * ket(coherent(2))
+    assert before == KroneckerDelta(coherent(1), coherent(2))
+    assert addbraketrule(overlap) is overlap
+    ov = sp.exp(-abs(z) ** 2 / 2 - abs(w) ** 2 / 2 + sp.conjugate(z) * w)
+    assert bra(coherent(z)) * ket(coherent(w)) == ov
+    assert bra(coherent(1)) * ket(coherent(2)) == sp.exp(-sp.Rational(1, 2))
+    assert bra(coherent(z)) * ket(coherent(z)) == ov.subs(w, z)
+    # other kets follow the default rule
+    assert bra(1) * ket(2) == 0 and bra(1) * ket(1) == 1 and bra(x) * ket(1) == KroneckerDelta(x, 1)
+    assert bra(1, None) * ket(None, 1) != 0                         # different slots: no contraction
+    # vectors with kets
+    makebasis([f()])
+    v, u = vc(1, ket(coherent(z))), vc(1, ket(coherent(w)))
+    assert scalarproductvc(v, u) == ov and bra(coherent(z)) * u == ov * vc(1)
+    assert matrixrepresentationvc(number(f()), [v, u]) == sp.Matrix(
+        [[ov.subs(w, z), ov], [ov.subs({z: w, w: z}, simultaneous=True), ov.subs(z, w)]])
+    # the rule added last is tried first; None passes the pair on
+    addbraketrule(lambda b, k: 7 if b == (1,) and k == (2,) else None)
+    assert bra(1) * ket(2) == 7 and bra(2) * ket(1) == 0 and bra(coherent(z)) * ket(coherent(w)) == ov
+    clearbraketrules()
+    assert bra(1) * ket(2) == 0 and bra(coherent(1)) * ket(coherent(2)) == before
+    assert scalarproductvc(v, u) == KroneckerDelta(coherent(z), coherent(w))
+    with pytest.raises(TypeError):
+        addbraketrule(1)
+    # non-orthogonal pair of states with the overlap s
+    s = sp.Symbol("s", real=True)
+    addbraketrule(lambda b, k: s if {b, k} == {("L",), ("R",)} else None)
+    assert bra("L") * ket("R") == s and bra("R") * ket("L") == s and bra("L") * ket("L") == 1
+    # integer slots are passed as exact SymPy numbers
+    addbraketrule(lambda b, k: (b[0] + k[0]) / 4 if b[0] == 3 else None)
+    assert bra(3) * ket(2) == Rational(5, 4) and bra(2) * ket(3) == 0
+    P = ket("L") * bra("L")
+    assert (P * ket("R")) == s * ket("L") and P * P == P

@@ -22,7 +22,7 @@ import collections
 import sympy as sp
 from sympy import S
 
-from .core import Expr, antikomutator, as_expr, komutator
+from .core import Expr, _require_auto, antikomutator, as_expr, komutator
 from .exactdiag import _fermion_parity, fockmatrix
 from .quadratic import _number, avg
 
@@ -54,6 +54,7 @@ def spectralmoments(a, b, h, n, average=avg):
     moments in terms of symbolic expectation values. Examples: ``vev``, or
     ``lambda x: thermalaverage(x, H, orbitals, T)``.
     """
+    _require_auto("spectralmoments", a, b, h)
     odd = _fermion_parity(a)
     return [sp.expand(sp.sympify(average(_bracket(x, b, odd).expand())))
             for x in liouvillian(a, h, n)]
@@ -99,6 +100,7 @@ def eomclosure(a, h, maxoperators=100):
     ``maxoperators`` monomials are generated, as happens for interacting
     Hamiltonians on large systems.
     """
+    _require_auto("eomclosure", a, h)
     _fermion_parity(a)
     return _close(a, lambda o: komutator(o, h), maxoperators)
 
@@ -154,6 +156,7 @@ def greensfunction(a, b, h, z, average=avg, maxoperators=100):
     by default they remain symbolic. The result is exact for the given
     averages; it requires that the equations of motion close.
     """
+    _require_auto("greensfunction", a, b, h)
     odd = _fermion_parity(a)
     ops, M, avec = eomclosure(a, h, maxoperators)
     nv = [sp.expand(sp.sympify(average(_bracket(o, b, odd).expand()))) for o in ops]
@@ -204,6 +207,7 @@ def lindbladclosure(a, h, jumps, maxoperators=100):
     identity operator can be one of the :math:`O_i`.
     """
     jumps = _jumps(jumps)
+    _require_auto("lindbladclosure", a, h, *[l for g, l in jumps])
     return _close(a, lambda o: _adjoint(o, h, jumps), maxoperators)
 
 

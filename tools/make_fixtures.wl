@@ -24,7 +24,11 @@ Scan[ToExpression, data["preamble_wl"]];
 
 str[x_] := ToString[x, InputForm];
 
-opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket | _bra];
+(* Grassmann numbers z and conj[z] are stored as factors of the operator
+   strings, with the name of the generator and a flag for the conjugate. *)
+gQ[x_] := MatchQ[x, s_Symbol /; TrueQ[grassmanQ[s]]] ||
+  MatchQ[x, HoldPattern[conj[s_Symbol]] /; TrueQ[grassmanQ[s]]];
+opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket | _bra] || gQ[x];
 (* A symbolic sum of operators, sum[body, {k, ...}], is stored with its
    summation indexes and the terms of the summand. *)
 opsumQ[x_] := Head[x] === sum && !FreeQ[x, _?opQ];
@@ -33,6 +37,9 @@ opsumQ[x_] := Head[x] === sum && !FreeQ[x, _?opQ];
 opfactorQ[x_] := Head[x] === nc || opQ[x] || opsumQ[x] || Head[x] === dd;
 ddops[HoldPattern[dd[x_nc]]] := List @@ x;
 ddops[HoldPattern[dd[x_]]] := {x};
+serop[x_?gQ] := If[Head[x] === conj,
+  <|"name" -> SymbolName[x[[1]]], "args" -> {}, "conj" -> 1|>,
+  <|"name" -> SymbolName[x], "args" -> {}, "conj" -> 0|>];
 serop[x_] := <|"name" -> SymbolName[Head[x]], "args" -> Map[str, List @@ x]|>;
 
 (* One term of an expanded expression: scalar * (operator string | vc | 1) *)

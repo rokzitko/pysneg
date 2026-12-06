@@ -24,7 +24,7 @@ import sympy as sp
 from sympy import I, S
 
 from .core import (AN, BOSON, CR, EMPTY, FERMION, Expr, Op, OpType, Species, _orbital,
-                   antikomutator, as_expr, komutator)
+                   _require_auto, antikomutator, as_expr, komutator)
 from .fock import State, vc2ops
 from .ops import _spins
 from .spin import mapoperators
@@ -174,6 +174,7 @@ def blochhamiltonian(H, orbitals, k, indexposition=1, check=True, orbitalpositio
     convention :math:`c_{Ra} = N_s^{-1/2} \\sum_k e^{i k \\cdot (R + \\tau_a)}
     c_{ka}`. With ``check=True`` the translation invariance is verified.
     """
+    _require_auto("blochhamiltonian", H)
     if not momentumindexQ(k):
         raise TypeError(f"{k!r} must be a declared momentum index")
     H = as_expr(H)
@@ -226,6 +227,7 @@ def bdghamiltonian(H, orbitals, k, indexposition=1, check=True):
     translation-invariant quadratic Hamiltonian with anomalous terms,
     :math:`\\Psi_k = (c_{k,a}, \\ldots, c^\\dagger_{-k,a}, \\ldots)`. The
     orbital templates are as in :func:`blochhamiltonian`."""
+    _require_auto("bdghamiltonian", H)
     if not momentumindexQ(k):
         raise TypeError(f"{k!r} must be a declared momentum index")
     H = as_expr(H)

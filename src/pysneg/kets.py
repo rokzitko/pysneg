@@ -28,12 +28,13 @@ from __future__ import annotations
 import sympy as sp
 from sympy import S
 
+from . import core
 from .core import KET, SPIN, Expr, Op, Orbital, Species, as_expr
 from .fock import State, mergebasis
 from .ops import (VMV, spinmatrixM, spinmatrixP, spinmatrixX, spinmatrixY, spinmatrixZ)
 
 __all__ = [
-    "ket", "bra", "spinket", "spinbra", "spinketbraX", "spinketbraY", "spinketbraZ",
+    "ket", "bra", "addbraketrule", "clearbraketrules", "spinket", "spinbra", "spinketbraX", "spinketbraY", "spinketbraZ",
     "spinketbraP", "spinketbraM", "spinketbraI", "spinketbraOPS", "spinketbraXYZ",
     "spinketbraspinspin", "spinbasis", "basistensorproduct", "directproductbasis",
     "QSZaddspinket", "spinketbrarules", "ketbratensorproduct",
@@ -52,6 +53,53 @@ def ket(*slots):
 def bra(*slots):
     """The bra :math:`\\langle i, j, \\ldots|`."""
     return Expr._raw({(Op(_KET, 1, slots),): S.One})
+
+
+def _clear_braket_caches():
+    from . import fock
+    core._insert.cache_clear()
+    core._product.cache_clear()
+    fock._ketcache.clear()
+
+
+def addbraketrule(rule):
+    """Define scalar products of bras and kets (SNEG: ``braketrule``).
+
+    ``rule(b, k)`` is called with the tuples of the slots of a bra and a
+    ket, :math:`\\langle b_1, b_2, \\ldots | k_1, k_2, \\ldots\\rangle`
+    (``None`` for an unspecified slot, string labels as ``str``, numbers
+    and symbols as SymPy expressions), and returns the scalar product, or
+    ``None`` if the rule does not apply to this pair. The rule that was
+    added last is tried first. If no rule applies, the scalar product is
+    the product of the Kronecker deltas of the specified slots
+    (orthonormal states).
+
+    The rules are used wherever a bra meets a ket with the same specified
+    slots: in operator products, in ``ap`` on vectors with kets, in
+    ``scalarproductvc`` and in the matrix representations. They are global;
+    expressions that were evaluated before keep their values. Remove the
+    rules with :func:`clearbraketrules`.
+
+    Example, coherent states of a harmonic oscillator written as
+    ``ket("coh", alpha)``::
+
+        @addbraketrule
+        def overlap(b, k):
+            if b[0] == "coh" and k[0] == "coh":
+                return sympy.exp(-abs(b[1])**2/2 - abs(k[1])**2/2
+                                 + sympy.conjugate(b[1])*k[1])
+    """
+    if not callable(rule):
+        raise TypeError("the rule must be a function of the slots of the bra and the ket")
+    core._BRAKETRULES.insert(0, rule)
+    _clear_braket_caches()
+    return rule
+
+
+def clearbraketrules():
+    """Remove the rules defined with :func:`addbraketrule`."""
+    del core._BRAKETRULES[:]
+    _clear_braket_caches()
 
 
 def _build(fn, value, pos):

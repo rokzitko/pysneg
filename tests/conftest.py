@@ -3,8 +3,9 @@ import pytest
 import sympy as sp
 
 import pysneg
-from pysneg import (SEA, fermion, majorana, snegbosonoperators, snegcomplexconstants,
-                    snegfermionoperators, snegfreeindexes, snegrealconstants,
+from pysneg import (NONE, SEA, boson, fermion, majorana, snegbosonoperators,
+                    snegcomplexconstants, snegfermionoperators, snegfreeindexes,
+                    sneggrassmanconstants, snegrealconstants, spinless_fermion,
                     sneglatticeindexes, sneglatticevectors, snegmomentumindexes,
                     snegspincomponentindexes, snegspinlessfermionoperators, snegxoperators,
                     spinoperator,
@@ -40,6 +41,10 @@ def make_namespace():
               Y=snegxoperators("Y", [1, 2, 3], [0, 0, 0]))
     ns.update(sx=pysneg.SPININDEXx, sy=pysneg.SPININDEXy, sz=pysneg.SPININDEXz,
               sp_=pysneg.SPININDEXp, sm=pysneg.SPININDEXm)
+    # Operators without automatic ordering and Grassmann numbers.
+    gz, gw, gu = sneggrassmanconstants("gz gw gu")
+    ns.update(cn=fermion("cn", ordering=NONE), fn=spinless_fermion("fn", ordering=NONE),
+              bn=boson("bn", ordering=NONE), gz=gz, gw=gw, gu=gu)
     # symbolic spin components
     spa, spb, spc = snegspincomponentindexes("spa spb spc")
     ns.update(spa=spa, spb=spb, spc=spc)
@@ -60,3 +65,11 @@ def make_namespace():
 @pytest.fixture
 def ns():
     return make_namespace()
+
+
+@pytest.fixture(autouse=True)
+def _default_braket_rules():
+    """Scalar products of bras and kets defined by a test (addbraketrule)
+    are global; remove them after the test."""
+    yield
+    pysneg.clearbraketrules()

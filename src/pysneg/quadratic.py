@@ -31,7 +31,7 @@ import sympy as sp
 from sympy import S
 
 from .core import (AN, BOSON, CR, FERMION, Expr, Orbital, Species, _orbital,
-                   _single_op, antikomutator, as_expr, komutator)
+                   _require_auto, _single_op, antikomutator, as_expr, komutator)
 from .ops import _spins
 
 __all__ = [
@@ -273,6 +273,7 @@ def quadraticform(H, modes, bdg=True, linear=False, check=True):
     ``ValueError`` is raised if H is not a quadratic form of the modes; a
     warning is issued if the form is not Hermitian (``check=True``).
     """
+    _require_auto("quadraticform", H)
     modes, stat = _setup(modes)
     n = len(modes)
     H = _nosums(H, "quadraticform").expand()
