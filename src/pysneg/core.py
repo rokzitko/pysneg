@@ -54,6 +54,7 @@ __all__ = [
     "snegmajoranaoperators", "snegspinoperators", "snegxoperators",
     "snegrealconstants", "snegpositiveconstants", "snegintegerconstants",
     "snegcomplexconstants", "snegfreeindexes",
+    "SpinComponentIndex", "snegspincomponentindexes", "levicivita",
     "nc", "conj", "pow", "komutator", "commutator", "antikomutator",
     "anticommutator", "superkomutator", "supercommutator",
     "superantikomutator", "superanticommutator",
@@ -113,9 +114,11 @@ SPIN = "spin"
 XOP = "xoperator"
 KET = "ket"
 SUM = "sum"
+DD = "dd"
 #: Order of the kinds in a canonically ordered string. The marker of a
 #: symbolic sum (SUM) is the first element of the strings of a summed term.
-_KINDRANK = {SUM: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4, KET: 5}
+#: A normal-ordered product (DD) is not moved past other operators.
+_KINDRANK = {SUM: -1, SPIN: 0, XOP: 1, BOSON: 2, MAJORANA: 3, FERMION: 4, KET: 5, DD: 6}
 _CANONICAL = (FERMION, BOSON)
 
 
@@ -199,11 +202,71 @@ class Label(sp.AtomicExpr):
         return r"\mathrm{%s}" % self.name
 
 
+class SpinComponentIndex(sp.Symbol):
+    """Symbolic Cartesian component of a spin operator, with the values
+    1, 2, 3 (x, y, z); declared with :func:`snegspincomponentindexes`. A real
+    symbol."""
+
+    __slots__ = ()
+
+    def __new__(cls, name):
+        return sp.Symbol.__xnew__(cls, name, real=True)
+
+    def __getnewargs_ex__(self):
+        return ((self.name,), {})
+
+    def __reduce_ex__(self, protocol):
+        return (SpinComponentIndex, (self.name,))
+
+    def _hashable_content(self):
+        return super()._hashable_content() + ("spincomponent",)
+
+
+def _signature(seq, key):
+    """Sign of the permutation that sorts the sequence."""
+    keys = [key(x) for x in seq]
+    inv = sum(1 for i in range(len(keys)) for j in range(i + 1, len(keys))
+                       if keys[i] > keys[j])
+    return -1 if inv % 2 else 1
+
+
+class levicivita(sp.Function):
+    """``levicivita(a, b, c)``: the totally antisymmetric symbol
+    :math:`\\varepsilon_{abc}` with indices 1, 2, 3 and
+    :math:`\\varepsilon_{123} = 1`.
+
+    Integer arguments are evaluated (0 if an argument is not 1, 2 or 3);
+    symbolic arguments are sorted, with the sign of the permutation, and a
+    repeated argument gives 0. The symbol is real.
+    """
+
+    nargs = 3
+    is_real = True
+
+    @classmethod
+    def eval(cls, a, b, c):
+        args = (a, b, c)
+        if len(set(args)) < 3:
+            return S.Zero
+        if any(x.is_Integer and not 1 <= x <= 3 for x in args):
+            return S.Zero
+
+        def key(x):
+            return (not x.is_number, sp.default_sort_key(x))
+        if all(x.is_Integer for x in args):
+            return sp.Integer(_signature(args, int))
+        srt = sorted(args, key=key)
+        if tuple(srt) != args:
+            return _signature(args, key) * cls(*srt)
+        return None
+
+
 def _norm_index(x):
     """Normalise an operator index: integers to int, anything else to SymPy.
-    None (an unspecified slot of a bra or ket) is kept."""
-    if x is None:
-        return None
+    None (an unspecified slot of a bra or ket) is kept, and so are the
+    operators inside a normal-ordered product."""
+    if x is None or isinstance(x, Op):
+        return x
     if isinstance(x, (list, tuple, sp.Tuple)):
         # vector label, e.g. the site (n1, n2) of a two-dimensional cluster
         return sp.Tuple(*[sp.sympify(i) for i in x])
@@ -231,6 +294,8 @@ def _index_key(x):
         return (-1, 0)
     if isinstance(x, int):
         return (0, x)
+    if isinstance(x, Op):
+        return (2, x.key)
     if x.is_Rational:
         return (0, Fraction(int(x.p), int(x.q)))
     if x.is_Float:
@@ -327,6 +392,8 @@ class Species:
         if kind == SPIN:
             if args and isinstance(args[-1], SpinIndex):
                 return Expr._from_string((Op(self, 0, args[:-1] + (int(args[-1]),)),))
+            if args and isinstance(args[-1], SpinComponentIndex):
+                return Expr._from_string((Op(self, 0, args),))
             return Orbital(self, args)
         if kind == MAJORANA:
             return Expr._from_string((Op(self, 0, args),))
@@ -416,7 +483,9 @@ class Op:
     ``t`` is the creation/annihilation index of fermions and bosons; it
     distinguishes kets (0) from bras (1) and is 0 otherwise. ``idx`` holds
     the remaining indices; the last one is the component of a spin operator,
-    the last two are the states of an X-operator.
+    the last two are the states of an X-operator. The indices of a
+    normal-ordered product (kind DD) are the operators inside the double
+    dots.
     """
 
     __slots__ = ("sp", "t", "idx", "role", "key", "_hash", "std")
@@ -473,6 +542,8 @@ class Op:
             return self
         if kind == XOP:
             return Op(self.sp, 0, self.idx[:-2] + (self.idx[-1], self.idx[-2]))
+        if kind == DD:
+            return Op(self.sp, 0, tuple(o.dagger() for o in reversed(self.idx)))
         return self  # Majorana operators; the marker of a sum
 
     @property
@@ -484,7 +555,30 @@ class Op:
         if kind == XOP:
             p = self.sp.parities
             return (p[self.idx[-2]] + p[self.idx[-1]]) % 2
+        if kind == DD:
+            return sum(o.parity for o in self.idx) % 2
         return 0
+
+    # The indices of an operator are handled as SymPy objects; these methods
+    # let the operators inside a normal-ordered product take part.
+    @property
+    def free_symbols(self):
+        syms = set()
+        for i in self.idx:
+            if i is not None and not isinstance(i, int):
+                syms |= i.free_symbols
+        return syms
+
+    def _map_idx(self, method, args, kwargs):
+        return Op(self.sp, self.t, tuple(
+            i if i is None or isinstance(i, int) else getattr(i, method)(*args, **kwargs)
+            for i in self.idx))
+
+    def subs(self, *args, **kwargs):
+        return self._map_idx("subs", args, kwargs)
+
+    def xreplace(self, rule):
+        return self._map_idx("xreplace", (rule,), {})
 
     def spin_index(self):
         """The spin index (last index) of a fermion with spin, else None."""
@@ -507,6 +601,8 @@ class Op:
             return f"{'bra' if self.t else 'ket'}({', '.join(map(str, self.idx))})"
         if kind == MAJORANA or kind == SUM:
             return f"{self.sp.name}({', '.join(map(str, self.idx))})"
+        if kind == DD:
+            return f"dd({'*'.join(map(repr, self.idx))})"
         idx = list(map(str, self.idx))
         if (self.sp.kind == FERMION and not self.sp.spinless and idx
                 and self.sp.spin == sp.Rational(1, 2) and self.idx[-1] in (0, 1)):
@@ -561,6 +657,8 @@ def _insert(s, op):
     not be modified.
     """
     if not s:
+        if not op.std and op.sp.kind == DD:
+            return _insert_dd(s, op)
         return {(op,): S.One}
     last = s[-1]
     if not (last.std and op.std):
@@ -686,9 +784,12 @@ def _merge_spin(s, op):
     site = op.idx[:-1]
     if size is None or last.sp != op.sp or last.idx[:-1] != site:
         return None
+    if not (isinstance(last.idx[-1], int) and isinstance(op.idx[-1], int)):
+        return None  # symbolic components
     if size.is_number:
         n = 1
-        while n < len(s) and s[-n - 1].sp == op.sp and s[-n - 1].idx[:-1] == site:
+        while (n < len(s) and s[-n - 1].sp == op.sp and s[-n - 1].idx[:-1] == site
+               and isinstance(s[-n - 1].idx[-1], int)):
             n += 1
         comps = tuple(o.idx[-1] for o in s[-n:]) + (op.idx[-1],)
         if _spin_normal(size, comps):
@@ -822,11 +923,21 @@ def _insert_general(s, op):
     string is not a canonical fermion or boson."""
     last = s[-1]
     kl, ko = last.sp.kind, op.sp.kind
+    if ko == DD:
+        return _insert_dd(s, op)
+    if kl == DD and ko != SUM:
+        return {s + (op,): S.One}
     if kl == ko:
         merged = _MERGE[kl](s, op)
         if merged is not None:
             return merged
         if kl == KET or not last.key > op.key:
+            return {s + (op,): S.One}
+        if (kl == SPIN and last.sp == op.sp
+                and not (isinstance(last.idx[-1], int) and isinstance(op.idx[-1], int))
+                and _site_delta(last.idx[:-1], op.idx[:-1]) != 0):
+            # Spin operators with symbolic components on a common site are
+            # kept in the given order; see komutator.
             return {s + (op,): S.One}
     elif _KINDRANK[kl] < _KINDRANK[ko]:
         return {s + (op,): S.One}
@@ -840,6 +951,37 @@ def _insert_general(s, op):
         for u, d in _product(rest, cs).items():
             _accumulate(res, u, cc * d)
     return res
+
+
+def _insert_dd(s, op):
+    """Append a normal-ordered product to a string. Inside the double dots
+    the operators commute or anticommute without contraction terms; they are
+    brought to the canonical order, nested double dots are removed, and a
+    repeated fermion operator gives zero. An empty product is 1."""
+    inner = []
+    for o in op.idx:
+        if o.sp.kind == DD:
+            inner.extend(o.idx)
+        elif o.std:
+            inner.append(o)
+        else:
+            raise ValueError("normal-ordered products are defined for fermion and boson "
+                             f"operators; got {o!r}")
+    sign = 1
+    out = []
+    for o in inner:
+        n = len(out)
+        fermion = o.sp.kind == FERMION
+        while n > 0 and out[n - 1].key > o.key:
+            n -= 1
+            if fermion and out[n].sp.kind == FERMION:
+                sign = -sign
+        if fermion and n > 0 and out[n - 1] == o:
+            return {}
+        out.insert(n, o)
+    if not out:
+        return {s: S.One}
+    return {s + (Op(op.sp, 0, out),): sp.Integer(sign)}
 
 
 @functools.lru_cache(maxsize=1 << 18)
@@ -1274,6 +1416,19 @@ def snegcomplexconstants(*names):
     return _declare(names, lambda n: sp.Symbol(n))
 
 
+def snegspincomponentindexes(*names):
+    """``a, b = snegspincomponentindexes("a b")`` declares symbolic Cartesian
+    components of spin operators, with the values 1, 2, 3 (x, y, z), for use
+    as ``S(j, a)``. A sum over such an index that does not occur in the
+    summand gives a factor 3, and commutators of spin operators with
+    symbolic components are written with :class:`levicivita`."""
+    out = []
+    for a in names:
+        out.extend(str(a).replace(",", " ").split())
+    objs = tuple(SpinComponentIndex(n) for n in out)
+    return objs[0] if len(objs) == 1 else objs
+
+
 def snegfreeindexes(*names):
     """Symbolic operator indices (real SymPy symbols), e.g. momenta."""
     return _declare(names, lambda n: sp.Symbol(n, real=True))
@@ -1311,9 +1466,83 @@ def pow(a, n):
     return as_expr(a) ** n
 
 
+def _symbolic_spins(x):
+    return any(o.sp.kind == SPIN and not isinstance(o.idx[-1], int)
+               for s in x.terms for o in s)
+
+
+def _spin_commutator(x, y, used):
+    """Commutator of two spin operators of one family, at least one of them
+    with a symbolic component: [S^a_i, S^b_j] = i delta_ij sum_c eps_abc S^c_i
+    with a new summation index c."""
+    from .sums import _fresh, sum as symsum
+    d = _site_delta(x.idx[:-1], y.idx[:-1])
+    if d == 0:
+        return Expr(0)
+    site = x.idx[:-1]
+
+    def cartesian(t):
+        # S^+- = S^x +- i S^y
+        if t == 4 or t == 5:
+            return [(S.One, 1), (sp.I if t == 4 else -sp.I, 2)]
+        return [(S.One, t)]
+    used = set(used) | {q.name for q in x.free_symbols | y.free_symbols}
+    res = Expr(0)
+    for c1, t1 in cartesian(x.idx[-1]):
+        for c2, t2 in cartesian(y.idx[-1]):
+            if isinstance(t1, int) and isinstance(t2, int):
+                for coef, t3 in _SPINCMT.get((t1, t2), ()):
+                    res = res + Expr._raw({(Op(x.sp, 0, site + (t3,)),): c1 * c2 * coef})
+                continue
+            # The new index is named after the first of the symbolic
+            # components in alphabetical order, so that [x, y] == -[y, x].
+            root = min((q for q in (t1, t2) if not isinstance(q, int)), key=lambda q: q.name)
+            new = _fresh(root, set(used))
+            res = res + symsum(Expr._raw({(Op(x.sp, 0, site + (new,)),):
+                                          sp.I * c1 * c2 * levicivita(t1, t2, new)}), new)
+    return res * d
+
+
+def _komutator_leibniz(a, b):
+    """[X, Y] = sum_ij x_1 ... x_(i-1) y_1 ... y_(j-1) [x_i, y_j] y_(j+1) ... x_(i+1) ...
+    for the products X = x_1 x_2 ... and Y = y_1 y_2 ... of single operators."""
+    from .sums import _separate, sum as symsum
+    used = {q.name for q in a.free_symbols | b.free_symbols}
+    used |= {q.name for x in (a, b) for s in x.terms if s and s[0].sp.kind == SUM
+             for q in s[0].idx}
+    res = Expr(0)
+    for s1, c1 in a.terms.items():
+        for s2, c2 in b.terms.items():
+            b1, o1, d1, b2, o2, d2 = _separate(s1, c1, s2, c2)
+            tot = Expr(0)
+            for i, x in enumerate(o1):
+                for j, y in enumerate(o2):
+                    if (x.sp.kind == SPIN and x.sp == y.sp
+                            and not (isinstance(x.idx[-1], int) and isinstance(y.idx[-1], int))):
+                        com = _spin_commutator(x, y, used)
+                    else:
+                        ex, ey = Expr._raw({(x,): S.One}), Expr._raw({(y,): S.One})
+                        com = ex * ey - ey * ex
+                    if com.is_zero:
+                        continue
+                    tot = tot + (Expr._from_string(o1[:i]) * Expr._from_string(o2[:j]) * com
+                                 * Expr._from_string(o2[j + 1:]) * Expr._from_string(o1[i + 1:]))
+            tot = tot * (d1 * d2)
+            res = res + (symsum(tot, b1 + b2) if b1 or b2 else tot)
+    return res
+
+
 def komutator(a, b):
-    """Commutator [a, b] = a b - b a."""
+    """Commutator [a, b] = a b - b a.
+
+    Products of spin operators with symbolic components on a common site are
+    not reordered automatically. If such operators occur, the commutator is
+    built from the commutators of the single operators,
+    :math:`[S^a_i, S^b_j] = i \\delta_{ij} \\sum_c \\varepsilon_{abc} S^c_i`.
+    """
     a, b = as_expr(a), as_expr(b)
+    if _symbolic_spins(a) or _symbolic_spins(b):
+        return _komutator_leibniz(a, b)
     return a * b - b * a
 
 

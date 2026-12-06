@@ -37,7 +37,8 @@ import sympy as sp
 from sympy.utilities.iterables import iterable
 from sympy import S
 
-from .core import SUM, Expr, Op, Species, _accumulate, _index_key, _normal_order, _product
+from .core import (SUM, Expr, Op, SpinComponentIndex, Species, _accumulate, _index_key,
+                   _normal_order, _product)
 
 __all__ = [
     "sum", "ScalarSum", "sumSimplifyKD", "sumShift", "sumMomentumCanonical", "sumExpand", "sumCollect",
@@ -153,6 +154,8 @@ def _like(sym, name):
     """A symbol with the given name and the properties of ``sym``."""
     if isinstance(sym, LatticeIndex):
         return LatticeIndex(name, sym.indextype, sym.size)
+    if isinstance(sym, SpinComponentIndex):
+        return SpinComponentIndex(name)
     return sp.Symbol(name, **sym.assumptions0)
 
 
@@ -337,6 +340,8 @@ def _scalar_sum(summand, bound):
         if b not in present:
             if isinstance(b, LatticeIndex):
                 pref = pref * b.size
+            elif isinstance(b, SpinComponentIndex):
+                pref = pref * 3  # the components x, y, z
             else:
                 pref = pref * ScalarSum._raw(S.One, (_like(b, _root(b.name)),))
     for factors, idx in comps:
@@ -441,8 +446,10 @@ def _symbols(ops, c):
     return _opsymbols(ops) | c.atoms(sp.Symbol)
 
 
-def _mul_terms(res, s1, c1, s2, c2):
-    """Product of two terms, at least one of which is a sum."""
+def _separate(s1, c1, s2, c2, flag=None):
+    """Summation indices, operators and coefficients of two terms, with the
+    summation indices renamed so that those of one term do not occur in the
+    other."""
     b1, o1 = _split(s1)
     b2, o2 = _split(s2)
     sym1 = _symbols(o1, c1) | set(b1)
@@ -455,8 +462,17 @@ def _mul_terms(res, s1, c1, s2, c2):
         o1, c1, b1 = _rename(o1, m1), c1.xreplace(m1), [m1.get(b, b) for b in b1]
     if m2:
         o2, c2, b2 = _rename(o2, m2), c2.xreplace(m2), [m2.get(b, b) for b in b2]
+    if flag is not None:
+        flag.append(bool(m1 or m2))
+    return b1, o1, c1, b2, o2, c2
+
+
+def _mul_terms(res, s1, c1, s2, c2):
+    """Product of two terms, at least one of which is a sum."""
+    renamed = []
+    b1, o1, c1, b2, o2, c2 = _separate(s1, c1, s2, c2, renamed)
     c12 = c1 * c2
-    prod = _normal_order(o1 + o2) if (m1 or m2) else _product(o1, o2)
+    prod = _normal_order(o1 + o2) if renamed[0] else _product(o1, o2)
     for s, d in prod.items():
         _add_sum_term(res, b1 + b2, s, c12 * d)
 
@@ -762,8 +778,8 @@ def _shift_canonical(res, bound, ops, coeff, depth=0):
                 else _index_key(i) for i in o.idx))
         for o in sorted(ops, key=masked):
             for i in o.idx:
-                if i is None or isinstance(i, int):
-                    continue
+                if i is None or isinstance(i, (int, Op)):
+                    continue  # the operators inside a normal-ordered product are not examined
                 for b in bound:
                     if b in seen or not isinstance(b, LatticeIndex) or b not in i.free_symbols:
                         continue

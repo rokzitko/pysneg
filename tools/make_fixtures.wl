@@ -28,7 +28,11 @@ opQ[x_] := MatchQ[x, (h_Symbol)[___] /; TrueQ[operatorQ[h]]] || MatchQ[x, _ket |
 (* A symbolic sum of operators, sum[body, {k, ...}], is stored with its
    summation indexes and the terms of the summand. *)
 opsumQ[x_] := Head[x] === sum && !FreeQ[x, _?opQ];
-opfactorQ[x_] := Head[x] === nc || opQ[x] || opsumQ[x];
+(* A normal-ordered product dd[nc[...]] is stored with the list of the
+   operators inside the double dots. *)
+opfactorQ[x_] := Head[x] === nc || opQ[x] || opsumQ[x] || Head[x] === dd;
+ddops[HoldPattern[dd[x_nc]]] := List @@ x;
+ddops[HoldPattern[dd[x_]]] := {x};
 serop[x_] := <|"name" -> SymbolName[Head[x]], "args" -> Map[str, List @@ x]|>;
 
 (* One term of an expanded expression: scalar * (operator string | vc | 1) *)
@@ -38,8 +42,15 @@ serterm[t_] := Module[{fs, o, v, sc, ops},
   v = Select[fs, Head[#] === vc &];
   sc = Times @@ Select[fs, !(opfactorQ[#] || Head[#] === vc) &];
   If[Length[o] > 1 || Length[v] > 1 || (o =!= {} && v =!= {}), Throw["unsupported term: " <> str[t]]];
+  (* The last entry of a vector can be a ket, vc[1, 0, ket[1/2]]. *)
+  If[v =!= {} && Length[v[[1]]] > 0 && Head[Last[v[[1]]]] === ket,
+    Return[<|"coeff" -> str[sc], "occ" -> List @@ Most[v[[1]]],
+      "ket" -> Map[str, List @@ Last[v[[1]]]]|>]];
   If[v =!= {},
     Return[<|"coeff" -> str[sc], "occ" -> List @@ v[[1]]|>]];
+  If[o =!= {} && Head[o[[1]]] === dd,
+    If[!(And @@ Map[opQ, ddops[o[[1]]]]), Throw["unsupported factor in: " <> str[t]]];
+    Return[<|"coeff" -> str[sc], "dd" -> Map[serop, ddops[o[[1]]]]|>]];
   If[o =!= {} && opsumQ[o[[1]]],
     Return[<|"coeff" -> str[sc], "sum" -> Map[str, o[[1, 2]]],
       "body" -> Map[serterm, terms[Expand[sumExpand[o[[1, 1]]]]]]|>]];

@@ -46,6 +46,9 @@ def _op(o):
     if kind == "majorana":
         sub = ",".join(_index(i) for i in o.idx)
         return _name(o.sp) + ("_{" + sub + "}" if sub else "")
+    if kind == "dd":
+        # normal-ordered product
+        return "{:}" + " ".join(_op(i) for i in o.idx) + "{:}"
     idx = list(o.idx)
     spin = ""
     if o.sp.is_fermion and not o.sp.spinless and idx:

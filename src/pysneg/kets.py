@@ -17,8 +17,10 @@ products:
   different slots.
 
 States that contain kets are represented in the operator form, as products
-of creation operators and kets; their matrices are computed with
-``matrixrepresentationop`` and ``makematricesbzop``.
+of creation operators and kets, with the matrices computed by
+``matrixrepresentationop`` and ``makematricesbzop``, or as occupation-number
+vectors with a ket as the last entry, ``vc(1, 0, ket(Rational(1, 2)))``,
+with ``matrixrepresentationvc`` and ``makematricesbzvc``.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ import sympy as sp
 from sympy import S
 
 from .core import KET, SPIN, Expr, Op, Orbital, Species, as_expr
-from .fock import mergebasis
+from .fock import State, mergebasis
 from .ops import (VMV, spinmatrixM, spinmatrixP, spinmatrixX, spinmatrixY, spinmatrixZ)
 
 __all__ = [
@@ -130,15 +132,26 @@ def spinketbraspinspin(spins):
     return sum((x * y for x, y in zip(a, b)), Expr(0)).expand()
 
 
+def _tensor(a, b):
+    """Product of two basis states. One of them can be an occupation-number
+    vector, to which the other one (bras and kets) is applied."""
+    if isinstance(b, State):
+        return as_expr(a) * b
+    if isinstance(a, State):
+        return as_expr(b) * a
+    return as_expr(a) * as_expr(b)
+
+
 def basistensorproduct(bz1, bz2, qnfn=None):
-    """Tensor product of two bases in operator form: all products of the
-    states, with the quantum numbers ``qnfn(qn1, qn2)`` (default: the
-    concatenation of the two tuples). Subspaces with equal quantum numbers
-    are merged."""
+    """Tensor product of two bases: all products of the states, with the
+    quantum numbers ``qnfn(qn1, qn2)`` (default: the concatenation of the
+    two tuples). Subspaces with equal quantum numbers are merged. The
+    states are in operator form; one of the bases can consist of
+    occupation-number vectors, to which the kets of the other are added."""
     if qnfn is None:
         def qnfn(q1, q2):
             return tuple(q1) + tuple(q2)
-    return mergebasis([(tuple(qnfn(q1, q2)), [as_expr(a) * as_expr(b) for a in v1 for b in v2])
+    return mergebasis([(tuple(qnfn(q1, q2)), [_tensor(a, b) for a in v1 for b in v2])
                        for q1, v1 in bz1 for q2, v2 in bz2])
 
 
@@ -147,7 +160,7 @@ def directproductbasis(bz1, bz2, qnfn=None):
     if qnfn is None:
         def qnfn(q1, q2):
             return tuple(q1) + tuple(q2)
-    return [(tuple(qnfn(q1, q2)), [as_expr(a) * as_expr(b) for a in v1 for b in v2])
+    return [(tuple(qnfn(q1, q2)), [_tensor(a, b) for a in v1 for b in v2])
             for q1, v1 in bz1 for q2, v2 in bz2]
 
 
@@ -170,8 +183,9 @@ def spinbasis(s, pos=(1,)):
 
 def QSZaddspinket(bz, spins):
     """Add the kets of one or several spins to a basis with the quantum
-    numbers (Q, Sz) in operator form (e.g. from ``qszbasis``); the
-    projections of the spins are added to Sz."""
+    numbers (Q, Sz), in operator form (e.g. from ``qszbasis``) or with
+    occupation-number vectors (``qszbasisvc``); the projections of the
+    spins are added to Sz."""
     spinbz = spinbasis(list(spins) if isinstance(spins, (list, tuple)) else spins)
     return basistensorproduct(spinbz, bz, lambda q1, q2: (q2[0], q2[-1] + q1[0]))
 
@@ -288,7 +302,8 @@ def phononx(*args):
 
 
 def transformtoPH(bz, cutoffs):
-    """Direct product of a basis in operator form with the phonon basis
+    """Direct product of a basis (in operator form or with
+    occupation-number vectors) with the phonon basis
     ``phononbasis(cutoffs)``; the quantum numbers are kept."""
     kets = phononbasis(cutoffs)
-    return mergebasis([(qn, [as_expr(v) * k for v in vecs]) for k in kets for qn, vecs in bz])
+    return mergebasis([(qn, [_tensor(v, k) for v in vecs]) for k in kets for qn, vecs in bz])

@@ -7,7 +7,7 @@ import sympy as sp
 from sympy import S
 
 from .core import as_expr
-from .fock import State, _apply_compiled, _compile
+from .fock import State, _apply_compiled, _compile, scalarproductvc
 from .vev import vev
 
 __all__ = [
@@ -15,6 +15,13 @@ __all__ = [
     "matrixrepresentationop", "makematricesbzvc", "makematricesbzop",
     "matrixrepresentationvcfast", "makeallmatricesbzvc", "makeallmatricesbzop",
 ]
+
+
+def _concrete(key):
+    """True if the basis vector has no ket or a ket with numerical entries
+    in all slots; such vectors are orthonormal."""
+    return not isinstance(key, tuple) or all(
+        i is not None and getattr(i, "is_number", False) for i in key[1].idx)
 
 
 def _entries(op, bras, kets):
@@ -30,13 +37,22 @@ def _entries(op, bras, kets):
     for v in bras + kets:
         if v.space != space:
             raise ValueError("the basis vectors belong to different Fock spaces")
+    compiled = _compile(op, space)
+    entries = {}
+    if any(not _concrete(k) for v in bras + kets for k in v.terms):
+        # kets with symbolic or unspecified entries are not orthonormal
+        for j, k in enumerate(kets):
+            x = State(space, _apply_compiled(compiled, k.terms))
+            for i, b in enumerate(bras):
+                v = scalarproductvc(b, x)
+                if v != 0:
+                    entries[(i, j)] = v
+        return entries, len(bras), len(kets)
     # For each basis vector |m> of the Fock space: the bras that contain it.
     index = {}
     for i, b in enumerate(bras):
         for m, c in b.terms.items():
             index.setdefault(m, []).append((i, sp.conjugate(c)))
-    compiled = _compile(op, space)
-    entries = {}
     for j, k in enumerate(kets):
         for m, x in _apply_compiled(compiled, k.terms).items():
             for i, bc in index.get(m, ()):

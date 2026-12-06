@@ -20,7 +20,8 @@
   "sneglatticeindexes[{R, R2}, Ns]",
   "snegmomentumindexes[{kk, pp, qq}, Ns]",
   "sneglatticevectors[a1, a2]",
-  "snegrealfunctions[epsf, vf]"
+  "snegrealfunctions[epsf, vf]",
+  "snegspincomponentindexes[spa, spb, spc]"
  ],
  "cases": [
   {
@@ -3508,16 +3509,6 @@
    "py": "schriefferwolff(eps*number(d()) + U*hubbard(d()) + x*number(c(1)) + y*(number(d(), UP) - number(d(), DO)), t*hop(c(1), d()), projector1(d()), 3)"
   },
   {
-   "id": "sw-12",
-   "wl": "schriefferwolff[U sum[hubbard[c[R]], {R}], -t sum[hop[c[R], c[R + a1]], {R}], {c, projector1}, 2]",
-   "py": "schriefferwolff(U*sum(hubbard(c(R)), R), -t*sum(hop(c(R), c(R + a1)), R), (c, projector1), 2)"
-  },
-  {
-   "id": "sw-13",
-   "wl": "Quiet[schriefferwolff[y nc[a[CR], a[AN]] + eps number[d[]] + U hubbard[d[]] + x number[c[1]], t nc[hop[c[1], d[]], a[CR] + a[AN]], projector1[d[]], 2], Part::partw]",
-   "py": "schriefferwolff(y*a(CR)*a(AN) + eps*number(d()) + U*hubbard(d()) + x*number(c(1)), t*hop(c(1), d())*(a(CR) + a(AN)), projector1(d()), 2)"
-  },
-  {
    "id": "mo-01",
    "wl": "bogoliubov[(First[bdghamiltonian[sum[epsf[kk] (number[ck[kk], UP] + number[ck[kk], DO]) - x (nc[ck[CR, kk, UP], ck[CR, -kk, DO]] + nc[ck[AN, -kk, DO], ck[AN, kk, UP]]), {kk}], {ck}, kk]] /. epsf[-kk] -> epsf[kk]), \"Fermion\", \"Momentum\" -> True]",
    "py": "list(bogoliubov(bdghamiltonian(sum(epsf(kk)*(number(ck(kk), UP) + number(ck(kk), DO)) - x*(ck(CR, kk, UP)*ck(CR, -kk, DO) + ck(AN, -kk, DO)*ck(AN, kk, UP)), kk), [ck], kk)[0].subs(epsf(-kk), epsf(kk)), \"fermion\", momentum=True))"
@@ -3596,6 +3587,308 @@
    "id": "mo-16",
    "wl": "gaussianaverage[{nc[c[CR, 1, kk, UP], c[AN, 1, kk, UP]], nc[c[AN, 1, -kk, DO], c[AN, 1, kk, UP]]}, {{2/5, 0, 0, -3/10}, {0, 2/5, 3/10, 0}, {0, 3/10, -2/5, 0}, {-3/10, 0, 0, -2/5}}, {c[1]}, 1/5, \"Momentum\" -> kk, \"IndexPosition\" -> 2]",
    "py": "gaussianaverage([c(CR, 1, kk, UP)*c(AN, 1, kk, UP), c(AN, 1, -kk, DO)*c(AN, 1, kk, UP)], sp.Matrix([[4, 0, 0, -3], [0, 4, 3, 0], [0, 3, -4, 0], [-3, 0, 0, -4]])/10, [c(1)], Rational(1,5), momentum=kk, indexposition=2)"
+  },
+  {
+   "id": "kv-01",
+   "wl": "makebasis[{c[]}]; ap[ket[1/2], vc[1, 0]]",
+   "py": "ket(Rational(1,2))*vc(1,0)",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-02",
+   "wl": "makebasis[{c[]}]; ap[spinketbraP[1/2], vc[1, 0, ket[-1/2]]]",
+   "py": "ap(spinketbraP(Rational(1,2)), vc(1,0,ket(-Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-03",
+   "wl": "makebasis[{c[]}]; ap[nc[c[CR,DO], spinketbraM[1/2]], vc[1,0,ket[1/2]] + z vc[0,0,ket[1/2]]]",
+   "py": "ap(c(CR,DO)*spinketbraM(Rational(1,2)), vc(1,0,ket(Rational(1,2))) + z*vc(0,0,ket(Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-04",
+   "wl": "makebasis[{c[]}]; scalarproductvc[vc[1,0,ket[1/2]], vc[1,0,ket[1/2]] + 2 vc[1,0,ket[-1/2]] + 3 vc[0,1,ket[1/2]]]",
+   "py": "scalarproductvc(vc(1,0,ket(Rational(1,2))), vc(1,0,ket(Rational(1,2))) + 2*vc(1,0,ket(-Rational(1,2))) + 3*vc(0,1,ket(Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-05",
+   "wl": "makebasis[{c[]}]; scalarproductvc[z vc[1,0,ket[k]], w vc[1,0,ket[q]]]",
+   "py": "scalarproductvc(z*vc(1,0,ket(k)), w*vc(1,0,ket(q)))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-06",
+   "wl": "makebasis[{c[]}]; vc2ops[vc[1,0,ket[1/2]] - 2 vc[0,1,ket[-1/2]]]",
+   "py": "vc2ops(vc(1,0,ket(Rational(1,2))) - 2*vc(0,1,ket(-Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-07",
+   "wl": "makebasis[{c[]}]; ap[nc[c[CR,UP], ket[1/2]] + x nc[c[CR,DO], c[CR,UP], ket[-1/2]], vacuum[]]",
+   "py": "ops2vc(c(CR,UP)*ket(Rational(1,2)) + x*c(CR,DO)*c(CR,UP)*ket(-Rational(1,2)))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-08",
+   "wl": "makebasis[{c[]}]; ap[bra[1/2], vc[1, 0, ket[1/2]] + vc[0, 1, ket[-1/2]]]",
+   "py": "bra(Rational(1,2))*(vc(1,0,ket(Rational(1,2))) + vc(0,1,ket(-Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-09",
+   "wl": "makebasis[{c[]}]; braketvc[vc[0,1,ket[1/2]], Expand[(J (nc[S[3], spinz[c[]]] + (nc[S[4], spinminus[c[]]] + nc[S[5], spinplus[c[]]])/2)) /. spinketbrarules[{S[]}]], vc[1,0,ket[-1/2]]]",
+   "py": "braketvc(vc(0,1,ket(Rational(1,2))), replaceops((J*(S(sz)*spinz(c()) + (S(sp_)*spinminus(c()) + S(sm)*spinplus(c()))/2)), spinketbrarules([S()])), vc(1,0,ket(-Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-10",
+   "wl": "makebasis[{c[]}]; ap[Expand[(J (nc[S[3], spinz[c[]]] + (nc[S[4], spinminus[c[]]] + nc[S[5], spinplus[c[]]])/2)) /. spinketbrarules[{S[]}]], vc[1,0,ket[1/2]] + vc[1,0,ket[-1/2]]]",
+   "py": "ap(replaceops((J*(S(sz)*spinz(c()) + (S(sp_)*spinminus(c()) + S(sm)*spinplus(c()))/2)), spinketbrarules([S()])), vc(1,0,ket(Rational(1,2))) + vc(1,0,ket(-Rational(1,2))))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-11",
+   "wl": "QSZaddspinket[qszbasisvc[{c[]}], {1/2}]",
+   "py": "QSZaddspinket(qszbasisvc([c()]), [Rational(1,2)])"
+  },
+  {
+   "id": "kv-12",
+   "wl": "QSZaddspinket[qszbasisvc[{c[]}], {1/2, 1}]",
+   "py": "QSZaddspinket(qszbasisvc([c()]), [Rational(1,2), 1])"
+  },
+  {
+   "id": "kv-13",
+   "wl": "makematricesbzvc[Expand[(J (nc[S[3], spinz[c[]]] + (nc[S[4], spinminus[c[]]] + nc[S[5], spinplus[c[]]])/2)) /. spinketbrarules[{S[]}]], QSZaddspinket[qszbasisvc[{c[]}], {1/2}]]",
+   "py": "makematricesbzvc(replaceops((J*(S(sz)*spinz(c()) + (S(sp_)*spinminus(c()) + S(sm)*spinplus(c()))/2)), spinketbrarules([S()])), QSZaddspinket(qszbasisvc([c()]), [Rational(1,2)]))"
+  },
+  {
+   "id": "kv-14",
+   "wl": "transformtoPH[qszbasisvc[{c[]}], {1, 1}]",
+   "py": "transformtoPH(qszbasisvc([c()]), [1, 1])"
+  },
+  {
+   "id": "kv-15",
+   "wl": "makematricesbzvc[y phononnumber[2] + x nc[number[c[]], phononx[2]], transformtoPH[qszbasisvc[{c[]}], {2}]]",
+   "py": "makematricesbzvc(y*phononnumber(2) + x*number(c())*phononx(2), transformtoPH(qszbasisvc([c()]), [2]))"
+  },
+  {
+   "id": "kv-16",
+   "wl": "bzvc2bzop[QSZaddspinket[qszbasisvc[{c[]}], {1/2}]]",
+   "py": "bzvc2bzop(QSZaddspinket(qszbasisvc([c()]), [Rational(1,2)]))"
+  },
+  {
+   "id": "kv-17",
+   "wl": "makebasis[{c[]}]; bzop2bzvc[QSZaddspinket[qszbasis[{c[]}], {1/2}], vacuum[]]",
+   "py": "bzop2bzvc(QSZaddspinket(qszbasis([c()]), [Rational(1,2)]))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-18",
+   "wl": "makebasis[{c[]}]; ap[ket[Null, 2], vc[1, 1, ket[1, Null]]]",
+   "py": "ket(None, 2)*vc(1,1,ket(1, None))",
+   "py_setup": "makebasis([c()])"
+  },
+  {
+   "id": "kv-19",
+   "wl": "Module[{bz = QSZaddspinket[qszbasisvc[{c[]}], {1/2}]}, matrixrepresentationvc[nc[c[CR,UP], spinketbraM[1/2]], bz[[5, 2]], bz[[2, 2]]]]",
+   "py": "matrixrepresentationvc(c(CR,UP)*spinketbraM(Rational(1,2)), QSZaddspinket(qszbasisvc([c()]), [Rational(1,2)])[4][1], QSZaddspinket(qszbasisvc([c()]), [Rational(1,2)])[1][1])"
+  },
+  {
+   "id": "wk-01",
+   "wl": "wick[nc[cs[CR,k1,UP], cs[AN,k2,UP]]]",
+   "py": "wick(cs(CR,k1,UP)*cs(AN,k2,UP))"
+  },
+  {
+   "id": "wk-02",
+   "wl": "wick[nc[cs[AN,k1,UP], cs[CR,k2,UP]]]",
+   "py": "wick(cs(AN,k1,UP)*cs(CR,k2,UP))"
+  },
+  {
+   "id": "wk-03",
+   "wl": "wick[nc[cs[CR,k1,UP], cs[AN,k2,UP], cs[CR,k3,UP], cs[AN,k4,UP]]]",
+   "py": "wick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,UP)*cs(AN,k4,UP))"
+  },
+  {
+   "id": "wk-04",
+   "wl": "wick[nc[cs[CR,k1,UP], cs[AN,k2,UP], cs[CR,k3,DO], cs[AN,k4,DO]]]",
+   "py": "wick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,DO)*cs(AN,k4,DO))"
+  },
+  {
+   "id": "wk-05",
+   "wl": "wick[nc[a[AN], a[AN], a[CR], a[CR]]]",
+   "py": "wick(a(AN)*a(AN)*a(CR)*a(CR))"
+  },
+  {
+   "id": "wk-06",
+   "wl": "wick[nc[c[AN,k,UP], c[CR,q,UP]]]",
+   "py": "wick(c(AN,k,UP)*c(CR,q,UP))"
+  },
+  {
+   "id": "wk-07",
+   "wl": "wick[nc[cs[AN,-1,UP], cs[CR,-1,UP], cs[CR,2,DO], cs[AN,2,DO]]]",
+   "py": "wick(cs(AN,-1,UP)*cs(CR,-1,UP)*cs(CR,2,DO)*cs(AN,2,DO))"
+  },
+  {
+   "id": "wk-08",
+   "wl": "wick[sum[epsf[k] nc[cs[CR,k,UP], cs[AN,k,UP]], {k}]]",
+   "py": "wick(sum(epsf(k)*cs(CR,k,UP)*cs(AN,k,UP), k))"
+  },
+  {
+   "id": "wk-09",
+   "wl": "dd[t nc[c[CR,1,UP], c[AN,2,UP]] + 2 c[CR,1,UP]]",
+   "py": "dd(t*c(CR,1,UP)*c(AN,2,UP) + 2*c(CR,1,UP))"
+  },
+  {
+   "id": "wk-10",
+   "wl": "{vev[dd[nc[cs[CR,k1,UP], cs[AN,k2,UP]]]], vevwick[dd[nc[cs[CR,k1,UP], cs[AN,k2,UP]]]], dd[]}",
+   "py": "[vev(dd(cs(CR,k1,UP), cs(AN,k2,UP))), vevwick(dd(cs(CR,k1,UP), cs(AN,k2,UP))), dd()]"
+  },
+  {
+   "id": "wk-11",
+   "wl": "wick[nc[cs[CR,k1,UP], cs[AN,k2,UP], cs[CR,k3,UP], cs[AN,k4,UP]]] /. dd[_] -> 0",
+   "py": "ddreplace(wick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,UP)*cs(AN,k4,UP)), lambda X: 0)"
+  },
+  {
+   "id": "wk-12",
+   "wl": "Expand[wick[nc[cs[AN,k1,UP], cs[CR,k2,UP]]] /. dd -> normalorderwick]",
+   "py": "ddreplace(wick(cs(AN,k1,UP)*cs(CR,k2,UP)), normalorderwick)"
+  },
+  {
+   "id": "wk-13",
+   "wl": "wick[nc[a[AN], cs[CR,k1,UP], a[CR], cs[AN,k2,UP]]]",
+   "py": "wick(a(AN)*cs(CR,k1,UP)*a(CR)*cs(AN,k2,UP))"
+  },
+  {
+   "id": "wk-14",
+   "wl": "wick[z nc[c[CR,1,UP], c[AN,2,UP]] + 3 nc[c[AN,1,UP], c[CR,1,UP]]]",
+   "py": "wick(z*c(CR,1,UP)*c(AN,2,UP) + 3*c(AN,1,UP)*c(CR,1,UP))"
+  },
+  {
+   "id": "wk-15",
+   "wl": "wick[nc[cs[CR,k1,UP], cs[AN,k2,UP], cs[CR,k3,UP], cs[AN,k4,UP], cs[CR,k,UP], cs[AN,q,UP]]]",
+   "py": "wick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,UP)*cs(AN,k4,UP)*cs(CR,k,UP)*cs(AN,q,UP))"
+  },
+  {
+   "id": "wk-16",
+   "wl": "dd[nc[cs[AN,k1,UP], cs[CR,k2,UP]]] + dd[nc[cs[CR,k2,UP], cs[AN,k1,UP]]]",
+   "py": "dd(cs(AN,k1,UP)*cs(CR,k2,UP)) + dd(cs(CR,k2,UP)*cs(AN,k1,UP))"
+  },
+  {
+   "id": "wk-17",
+   "wl": "wick[nc[a[AN,k], a[AN,q], a[CR,k1], a[CR,k2]]]",
+   "py": "wick(a(AN,k)*a(AN,q)*a(CR,k1)*a(CR,k2))"
+  },
+  {
+   "id": "wk-18",
+   "wl": "vev[wick[nc[cs[CR,k1,UP], cs[AN,k2,UP], cs[CR,k3,UP], cs[AN,k4,UP]]]]",
+   "py": "vev(wick(cs(CR,k1,UP)*cs(AN,k2,UP)*cs(CR,k3,UP)*cs(AN,k4,UP)))"
+  },
+  {
+   "id": "wk-19",
+   "wl": "wick[nc[cs[CR,1,UP], cs[CR,-1,UP], cs[AN,-1,UP], cs[AN,1,UP]]]",
+   "py": "wick(cs(CR,1,UP)*cs(CR,-1,UP)*cs(AN,-1,UP)*cs(AN,1,UP))"
+  },
+  {
+   "id": "wk-20",
+   "wl": "wick[sum[epsf[k] nc[cs[CR,k,q], cs[AN,k,q]], {k, q}]]",
+   "py": "wick(sum(epsf(k)*cs(CR,k,q)*cs(AN,k,q), k, q))"
+  },
+  {
+   "id": "sc-01",
+   "wl": "komutator[G[1,spa], G[1,spb]]",
+   "py": "komutator(G(1,spa), G(1,spb))"
+  },
+  {
+   "id": "sc-02",
+   "wl": "komutator[G[k,spa], G[q,spb]]",
+   "py": "komutator(G(k,spa), G(q,spb))"
+  },
+  {
+   "id": "sc-03",
+   "wl": "komutator[G[1,spa], G[1,3]]",
+   "py": "komutator(G(1,spa), G(1,sz))"
+  },
+  {
+   "id": "sc-04",
+   "wl": "komutator[G[1,4], G[1,spa]]",
+   "py": "komutator(G(1,sp_), G(1,spa))"
+  },
+  {
+   "id": "sc-05",
+   "wl": "komutator[S[1,spa], S[2,spb]]",
+   "py": "komutator(S(1,spa), S(2,spb))"
+  },
+  {
+   "id": "sc-06",
+   "wl": "{levicivita[1,2,3], levicivita[2,1,3], levicivita[3,1,2], levicivita[1,1,2], levicivita[spa,spb,spa], levicivita[spb,spa,3] + levicivita[3,spa,spb], levicivita[1,2,4], Conjugate[levicivita[spa,spb,3]] - levicivita[spa,spb,3]}",
+   "py": "[levicivita(1,2,3), levicivita(2,1,3), levicivita(3,1,2), levicivita(1,1,2), levicivita(spa,spb,spa), levicivita(spb,spa,3) + levicivita(3,spa,spb), levicivita(1,2,4), sp.conjugate(levicivita(spa,spb,3)) - levicivita(spa,spb,3)]"
+  },
+  {
+   "id": "sc-07",
+   "wl": "sum[nc[G[1,spa], G[2,spa]], {spa}]",
+   "py": "sum(G(1,spa)*G(2,spa), spa)"
+  },
+  {
+   "id": "sc-08",
+   "wl": "spincomponents[sum[nc[G[1,spa], G[2,spa]], {spa}]]",
+   "py": "spincomponents(sum(G(1,spa)*G(2,spa), spa))"
+  },
+  {
+   "id": "sc-09",
+   "wl": "spincomponents[sum[levicivita[spa, spb, 3] nc[G[1, spa], G[2, spb]], {spa, spb}], \"XYZ\"]",
+   "py": "spincomponents(sum(levicivita(spa, spb, 3)*G(1,spa)*G(2,spb), spa, spb), \"XYZ\")"
+  },
+  {
+   "id": "sc-10",
+   "wl": "{sum[1, {spa}], sum[x, {spa, spb}], sum[G[1,3], {spa}]}",
+   "py": "[sum(1, spa), sum(x, spa, spb), sum(G(1,sz), spa)]"
+  },
+  {
+   "id": "sc-11",
+   "wl": "conj[z nc[G[1,spa], G[2,spb]]]",
+   "py": "conj(z*G(1,spa)*G(2,spb))"
+  },
+  {
+   "id": "sc-12",
+   "wl": "spincomponents[komutator[G[1,spa], G[1,spb]] /. {spa -> 1, spb -> 2}]",
+   "py": "spincomponents(komutator(G(1,spa), G(1,spb)).subs({spa: 1, spb: 2}))"
+  },
+  {
+   "id": "sc-13",
+   "wl": "spincomponents[nc[G[1,spa], G[2,4]], \"XYZ\"]",
+   "py": "spincomponents(G(1,spa)*G(2,sp_), \"XYZ\")"
+  },
+  {
+   "id": "sc-14",
+   "wl": "sum[levicivita[spa,spb,spc] nc[G[1,spa], G[2,spb]], {spa, spb}]",
+   "py": "sum(levicivita(spa,spb,spc)*G(1,spa)*G(2,spb), spa, spb)"
+  },
+  {
+   "id": "sc-15",
+   "wl": "komutator[T[1,spa], T[1,spb]]",
+   "py": "komutator(T(1,spa), T(1,spb))"
+  },
+  {
+   "id": "sc-16",
+   "wl": "spincomponents[komutator[M[1,5], M[1,spa]] /. spa -> 1]",
+   "py": "spincomponents(komutator(M(1,sm), M(1,spa)).subs(spa, 1))"
+  },
+  {
+   "id": "sc-17",
+   "wl": "spincomponents[sum[nc[S[1,spa], S[1,spa]], {spa}]]",
+   "py": "spincomponents(sum(S(1,spa)*S(1,spa), spa))"
+  },
+  {
+   "id": "sw-12",
+   "wl": "schriefferwolff[U sum[hubbard[c[R]], {R}], -t sum[hop[c[R], c[R + a1]] + x hop[c[R], c[R + a2]], {R}], {c, projector1}, 2]",
+   "py": "schriefferwolff(U*sum(hubbard(c(R)), R), -t*sum(hop(c(R), c(R + a1)) + x*hop(c(R), c(R + a2)), R), (c, projector1), 2)"
+  },
+  {
+   "id": "sw-13",
+   "wl": "schriefferwolff[y nc[a[CR], a[AN]] + eps number[d[]] + U hubbard[d[]] + x number[c[1]], t nc[hop[c[1], d[]], a[CR] + a[AN]], projector1[d[]], 2]",
+   "py": "schriefferwolff(y*a(CR)*a(AN) + eps*number(d()) + U*hubbard(d()) + x*number(c(1)), t*hop(c(1), d())*(a(CR) + a(AN)), projector1(d()), 2)"
   }
  ]
 }

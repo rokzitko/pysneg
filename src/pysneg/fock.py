@@ -15,6 +15,10 @@ so that applying :math:`c_j` or :math:`c^\\dagger_j` gives the sign
 
 The occupations refer to bare particles and the zero-particle vacuum,
 irrespective of the ``ordering`` of the operator families.
+
+A vector can carry a ket for other degrees of freedom (spins, phonons; see
+:mod:`pysneg.kets`) as its last entry, ``vc(1, 0, ket(Rational(1, 2)))``.
+Bras and kets in operator expressions then act on this entry.
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from __future__ import annotations
 import sympy as sp
 from sympy import Rational, S
 
-from .core import CR, DO, UP, Expr, Op, _orbital, _sympify_scalar, as_expr
+from .core import CR, DO, KET, UP, Expr, Op, _orbital, _sympify_scalar, as_expr
 
 __all__ = [
     "FockSpace", "State", "makebasis", "mbfunc", "current_space",
@@ -128,6 +132,68 @@ def _mask(occ):
     return m
 
 
+# Basis vectors are labelled by the bit mask of the occupations, or by a pair
+# (bit mask, ket operator) if the vector carries a ket.
+
+def _keysplit(key):
+    return key if isinstance(key, tuple) else (key, None)
+
+
+def _keyjoin(mask, ket):
+    return mask if ket is None else (mask, ket)
+
+
+def _keysort(item):
+    mask, ket = _keysplit(item[0])
+    return (mask, 0, ()) if ket is None else (mask, 1, ket.key)
+
+
+def _ketexpr(ket):
+    return Expr._from_string((ket,))
+
+
+_ketcache = {}
+
+
+def _apply_kets(ops, ket):
+    """Bras and kets of an operator string applied to the ket of a basis
+    vector: a list of (ket or None, factor)."""
+    try:
+        return _ketcache[(ops, ket)]
+    except KeyError:
+        pass
+    e = Expr._from_string(ops)
+    if ket is not None:
+        e = e * _ketexpr(ket)
+    res = []
+    for t, c in e.terms.items():
+        if not t:
+            res.append((None, c))
+        elif len(t) == 1 and t[0].t == 0:
+            res.append((t[0], c))
+        else:
+            raise ValueError(f"{Expr._from_string(ops)!r} cannot be applied to "
+                             + ("a vector without a ket" if ket is None
+                                else f"the ket {_ketexpr(ket)!r}"))
+    if len(_ketcache) > 100000:
+        _ketcache.clear()
+    _ketcache[(ops, ket)] = res
+    return res
+
+
+def _braket(k1, k2):
+    """<k1|k2> for the kets of two basis vectors."""
+    if k1 is None and k2 is None:
+        return S.One
+    if k1 is None or k2 is None:
+        raise ValueError("scalar product of a vector with a ket and a vector without one")
+    e = Expr._from_string((Op(k1.sp, 1, k1.idx),)) * _ketexpr(k2)
+    if not e.is_scalar:
+        raise ValueError(f"the kets {_ketexpr(k1)!r} and {_ketexpr(k2)!r} specify "
+                         "different slots")
+    return e.scalar_part()
+
+
 class State:
     """Vector of a :class:`FockSpace`: a linear combination of basis vectors.
 
@@ -139,7 +205,8 @@ class State:
 
     def __init__(self, space, terms=None):
         self.space = space
-        self.terms = {} if terms is None else terms  # {bit mask: coefficient}
+        # {bit mask: coefficient}, or {(bit mask, ket): coefficient}
+        self.terms = {} if terms is None else terms
 
     # The first mode is the most significant bit, so that sorting the masks
     # reproduces the lexicographic order of the occupation tuples.
@@ -151,9 +218,19 @@ class State:
     def is_zero(self):
         return not self.terms
 
+    @property
+    def has_kets(self):
+        return any(isinstance(k, tuple) for k in self.terms)
+
     def items(self):
-        """Pairs (occupation tuple, coefficient) in lexicographic order."""
-        return [(self.occupations(m), c) for m, c in sorted(self.terms.items())]
+        """Pairs (occupation tuple, coefficient) in lexicographic order. For
+        a basis vector with a ket, the ket is the last element of the tuple."""
+        res = []
+        for key, c in sorted(self.terms.items(), key=_keysort):
+            mask, ket = _keysplit(key)
+            occ = self.occupations(mask)
+            res.append((occ if ket is None else occ + (_ketexpr(ket),), c))
+        return res
 
     def _check(self, other):
         if self.space != other.space:
@@ -246,7 +323,7 @@ class State:
             return "0"
         parts = []
         for occ, c in self.items():
-            v = "vc(" + ", ".join(map(str, occ)) + ")"
+            v = "vc(" + ", ".join(map(repr, occ)) + ")"
             if c == 1:
                 txt = v
             elif c == -1:
@@ -263,14 +340,30 @@ class State:
         return out
 
 
+def _single_ket(x):
+    """The ket operator of an expression that is a single ket, or None."""
+    if isinstance(x, Expr) and len(x.terms) == 1:
+        (t, c), = x.terms.items()
+        if c == 1 and len(t) == 1 and t[0].sp.kind == KET and t[0].t == 0:
+            return t[0]
+    return None
+
+
 def vc(*occ, space=None):
-    """Basis vector with the given occupation numbers, ``vc(1, 0, 0, 1)``."""
+    """Basis vector with the given occupation numbers, ``vc(1, 0, 0, 1)``.
+    A ket can be given after the occupation numbers,
+    ``vc(1, 0, ket(Rational(1, 2)))``."""
     space = current_space() if space is None else space
     if len(occ) == 1 and isinstance(occ[0], (list, tuple)):
         occ = tuple(occ[0])
+    ket = _single_ket(occ[-1]) if occ else None
+    if ket is not None:
+        occ = occ[:-1]
+    elif occ and isinstance(occ[-1], Expr):
+        raise ValueError("the last entry of vc must be an occupation number or a single ket")
     if len(occ) != space.n:
         raise ValueError(f"expected {space.n} occupation numbers, got {len(occ)}")
-    return State(space, {_mask(occ): S.One})
+    return State(space, {_keyjoin(_mask(occ), ket): S.One})
 
 
 def vacuum(space=None):
@@ -280,28 +373,33 @@ def vacuum(space=None):
 
 
 def _compile(expr, space):
-    """Operator expression as a list of (coefficient, [(bit, type, shift), ...]).
+    """Operator expression as a list of (coefficient, [(bit, type, shift),
+    ...], bras and kets).
 
-    The operators of each string are listed in the order of application
-    (rightmost first). ``bit`` selects the mode, ``shift`` the modes that
-    precede it, whose occupation determines the sign.
+    The fermion operators of each string are listed in the order of
+    application (rightmost first). ``bit`` selects the mode, ``shift`` the
+    modes that precede it, whose occupation determines the sign. Bras and
+    kets commute with the fermion operators and are kept as a string.
     """
     n = space.n
     out = []
     for s, c in as_expr(expr).terms.items():
         steps = []
+        kets = tuple(o for o in s if o.sp.kind == KET)
         for o in reversed(s):
+            if o.sp.kind == KET:
+                continue
             p = space.position(o)
             steps.append((1 << (n - 1 - p), o.t, n - p))
-        out.append((c, steps))
+        out.append((c, steps, kets))
     return out
 
 
 def _apply_compiled(compiled, terms):
     res = {}
-    for c, steps in compiled:
-        for mask, a in terms.items():
-            m = mask
+    for c, steps, kets in compiled:
+        for key, a in terms.items():
+            m, ket = key if isinstance(key, tuple) else (key, None)
             negative = False
             for bit, t, shift in steps:
                 # CR (0) requires an empty mode, AN (1) an occupied one.
@@ -311,11 +409,15 @@ def _apply_compiled(compiled, terms):
                     negative = not negative
                 m ^= bit
             else:
-                v = res.get(m, S.Zero) + (-c * a if negative else c * a)
-                if v == 0:
-                    res.pop(m, None)
-                else:
-                    res[m] = v
+                x = -c * a if negative else c * a
+                targets = _apply_kets(kets, ket) if kets else ((ket, 1),)
+                for k2, f in targets:
+                    key2 = m if k2 is None else (m, k2)
+                    v = res.get(key2, S.Zero) + (x if f == 1 else x * f)
+                    if v == 0:
+                        res.pop(key2, None)
+                    else:
+                        res[key2] = v
     return res
 
 
@@ -334,8 +436,10 @@ def vc2ops(state):
         return as_expr(state)
     modes = state.space.modes
     res = Expr(0)
-    for occ, c in state.items():
-        res = res + Expr._from_string(tuple(m for m, b in zip(modes, occ) if b), c)
+    for key, c in sorted(state.terms.items(), key=_keysort):
+        mask, ket = _keysplit(key)
+        ops = tuple(m for m, b in zip(modes, state.occupations(mask)) if b)
+        res = res + Expr._from_string(ops if ket is None else ops + (ket,), c)
     return res
 
 
@@ -349,6 +453,18 @@ def ops2vc(op, vac=None):
 def scalarproductvc(a, b):
     """Scalar product <a|b>; conjugate-linear in a, linear in b."""
     a._check(b)
+    if a.has_kets or b.has_kets:
+        # kets with symbolic entries are not orthogonal in general
+        by_mask = {}
+        for key, c in b.terms.items():
+            mask, ket = _keysplit(key)
+            by_mask.setdefault(mask, []).append((ket, c))
+        res = S.Zero
+        for key, c in a.terms.items():
+            mask, ket = _keysplit(key)
+            for ket2, c2 in by_mask.get(mask, ()):
+                res += sp.conjugate(c) * c2 * _braket(ket, ket2)
+        return res
     small, large = (a.terms, b.terms) if len(a.terms) <= len(b.terms) else (b.terms, a.terms)
     return sp.Add(*[sp.conjugate(a.terms[m]) * b.terms[m] for m in small if m in large])
 
@@ -476,11 +592,12 @@ def _spindownvc1(state):
     """Total spin-lowering operator S^- for spin-1/2 orbitals (modes in pairs)."""
     n = state.space.n
     res = {}
-    for mask, c in state.terms.items():
+    for key, c in state.terms.items():
+        mask, ket = _keysplit(key)
         for p in range(0, n, 2):
             up, do = 1 << (n - 1 - p), 1 << (n - 2 - p)
             if mask & up and not mask & do:
-                m = mask ^ up ^ do
+                m = _keyjoin(mask ^ up ^ do, ket)
                 v = res.get(m, S.Zero) + c
                 if v == 0:
                     res.pop(m, None)

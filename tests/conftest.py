@@ -6,7 +6,8 @@ import pysneg
 from pysneg import (SEA, fermion, majorana, snegbosonoperators, snegcomplexconstants,
                     snegfermionoperators, snegfreeindexes, snegrealconstants,
                     sneglatticeindexes, sneglatticevectors, snegmomentumindexes,
-                    snegspinlessfermionoperators, snegxoperators, spinoperator,
+                    snegspincomponentindexes, snegspinlessfermionoperators, snegxoperators,
+                    spinoperator,
                     hop, hubbard, number)
 
 
@@ -39,6 +40,9 @@ def make_namespace():
               Y=snegxoperators("Y", [1, 2, 3], [0, 0, 0]))
     ns.update(sx=pysneg.SPININDEXx, sy=pysneg.SPININDEXy, sz=pysneg.SPININDEXz,
               sp_=pysneg.SPININDEXp, sm=pysneg.SPININDEXm)
+    # symbolic spin components
+    spa, spb, spc = snegspincomponentindexes("spa spb spc")
+    ns.update(spa=spa, spb=spb, spc=spc)
     # Lattices: site operators c, f, a and momentum operators ck, fk, bk; Ns
     # unit cells R, R2; crystal momenta kk, pp, qq; lattice vectors a1, a2.
     Ns = sp.Symbol("Ns", positive=True)

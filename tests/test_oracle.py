@@ -17,7 +17,8 @@ from sympy.core.function import AppliedUndef, UndefinedFunction
 from sympy.parsing.mathematica import parse_mathematica
 
 from conftest import make_namespace
-from pysneg import Expr, OpType, ScalarSum, SimplifyKD, SpinIndex, bra, ket, sumSimplify
+from pysneg import (Expr, OpType, ScalarSum, SimplifyKD, SpinComponentIndex, SpinIndex, bra,
+                    dd, ket, levicivita, sumSimplify, vc)
 from pysneg import sum as symsum
 from pysneg.core import Species
 from pysneg.sums import LatticeIndex, _like, _root
@@ -35,17 +36,19 @@ MATHEMATICA_FUNCTIONS = {
     "Conjugate": sp.conjugate,
     "blochphase": lambda k, x: sp.exp(sp.I * sp.expand(k * x)),
     "sum": lambda a, it: ScalarSum(a, *it),
+    "levicivita": levicivita,
 }
 
 
 def symbol(s, ns):
     """The test symbol with the name of s. Summation indices renamed by SNEG
-    (k1, k2, ... from k) are lattice or momentum indices like their root."""
+    (k1, k2, ... from k) are lattice or momentum indices or spin components
+    like their root."""
     known = ns.get(s.name)
     if isinstance(known, sp.Symbol):
         return known
     root = ns.get(_root(s.name))
-    return _like(root, s.name) if isinstance(root, LatticeIndex) else s
+    return _like(root, s.name) if isinstance(root, (LatticeIndex, SpinComponentIndex)) else s
 
 
 def scalar(text, ns):
@@ -96,6 +99,8 @@ def build_op(o, ns):
     # State labels of X-operators can be strings.
     args = [a[1:-1] if a.startswith('"') else scalar(a, ns) for a in o["args"]]
     if species.is_spin:
+        if isinstance(args[-1], SpinComponentIndex):
+            return species(*args)
         return species(*args[:-1], SpinIndex(int(args[-1])))
     if species.is_majorana or species.is_xoperator:
         return species(*args)
@@ -108,6 +113,10 @@ def build_terms(terms, ns):
         if "sum" in term:
             indices = [symbol(sp.Symbol(name), ns) for name in term["sum"]]
             res = res + symsum(build_terms(term["body"], ns), *indices) * scalar(term["coeff"], ns)
+            continue
+        if "dd" in term:
+            # normal-ordered product of the listed operators
+            res = res + dd(*[build_op(o, ns) for o in term["dd"]]) * scalar(term["coeff"], ns)
             continue
         prod = Expr(1)
         for o in term["ops"]:
@@ -124,6 +133,11 @@ def build_state(fx, ns):
     space = current_space()
     res = State(space, {})
     for term in fx["terms"]:
+        if "ket" in term:
+            # vector with a ket as its last entry
+            slots = [None if a == "Null" else scalar(a, ns) for a in term["ket"]]
+            res = res + vc(*map(int, term["occ"]), ket(*slots)) * scalar(term["coeff"], ns)
+            continue
         mask = 0
         for bit in term["occ"]:
             mask = (mask << 1) | int(bit)

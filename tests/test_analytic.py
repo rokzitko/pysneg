@@ -259,6 +259,108 @@ def test_fermi_sea(ns):
     assert vev(cs(AN, kp, UP) * cs(CR, kp, UP)) == 1
 
 
+def test_wick_theorem_for_operators(ns):
+    from pysneg.core import _single_op
+    c, cs, a, k1, k2 = ns["c"], ns["cs"], ns["a"], ns["k1"], ns["k2"]
+    th = sp.Heaviside
+    # bilinears in the Fermi sea: normal-ordered part plus contraction
+    assert wick(cs(CR, k1, UP) * cs(AN, k2, UP)) == \
+        dd(cs(CR, k1, UP), cs(AN, k2, UP)) + KroneckerDelta(k1, k2) * th(-k1)
+    w = wick(cs(AN, k1, UP) * cs(CR, k2, UP))
+    assert SimplifyKD(w - dd(cs(AN, k1, UP), cs(CR, k2, UP))) == KroneckerDelta(k1, k2) * th(k2)
+    # empty band: the canonical order is the normal order
+    assert wick(c(AN, 1, UP) * c(CR, 1, UP)) == 1 - dd(c(CR, 1, UP), c(AN, 1, UP))
+    assert wick(c(CR, 1, UP)) == dd(c(CR, 1, UP)) and wick(Expr(5)) == 5
+    # a a a^+ a^+ = :a^+ a^+ a a: + 4 :a^+ a: + 2
+    assert wick(a(AN) ** 2 * a(CR) ** 2) == dd(a(CR), a(CR), a(AN), a(AN)) + 4 * dd(a(CR), a(AN)) + 2
+
+    # properties of normal-ordered products
+    x, y = c(CR, 1, UP), c(AN, 2, UP)
+    assert dd() == 1 and dd(3) == 3 and dd(x) != x
+    assert dd(x, y) == -dd(y, x) and dd(x, x) == 0                           # fermions anticommute
+    assert dd(a(AN), a(CR)) == dd(a(CR), a(AN))                              # bosons commute
+    assert dd(a(AN), x) == dd(x, a(AN))
+    assert dd(2 * x + y, a(CR)) == 2 * dd(x, a(CR)) + dd(y, a(CR))           # linear
+    assert dd(dd(x), y) == dd(x, y) and dd(dd(x, y)) == dd(x, y)             # nested
+    assert dd(y * x) == -dd(x, y) and dd(c(AN, 1, UP) * x) == 1 - dd(x, c(AN, 1, UP))
+    assert conj(dd(x, y)) == dd(c(CR, 2, UP), c(AN, 1, UP))
+    assert dd(cs(CR, k1, UP), cs(AN, k2, UP)).subs(k2, 3) == dd(cs(CR, k1, UP), cs(AN, 3, UP))
+    assert dd(cs(CR, k1, UP), cs(CR, k2, UP)).subs(k2, k1) == 0
+    assert dd(x, y).free_symbols == set() and dd(cs(CR, k1, UP)).free_symbols == {k1}
+    assert vev(dd(x, y)) == 0 and vevwick(dd(cs(CR, k1, UP), cs(AN, k1, UP))) == 0
+    # products of normal-ordered products stay as they are
+    n1, n2 = dd(cs(CR, k1, UP), cs(AN, k1, UP)), dd(cs(CR, k2, UP), cs(AN, k2, UP))
+    (s, coeff), = (n1 * n2).terms.items()
+    assert len(s) == 2 and coeff == 1 and n1 * n2 != dd(n1, n2)
+    assert n1 * x != x * n1
+    # <:n_k: :n_q:> = delta_kq theta(-k) theta(k)
+    assert sp.expand(vevwick(n1 * n2) - KroneckerDelta(k1, k2) * th(-k1) * (1 - th(-k2))) == 0
+    assert vev(ddexpand(n1 * n2) - cs(CR, k1, UP) * cs(AN, k1, UP) * cs(CR, k2, UP) * cs(AN, k2, UP)
+               + th(-k1) * cs(CR, k2, UP) * cs(AN, k2, UP) + th(-k2) * cs(CR, k1, UP) * cs(AN, k1, UP)
+               ) == th(-k1) * th(-k2)
+    assert snegtex(dd(x, y)) == "{:}c^\\dagger_{1\\uparrow} c_{2\\uparrow}{:}"
+    assert repr(dd(x, y)) == "dd(c(CR, 1, UP)*c(AN, 2, UP))"
+    with pytest.raises(ValueError):
+        dd(ns["S"](1, SPININDEXz))
+    with pytest.raises(ValueError):
+        wick(ns["S"](1, SPININDEXz))
+    with pytest.raises(ValueError):
+        wick(n1 * n2)
+
+    # Definition of the normal order for random sequences of operators: those
+    # that create excitations of the reference state stand to the left, with
+    # the sign of the permutation of the fermions.
+    rng = random.Random(11)
+    modes = [(c, (1, UP)), (cs, (-1, UP)), (cs, (-1, DO)), (cs, (-2, UP)), (cs, (1, UP)), (a, ())]
+    for trial in range(200):
+        ops = [fam(rng.choice((CR, AN)), *idx) for fam, idx in rng.choices(modes, k=rng.randint(1, 6))]
+        single = [_single_op(o) for o in ops]
+        if len(set(single)) < len(single):
+            continue
+        order = sorted(range(len(ops)), key=lambda i: single[i].role)
+        fermions = [i for i in order if single[i].sp.is_fermion]
+        sign = (-1) ** sum(1 for m, i in enumerate(fermions) for j in fermions[m + 1:] if i > j)
+        assert ddexpand(dd(*ops)) == sign * nc(*[ops[i] for i in order])
+        assert wick(nc(*ops)) == dd(nc(*ops))            # the canonical order is the normal order
+    # Levels of undetermined sign: contractions. The theorem, its inverse,
+    # the expectation value, and the result for numerical levels.
+    q1, q2, q3, q4 = sp.symbols("q1:5", real=True)
+    modes = [(cs, (q1, UP)), (cs, (q2, UP)), (cs, (q1, DO)), (cs, (q3, UP)), (c, (1, UP)), (a, ())]
+    contracted = 0
+    for trial in range(150):
+        ops = [fam(rng.choice((CR, AN)), *idx) for fam, idx in rng.choices(modes, k=rng.randint(2, 5))]
+        x = nc(*ops)
+        w = wick(x)
+        assert (ddexpand(w) - x).expand().is_zero
+        assert sp.expand(ddreplace(w, lambda X: 0).as_scalar() - vevwick(x)) == 0 and vev(w) == vevwick(x)
+        contracted += any(coeff.has(th) for coeff in w.terms.values())
+        for levels in ({q1: -1, q2: 2, q3: -3}, {q1: 2, q2: 2, q3: -1}, {q1: -2, q2: -2, q3: -2}):
+            assert w.subs(levels) == wick(x.subs(levels)) == dd(x.subs(levels))
+    assert contracted > 25
+
+    # symbolic levels: the theorem and its inverse, the expectation value
+    x = cs(CR, q1, UP) * cs(AN, q2, UP) * cs(CR, q3, UP) * cs(AN, q4, UP)
+    w = wick(x)
+    assert len(w.terms) == 6 and (ddexpand(w) - x).expand() == 0
+    assert sp.expand(ddreplace(w, lambda X: 0).as_scalar() - vevwick(x)) == 0
+    # density-density interaction between opposite spins: no exchange terms
+    w = wick(cs(CR, q1, UP) * cs(AN, q2, UP) * cs(CR, q3, DO) * cs(AN, q4, DO))
+    n_up, n_do = KroneckerDelta(q1, q2) * th(-q1), KroneckerDelta(q3, q4) * th(-q3)
+    assert w == (dd(cs(CR, q1, UP), cs(AN, q2, UP), cs(CR, q3, DO), cs(AN, q4, DO))
+                 + n_up * dd(cs(CR, q3, DO), cs(AN, q4, DO)) + n_do * dd(cs(CR, q1, UP), cs(AN, q2, UP))
+                 + n_up * n_do)
+    # band energy: H = sum_k eps_k :c^+_k c_k: + sum_k eps_k theta(-k)
+    k, epsf = ns["k"], ns["epsf"]
+    H = sum(epsf(k) * cs(CR, k, UP) * cs(AN, k, UP), k)
+    assert wick(H) == sum(epsf(k) * dd(cs(CR, k, UP), cs(AN, k, UP)), k) + sum(epsf(k) * th(-k), k)
+    assert ddexpand(wick(H)) == H
+    assert ddreplace(wick(H), lambda X: 0) == sum(epsf(k) * th(-k), k)
+    # sums with normal-ordered products in momentum space
+    ck, kk, qq = ns["ck"], ns["kk"], ns["qq"]
+    rho = sum(dd(ck(CR, kk + qq, UP), ck(AN, kk, UP)), kk)
+    assert sumMomentumCanonical(rho) == rho and conj(rho) == sum(dd(ck(CR, kk, UP), ck(AN, kk + qq, UP)), kk)
+
+
 def test_simplifykd(ns):
     k, q = ns["k"], ns["q"]
     th = sp.Heaviside
@@ -1189,6 +1291,82 @@ def test_spin_representations(ns):
                           - spinspin(G(1), G(2))).simplify() == 0
 
 
+def test_symbolic_spin_components(ns):
+    G, S, M, k, q = ns["G"], ns["S"], ns["M"], ns["k"], ns["q"]
+    a, b, c = ns["spa"], ns["spb"], ns["spc"]
+    xyz = {1: SPININDEXx, 2: SPININDEXy, 3: SPININDEXz}
+    # Levi-Civita symbol
+    for i, j, l in itertools.product((1, 2, 3), repeat=3):
+        assert levicivita(i, j, l) == sp.LeviCivita(i, j, l)
+    assert levicivita(1, 2, 4) == 0 and levicivita(0, 1, 2) == 0
+    assert levicivita(a, b, a) == 0 and levicivita(a, 3, 3) == 0
+    assert levicivita(b, a, c) == -levicivita(a, b, c) == levicivita(a, c, b)
+    assert levicivita(b, c, a) == levicivita(a, b, c) and levicivita(a, 4, b) == 0
+    assert levicivita(a, b, 3) == levicivita(3, a, b)
+    assert sp.conjugate(levicivita(a, b, 3)) == levicivita(a, b, 3)
+    assert levicivita(a, b, c).subs({a: 2, b: 3, c: 1}) == 1
+
+    # operators with symbolic components
+    assert conj(G(1, a)) == G(1, a) and G(1, a).subs(a, 3) == G(1, SPININDEXz)
+    assert G(2, b) * G(1, a) == G(1, a) * G(2, b)                            # different sites commute
+    assert G(1, b) * G(1, a) != G(1, a) * G(1, b)                            # kept in the given order
+    assert (G(1, b) * G(1, a)).subs({a: 1, b: 3}) == G(1, SPININDEXz) * G(1, SPININDEXx)
+    # sums over a component that does not occur in the summand
+    assert sum(1, a) == 3 and sum(k, a, b) == 9 * k and sum(G(1, SPININDEXz), a) == 3 * G(1, SPININDEXz)
+
+    # [S^a, S^b] = i sum_c eps_abc S^c
+    cm = komutator(G(1, a), G(1, b))
+    (s, coeff), = cm.terms.items()
+    new, = s[0].idx
+    assert isinstance(new, SpinComponentIndex) and new not in (a, b)
+    assert cm == sum(I * levicivita(a, b, new) * G(1, new), new)
+    assert komutator(G(1, b), G(1, a)) == -cm
+    assert komutator(G(1, a), G(2, b)) == 0 and komutator(G(1, a), S(1, b)) == 0
+    assert komutator(G(k, a), G(q, b)).subs(q, k) == komutator(G(k, a), G(k, b))
+    assert komutator(G(k, a), G(q, b)).subs({k: 1, q: 2}) == 0
+    for i, j in itertools.product((1, 2, 3), repeat=2):
+        assert spincomponents(cm.subs({a: i, b: j}), "XYZ") == komutator(G(1, xyz[i]), G(1, xyz[j]))
+    for i, pm in itertools.product((1, 2, 3), (SPININDEXz, SPININDEXp, SPININDEXm)):
+        for fam in (G, S, M):
+            assert spincomponents(komutator(fam(1, a), fam(1, pm)).subs(a, i)) == \
+                spincomponents(komutator(fam(1, xyz[i]), fam(1, pm)))
+            assert spincomponents(komutator(fam(1, pm), fam(1, a)).subs(a, i)) == \
+                spincomponents(komutator(fam(1, pm), fam(1, xyz[i])))
+
+    # Heisenberg exchange and its equations of motion
+    H = sum(G(1, a) * G(2, a), a)
+    assert spincomponents(H) == spincomponents(spinspin(G(1), G(2)))
+    eom = komutator(H, G(1, b))
+    assert not eom.is_zero
+    for i in (1, 2, 3):
+        assert spincomponents(eom.subs(b, i)) == spincomponents(komutator(spinspin(G(1), G(2)), G(1, xyz[i])))
+    assert komutator(H, G(1, b) + G(2, b)) == 0                              # total spin is conserved
+    assert komutator(sum(G(1, a) * G(1, a), a), G(1, b)) == 0                # Casimir operator
+    assert spincomponents(sum(S(1, a) * S(1, a), a)) == Rational(3, 4)
+    # Jacobi identity
+    jac = (komutator(komutator(G(1, a), G(1, b)), G(1, c)) + komutator(komutator(G(1, b), G(1, c)), G(1, a))
+           + komutator(komutator(G(1, c), G(1, a)), G(1, b)))
+    for i, j, l in itertools.product((1, 2, 3), repeat=3):
+        assert spincomponents(jac.subs({a: i, b: j, c: l})) == 0
+    # z component of the Dzyaloshinskii-Moriya vector S_1 x S_2
+    dm = sum(levicivita(a, b, 3) * G(1, a) * G(2, b), a, b)
+    assert spincomponents(dm, "XYZ") == \
+        G(1, SPININDEXx) * G(2, SPININDEXy) - G(1, SPININDEXy) * G(2, SPININDEXx)
+    # sums of scalars: eps_abc eps_abc = 6
+    assert spincomponents(sum(levicivita(a, b, c) ** 2, a, b, c) * G(1, SPININDEXz)) == 6 * G(1, SPININDEXz)
+    # free symbolic components are kept
+    assert spincomponents(G(1, a) * G(2, SPININDEXp), "XYZ") == \
+        G(1, a) * G(2, SPININDEXx) + I * G(1, a) * G(2, SPININDEXy)
+    # representations need explicit components
+    f, bb, cc = ns["f"], ns["b"], ns["c"]
+    for fn in (lambda x: jordanwigner(x, S, f, [1, 2]), lambda x: holsteinprimakoff(x, S, bb, 2),
+               lambda x: schwingerbosons(x, S, (ns["a"], bb)), lambda x: abrikosov(x, S, cc),
+               lambda x: rotatespin(x, S, sp.eye(3)), lambda x: spinclustermatrices(x, [S(1), S(2)])):
+        with pytest.raises(ValueError):
+            fn(S(1, a) * S(2, SPININDEXz))
+    assert abrikosov(spincomponents(sum(S(1, a) * S(2, a), a)), S, cc) == abrikosov(spinspin(S(1), S(2)), S, cc)
+
+
 # --- Majorana fermions and X-operators --------------------------------------------
 
 def test_majorana_algebra(ns):
@@ -1270,6 +1448,64 @@ def test_kondo_and_holstein_models_with_kets(ns):
     assert mats[(0, Rational(1, 2))] == sp.diag(0, w)                        # n = 1: no coupling
     assert sorted(mats[(1, 0)].eigenvals(), key=lambda e: e.subs({w: 1, g: 1})) == \
         [w / 2 - sqrt(4 * g**2 + w**2) / 2, w / 2 + sqrt(4 * g**2 + w**2) / 2]
+
+
+def test_occupation_vectors_with_kets(ns):
+    S, c, J, z, k, q = ns["S"], ns["c"], ns["J"], ns["z"], ns["k"], ns["q"]
+    h = Rational(1, 2)
+    makebasis([c()])
+    v = vc(1, 0, ket(h))
+    assert v.has_kets and not vc(1, 0).has_kets and repr(v) == "vc(1, 0, ket(1/2))"
+    assert ket(h) * vc(1, 0) == v and ap(ket(h), vc(1, 0)) == v
+    assert bra(h) * v == vc(1, 0) and bra(-h) * v == 0
+    assert ket(None, 2) * vc(1, 1, ket(1, None)) == vc(1, 1, ket(1, 2))      # tensor product of kets
+    assert vc2ops(v) == c(CR, UP) * ket(h) and ops2vc(vc2ops(v)) == v
+    assert ops2vc(c(CR, DO) * c(CR, UP) * ket(-h)) == -vc(1, 1, ket(-h))
+    # fermion operators act on the occupations, bras and kets on the ket
+    assert ap(c(CR, DO) * spinketbraM(h), v + z * vc(0, 0, ket(h))) == \
+        -vc(1, 1, ket(-h)) + z * vc(0, 1, ket(-h))
+    assert spindownvc(v) == vc(0, 1, ket(h))
+    # scalar products
+    w = vc(0, 1, ket(-h))
+    assert scalarproductvc(v, v) == 1 and scalarproductvc(v, w) == 0
+    assert scalarproductvc(v, vc(1, 0, ket(-h))) == 0
+    assert scalarproductvc(z * v, 2 * v + w) == 2 * sp.conjugate(z)
+    assert scalarproductvc(vc(1, 0, ket(k)), vc(1, 0, ket(q))) == KroneckerDelta(k, q)
+    with pytest.raises(ValueError):
+        bra(h) * vc(1, 0)
+    with pytest.raises(ValueError):
+        scalarproductvc(vc(1, 0), v)
+
+    # Kondo exchange between the electron and a spin 1/2
+    z_, p, m = SPININDEXz, SPININDEXp, SPININDEXm
+    HK = replaceops(J * (S(z_) * spinz(c()) + (S(p) * spinminus(c()) + S(m) * spinplus(c())) / 2),
+                    spinketbrarules([S()]))
+    assert braketvc(vc(0, 1, ket(h)), HK, vc(1, 0, ket(-h))) == J / 2
+    bz = QSZaddspinket(qszbasisvc([c()]), [h])
+    assert sorted(len(l) for _, l in bz) == [1, 1, 1, 1, 1, 1, 2]
+    mats = makematricesbzvc(HK, bz)
+    assert dict(mats)[(0, 0)].eigenvals() == {-3 * J / 4: 1, J / 4: 1}       # singlet and triplet
+    assert dict(mats)[(0, 1)] == sp.Matrix([[J / 4]])
+    # the same matrices in operator form; conversion between the two forms
+    assert mats == makematricesbzop(HK, bzvc2bzop(bz))
+    assert bzvc2bzop(bz) == QSZaddspinket(qszbasis([c()]), [h])
+    assert bzop2bzvc(bzvc2bzop(bz)) == bz
+    vecs = [x for _, l in bz for x in l]
+    dense = matrixrepresentationvc(HK.subs(J, 1), vecs)
+    sparse = matrixrepresentationvcsparse(HK.subs(J, 1), vecs)
+    assert np.allclose(sparse.toarray(), sp.matrix2numpy(dense, dtype=complex))
+    # kets with symbolic entries: matrix elements with Kronecker deltas
+    sym = matrixrepresentationvc(number(c()), [vc(1, 0, ket(k)), vc(1, 1, ket(q))])
+    assert sym == sp.Matrix([[1, 0], [0, 2]])
+    assert matrixrepresentationvc(ket(k) * bra(q), [vc(1, 0, ket(k)), vc(1, 0, ket(q))]) == \
+        sp.Matrix([[KroneckerDelta(k, q), 1], [KroneckerDelta(k, q), KroneckerDelta(k, q)]])
+
+    # Holstein model: electron and an oscillator with at most one phonon
+    om, g = sp.symbols("omega g", positive=True)
+    H = om * phononnumber(1) + g * (number(c()) - 1) * phononx(1)
+    bz = transformtoPH(qszbasisvc([c()]), [1])
+    assert makematricesbzvc(H, bz) == makematricesbzop(H, transformtoPH(qszbasis([c()]), [1]))
+    assert dict(makematricesbzvc(H, bz))[(0, h)] == sp.diag(0, om)
 
 
 # --- symbolic sums ----------------------------------------------------------------------

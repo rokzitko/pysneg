@@ -9,6 +9,11 @@ different sites commute, and on the same site
 .. math:: [S^a, S^b] = i \\varepsilon_{abc} S^c, \\qquad
           [S^z, S^\\pm] = \\pm S^\\pm, \\qquad [S^+, S^-] = 2 S^z .
 
+The component can also be a symbol declared with
+``snegspincomponentindexes``, with the values 1, 2, 3 (x, y, z); products
+of such operators on a common site are kept in the given order, and
+``komutator`` writes their commutators with the Levi-Civita symbol.
+
 The ordering and the reduction of products are part of the algebra core
 (:mod:`pysneg.core`); this module holds the functions that work with spin
 operators: changes of the component set, representations in terms of
@@ -19,16 +24,17 @@ operators, and the Hubbard X-operators :math:`X^{ab} = |a\\rangle\\langle b|`.
 from __future__ import annotations
 
 import functools
+import itertools
 import warnings
 
 import sympy as sp
 from sympy import I, Rational, S
 
-from .core import (AN, CR, DO, SPIN, UP, XOP, Expr, Op, Orbital, Species, _HUBBARDATOM,
-                   _orbital, as_expr, komutator, spinoperator)
+from .core import (AN, CR, DO, SPIN, UP, XOP, Expr, Op, Orbital, Species, SpinComponentIndex,
+                   _HUBBARDATOM, _orbital, as_expr, komutator, spinoperator)
 from .ops import (number, spinmatrixM, spinmatrixP, spinmatrixX, spinmatrixY, spinmatrixZ,
                   spinxyz)
-from .sums import _split, sum as symsum
+from .sums import ScalarSum, _split, sum as symsum
 
 __all__ = [
     "spincomponents", "spinclustermatrices", "jordanwigner", "holsteinprimakoff",
@@ -81,18 +87,68 @@ def _spinop(sp_, site, c):
     return Expr._raw({(Op(sp_, 0, tuple(site) + (c,)),): S.One})
 
 
+def _component(o, what):
+    """The component 1, ..., 5 of a spin operator; symbolic components are
+    rejected."""
+    t = o.idx[-1]
+    if not isinstance(t, int):
+        raise ValueError(f"{what}: the operator {o!r} has a symbolic component; write out "
+                         "the sums over components with spincomponents, or substitute the "
+                         "component, first")
+    return t
+
+
 def _spinmap(expr, family, f):
     """Replace S(j, t) of a family using f(j, t) for t = 3, 4, 5 (z, +, -)."""
     def fn(o):
         if o.sp != family:
             return None
-        j, t = o.idx[:-1], o.idx[-1]
+        j, t = o.idx[:-1], _component(o, "representation of spin operators")
         if t == 1:
             return (f(j, 4) + f(j, 5)) / 2
         if t == 2:
             return (f(j, 4) - f(j, 5)) / (2 * I)
         return f(j, t)
     return mapoperators(expr, fn)
+
+
+def _component_sums(c):
+    """Write out the sums over spin components in a scalar."""
+    def explicit(e):
+        ci = [b for b in e.bound if isinstance(b, SpinComponentIndex)]
+        rest = [b for b in e.bound if not isinstance(b, SpinComponentIndex)]
+        tot = sp.Add(*[e.summand.subs(dict(zip(ci, v)))
+                       for v in itertools.product((1, 2, 3), repeat=len(ci))])
+        return ScalarSum(tot, *rest) if rest else tot
+    for _ in range(10):  # nested sums
+        if not c.has(ScalarSum):
+            break
+        new = c.replace(
+            lambda e: isinstance(e, ScalarSum) and any(isinstance(b, SpinComponentIndex)
+                                                       for b in e.bound), explicit)
+        if new == c:
+            break
+        c = new
+    return c
+
+
+def _expand_component_sums(expr):
+    """Write out the sums over the symbolic spin components (1, 2, 3)."""
+    res = Expr(0)
+    for s, c in as_expr(expr).terms.items():
+        bound, ops = _split(s)
+        c = _component_sums(c)
+        ci = [b for b in bound if isinstance(b, SpinComponentIndex)]
+        if not ci:
+            res = res + Expr._raw({s: c})
+            continue
+        rest = [b for b in bound if not isinstance(b, SpinComponentIndex)]
+        body = Expr._raw({ops: c})
+        tot = Expr(0)
+        for v in itertools.product((1, 2, 3), repeat=len(ci)):
+            tot = tot + body.subs(dict(zip(ci, v)))
+        res = res + (symsum(tot, rest) if rest else tot)
+    return res
 
 
 def spincomponents(expr, basis="ZPM"):
@@ -104,9 +160,17 @@ def spincomponents(expr, basis="ZPM"):
     Cartesian components on one site are reduced back to
     :math:`S^z, S^\\pm`, so that the ``"XYZ"`` form is stable only for spin
     1/2 and for spins without a size.
+
+    Sums over symbolic components declared with
+    :func:`~pysneg.core.snegspincomponentindexes` are written out as the
+    three terms x, y, z; other summation indices and free symbolic
+    components are kept.
     """
     if basis not in ("ZPM", "XYZ"):
         raise ValueError('the component set must be "ZPM" or "XYZ"')
+    if isinstance(expr, (list, tuple)):
+        return type(expr)(spincomponents(x, basis) for x in expr)
+    expr = _expand_component_sums(expr)
 
     def fn(o):
         if o.sp.kind != SPIN:
@@ -172,7 +236,7 @@ def spinclustermatrices(h, sites, blocks=True, sparse=False):
             k = index.get((o.sp, o.idx[:-1])) if o.sp.kind == SPIN else None
             if k is None:
                 raise ValueError(f"{o!r} is not an operator of the listed spin sites")
-            term = term * embed(k, o.idx[-1])
+            term = term * embed(k, _component(o, "spinclustermatrices"))
         mat = mat + term
     form = (lambda m: sp.ImmutableSparseMatrix(m)) if sparse else (lambda m: sp.Matrix(m))
     if not blocks:
@@ -276,7 +340,7 @@ def holsteinprimakoff(expr, family, b, n):
             site = o.idx[:-1]
             comps = []
             while k < len(string) and string[k].sp == family and string[k].idx[:-1] == site:
-                comps.append(string[k].idx[-1])
+                comps.append(_component(string[k], "holsteinprimakoff"))
                 k += 1
             term = term * run(site, comps)
         term = Expr._raw({t: x for t, x in term.terms.items()
@@ -407,7 +471,7 @@ def rotatespin(expr, family, r):
     def fn(o):
         if o.sp != family:
             return None
-        j, t = o.idx[:-1], o.idx[-1]
+        j, t = o.idx[:-1], _component(o, "rotatespin")
         m = sp.Matrix(r(*j) if callable(r) else r)
         if m.shape != (3, 3):
             raise ValueError(f"the rotation {m} must be a 3 by 3 matrix")

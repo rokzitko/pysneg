@@ -28,13 +28,15 @@ This version covers
   Lindblad master equation;
 - quadratic forms, Bogoliubov transformations, averages in Gaussian states,
   and mean-field decoupling with a self-consistent solver;
-- spin operators of any size, Majorana fermions, Hubbard X-operators, and
-  Dirac bras and kets with spin and phonon bases;
+- Wick's theorem for operators, with normal-ordered products as objects;
+- spin operators of any size, also with symbolic Cartesian components,
+  Majorana fermions, Hubbard X-operators, and Dirac bras and kets with spin
+  and phonon bases;
 - symbolic sums over indices, Fourier transformation to momentum space,
   Bloch and BdG Hamiltonians, and finite periodic clusters.
 
-Not included (see [Scope](#scope)): Grassmann numbers and normal-ordered
-products as objects.
+Not included (see [Scope](#scope)): Grassmann numbers and operators without
+a reference state (the `NONE` ordering).
 
 ## Installation
 
@@ -196,6 +198,58 @@ functions:
 ```
 
 The level $k = 0$ is not assigned to either side.
+
+`wick(expr)` is Wick's theorem in operator form,
+
+$$A_1 \cdots A_m = {:}A_1 \cdots A_m{:} + \sum_{(ij)} \pm \langle A_i A_j \rangle\, {:}\cdots{:} + \sum_{(ij)(kl)} \pm \langle A_i A_j \rangle \langle A_k A_l \rangle\, {:}\cdots{:} + \cdots,$$
+
+with sums over all sets of pairs $i < j$; the normal-ordered products
+contain the remaining operators and the sign is the parity of the
+permutation of the fermion operators. A normal-ordered product
+${:}A_1 \cdots A_m{:}$ relative to the reference state is the object
+`dd(A1, ..., Am)`:
+
+```python
+>>> wick(cs(CR, k1, UP) * cs(AN, k2, UP))
+Heaviside(-k1)*KroneckerDelta(k1, k2) + dd(c(CR, k1, UP)*c(AN, k2, UP))
+```
+
+`dd` is linear, its expectation value is 0, and it is inert in products.
+Inside the double dots the operators commute or anticommute without
+contraction terms; they are kept in the canonical order, so
+`dd(cs(AN, k1, UP), cs(CR, k2, UP))` is `-dd(c(CR, k2, UP)*c(AN, k1, UP))`.
+For a density-density interaction between opposite spins the theorem gives
+the residual interaction, the Hartree terms and the Hartree energy (there
+are no exchange terms):
+
+```python
+>>> x = cs(CR, k1, UP) * cs(AN, k2, UP) * cs(CR, k3, DO) * cs(AN, k4, DO)
+>>> w = wick(x)
+>>> w
+Heaviside(-k1)*Heaviside(-k3)*KroneckerDelta(k1, k2)*KroneckerDelta(k3, k4) - dd(c(CR, k1, UP)*c(CR, k3, DO)*c(AN, k2, UP)*c(AN, k4, DO)) + Heaviside(-k3)*KroneckerDelta(k3, k4)*dd(c(CR, k1, UP)*c(AN, k2, UP)) + Heaviside(-k1)*KroneckerDelta(k1, k2)*dd(c(CR, k3, DO)*c(AN, k4, DO))
+>>> ddreplace(w, lambda X: 0) == vevwick(x), ddexpand(w) == x
+(True, True)
+```
+
+`ddreplace(expr, f)` replaces every `dd(X)` by `f(X)`; dropping the
+normal-ordered products gives the expectation value. `ddexpand` writes them
+as explicit operators with the inverse of the theorem,
+${:}AB{:} = AB - \langle AB \rangle$ for two operators, and so gives back
+the product. Sums are expanded term by term: the band energy is
+$\sum_k \epsilon_k c^\dagger_k c_k = \sum_k \epsilon_k {:}c^\dagger_k c_k{:}
++ \sum_k \epsilon_k \theta(-k)$,
+
+```python
+>>> import sympy as sp
+>>> k = snegfreeindexes("k")
+>>> epsk = sp.Function("epsilon")
+>>> wick(sum(epsk(k) * cs(CR, k, UP) * cs(AN, k, UP), k))
+sum(epsilon(k)*Heaviside(-k), [k]) + sum(epsilon(k)*dd(c(CR, k, UP)*c(AN, k, UP)), [k])
+```
+
+For levels of definite sign and for the empty band the canonical order of a
+product is already its normal order, and `wick` only marks it as such;
+contractions arise for levels of undetermined sign.
 
 ## Isospin and parity
 
@@ -558,6 +612,33 @@ f(CR, 1)*f(AN, 2) + f(CR, 2)*f(AN, 1)
 is $3 (S^z)^2 - 2$), and `rotatespin(expr, S, R)` rotates the spin vectors
 by a 3×3 matrix.
 
+Symbolic Cartesian components are declared with `snegspincomponentindexes`;
+they take the values 1, 2, 3 ($x$, $y$, $z$) and can be summed over.
+Commutators are then written with the Levi-Civita symbol `levicivita`,
+$[S^\alpha_i, S^\beta_j] = i \delta_{ij} \sum_\gamma
+\varepsilon_{\alpha\beta\gamma} S^\gamma_i$, with a new summation index:
+
+```python
+>>> al, be = snegspincomponentindexes("alpha beta")
+>>> komutator(G(1, al), G(1, be))
+sum(-I*levicivita(alpha, alpha1, beta)*G(1, alpha1), [alpha1])
+>>> H = sum(G(1, al) * G(2, al), al)                 # Heisenberg exchange
+>>> komutator(H, G(1, be))                           # i (S_1 x S_2)^beta
+sum(I*levicivita(alpha, alpha1, beta)*G(1, alpha)*G(2, alpha1), [alpha, alpha1])
+>>> komutator(H, G(1, be) + G(2, be))                # the total spin is conserved
+0
+>>> spincomponents(H)
+G(1, SPININDEXz)*G(2, SPININDEXz) + 1/2*G(1, SPININDEXp)*G(2, SPININDEXm) + 1/2*G(1, SPININDEXm)*G(2, SPININDEXp)
+```
+
+`spincomponents` writes out the sums over the components; a sum over a
+component that does not occur in the summand gives a factor 3. Products of
+operators with symbolic components on a common site are kept in the given
+order, since their commutator is a sum; `komutator` evaluates commutators of
+such products from those of the single operators. `levicivita(a, b, c)` is
+evaluated for numbers, vanishes for repeated arguments, and its symbolic
+arguments are sorted with the sign of the permutation.
+
 ## Majorana fermions and X-operators
 
 Majorana operators `g = snegmajoranaoperators("g")` are Hermitian, with
@@ -594,8 +675,10 @@ Bras and kets are contracted, and kets of different slots are combined:
 (1, ket(1, 2))
 ```
 
-They serve to add spins and oscillators to fermionic bases in operator form
-(`qszbasis`, with matrices by `makematricesbzop`). `spinketbraX(s)`, ...,
+They serve to add spins and oscillators to fermionic bases, in operator
+form (`qszbasis`, with matrices by `makematricesbzop`) or with
+occupation-number vectors (`qszbasisvc`, `makematricesbzvc`).
+`spinketbraX(s)`, ...,
 `spinketbraOPS(s)` are the spin operators of a spin $s$ in terms of
 $|m\rangle\langle m'|$, `spinbasis` and `QSZaddspinket` build the bases, and
 `spinketbrarules(sites)` replaces declared spin operators by their bra-ket
@@ -613,6 +696,21 @@ form. The Kondo model with one conduction orbital, $H = J\,\mathbf{S}\cdot
 ((0, 0), Matrix([
 [-J/4,  J/2],
 [ J/2, -J/4]]))
+```
+
+An occupation-number vector can carry a ket as its last entry,
+`vc(1, 0, ket(Rational(1, 2)))`. Fermion operators act on the occupations,
+bras and kets on the ket, and scalar products contract the kets:
+
+```python
+>>> bzvc = QSZaddspinket(qszbasisvc([c()]), [Rational(1, 2)])
+>>> bzvc[3]
+((0, 0), [vc(0, 1, ket(1/2)), vc(1, 0, ket(-1/2))])
+>>> ap(replaceops(HK, spinketbrarules([S()])), vc(1, 0, ket(-Rational(1, 2))))
+J/2*vc(0, 1, ket(1/2)) - J/4*vc(1, 0, ket(-1/2))
+>>> makematricesbzvc(replaceops(HK, spinketbrarules([S()])), bzvc) == \
+...     makematricesbzop(replaceops(HK, spinketbrarules([S()])), bz)
+True
 ```
 
 Oscillators with at most `nph` quanta are described by `phononbasis`,
@@ -829,6 +927,10 @@ The ground state has $K = 2$, i.e. $k = \pi$.
 | `expr /. spinketbrarules[{S[]}]` | `replaceops(expr, spinketbrarules([S()]))` |
 | `jordanwigner[expr, S -> f, sites]` | `jordanwigner(expr, S, f, sites)` |
 | `ket[1, Null]` | `ket(1, None)` |
+| `vc[1, 0, ket[1/2]]` | `vc(1, 0, ket(Rational(1, 2)))` |
+| `dd[nc[a, b]]` | `dd(a*b)`; `dd(a, b)` for the sequence `a`, `b` as given |
+| `wick[x] /. dd[_] -> 0`, `wick[x] /. dd -> f` | `ddreplace(wick(x), lambda X: 0)`, `ddreplace(wick(x), f)` |
+| `snegspincomponentindexes[a, b]`, `S[1, a]` | `a, b = snegspincomponentindexes("a b")`, `S(1, a)` |
 | `sum[expr, {k, sigma}]` | `sum(expr, k, sigma)` |
 | `sneglatticeindexes[{R}, Ns]` | `R = sneglatticeindexes("R", Ns)` |
 | `fourier[H, c -> ck, R -> k, "Inverse" -> True]` | `fourier(H, c, ck, R, k, inverse=True)` |
@@ -858,23 +960,34 @@ Differences in behaviour:
 - `from pysneg import *` replaces the built-in `sum` by a function that
   forms a symbolic sum when it is given summation indices and otherwise
   calls the built-in `sum`.
-- Kets are available in bases in operator form (`qszbasis`,
-  `makematricesbzop`), not with occupation-number vectors.
+- `dd(a*b)` corresponds to `dd[nc[a, b]]`: the product is brought to the
+  canonical order first, which can produce terms outside the double dots.
+  `dd(a, b)` with separate arguments is the normal-ordered product of the
+  sequence as given. Inside the double dots the operators are sorted, with
+  the fermionic sign, so that `dd(a, b) == -dd(b, a)` for fermions; SNEG
+  keeps both forms. `wick` of a single operator `a` is `dd(a)` (SNEG leaves
+  it unevaluated), and `vev` and `vevwick` evaluate products that contain
+  normal-ordered products. `ddexpand` has no counterpart in SNEG.
+- With symbolic spin components, `komutator` also evaluates commutators of
+  products and sums (SNEG: of two single operators), and the new summation
+  index is named after the alphabetically first of the two components, so
+  that `komutator(a, b) == -komutator(b, a)`. Operators on different sites
+  are ordered. `levicivita` with a numerical argument other than 1, 2, 3
+  is 0.
 - `basistensorproduct` concatenates the quantum numbers of the two factors
   by default; SNEG nests them.
 - `schriefferwolff` simplifies the coefficients with `sympy.factor` by
   default (SNEG: `Simplify`). With a projector rule `(c, f)`, the local
-  projectors of a term act on the sites of that term. SNEG 2.2.2 gives the
-  diagonal terms of bonds in different directions with the projectors of
-  all these sites; the two forms agree in the projected subspace.
+  projectors of a term act on the sites of that term. SNEG up to 2.2.2 gives
+  the diagonal terms of bonds in different directions with the projectors
+  of all these sites; the two forms agree in the projected subspace.
 
 ## Scope
 
 The following parts of SNEG are not implemented: Grassmann numbers, the
-`NONE` ordering, `wick` and `dd` (normal-ordered products as objects),
-symbolic spin-component indices (`snegspincomponentindexes`, `levicivita`),
-kets combined with occupation-number vectors, and user-defined contraction
-rules for kets. The functions for equations of motion, quadratic forms
+`NONE` ordering, and user-defined contraction rules for kets
+(`braketrule`). Normal-ordered products are defined for fermion and boson
+operators. The functions for equations of motion, quadratic forms
 and mean-field theory work with explicit, finite sets of modes; symbolic
 sums are not accepted there (use `bdghamiltonian` or `sumCluster`).
 
@@ -887,8 +1000,10 @@ python -m pytest
 The tests in `tests/test_analytic.py` check exact identities and known
 results. `tests/test_oracle.py` compares pysneg with SNEG:
 `tests/oracle/cases.json` lists equivalent inputs for both systems and
-`tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2. Of
-the 712 cases, 300 are products, conjugates, commutators and expectation
+`tests/oracle/fixtures.json` holds the results computed by SNEG 2.2.2 with
+the corrections made after that release (the section "Unreleased" of its
+`CHANGELOG.md`). Of
+the 768 cases, 300 are products, conjugates, commutators and expectation
 values of randomly chosen operators, written by the seeded generator
 `tools/make_random_cases.py`. A
 comparison passes when the difference of the two results vanishes after
